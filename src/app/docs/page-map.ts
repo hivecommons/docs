@@ -164,6 +164,8 @@ const NAV_STRUCTURE_HIVE: Array<{ title: string; items: NavItem[] }> = [
       { 'Workflows in hive': 'workflows/overview.md' },
       { 'Importing GitHub Actions workflows': 'workflows/import-github-actions.md' },
       { 'Importing Tekton pipelines': 'workflows/import-tekton.md' },
+      { 'Task workflows': 'workflows/task-workflows.md' },
+      { 'Task workflow notifications': 'workflows/task-workflow-notifications.md' },
     ]
   },
   {
@@ -282,6 +284,7 @@ const NAV_STRUCTURE_HIVE: Array<{ title: string; items: NavItem[] }> = [
       { 'Red-team agent': 'redteam.md' },
       { 'Benchmarks: publishing per-PR agent/model/runtime outcomes': 'benchmarks.md' },
       { 'Workflow models': 'design/workflow-models.md' },
+      { 'Task workflows design': 'design/task-workflows.md' },
       { 'Dashboard REST API reference — Hub server': 'api-reference/hub-server.md' },
       { 'Inbox and voice sources': 'inbox-voice-sources.md' },
       { 'CNCF TechDocs AI-assisted assessment — curated workflow model': 'workflows/techdocs-assessment.md' },

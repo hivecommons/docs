@@ -295,6 +295,10 @@
     "source": "design/workflow-models.md"
   },
   {
+    "source": "design/task-workflows.md",
+    "comment": "Synced so links to the task workflows design resolve here; without it the basename fallback would send them to the user guide at workflows/task-workflows."
+  },
+  {
     "source": "api-reference/hub-server.md"
   },
   {
@@ -315,6 +319,16 @@
   {
     "source": "workflows/import-tekton.md",
     "route": "workflows/importing-tekton-pipelines"
+  },
+  {
+    "source": "task-workflows.md",
+    "target": "workflows/task-workflows.md",
+    "route": "workflows/task-workflows",
+    "comment": "Task workflows user guide. The source sits at the top of src/docs; it is published under the Workflows section."
+  },
+  {
+    "source": "workflows/task-workflow-notifications.md",
+    "route": "workflows/task-workflow-notifications"
   },
   {
     "source": "api-reference/auth.md"
