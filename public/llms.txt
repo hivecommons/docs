@@ -1,5 +1,7 @@
 # Hive Commons Docs
 
+> Documentation for Hive Commons, a CNCF Sandbox project, and its flagship project Hive, which runs autonomous AI agent fleets for your repositories. It also covers the Hive Commons tools hotshot, pluk, rationguard, promptargs, dibs, Crux and Spektacular, and how to join the community.
+
 ## Supported agents and inference engines
 
 Canonical integrations page: https://docs.hivecommons.dev/docs/hive/integrations

@@ -95,7 +95,8 @@ If a deploy ships broken pages or missing content, start at [`runbooks/README.md
 PRs welcome. Sign your commits (DCO): `git commit -s`.
 
 Contributions are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) covers local setup
-and tests. Reporting a security vulnerability? Follow [SECURITY.md](SECURITY.md)
+and tests. Decisions, maintainer roles and the contributor ladder follow the
+org-wide [Hive Commons GOVERNANCE.md](https://github.com/hivecommons/.github/blob/main/GOVERNANCE.md). Reporting a security vulnerability? Follow [SECURITY.md](SECURITY.md)
 to report it privately, not through public issues. Please follow the
 [Hive Commons Code of Conduct](https://github.com/hivecommons/.github/blob/main/CODE_OF_CONDUCT.md).
 
