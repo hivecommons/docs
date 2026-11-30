@@ -159,6 +159,14 @@ const NAV_STRUCTURE_HIVE: Array<{ title: string; items: NavItem[] }> = [
     ]
   },
   {
+    title: 'Workflows',
+    items: [
+      { 'Workflows in hive': 'workflows/overview.md' },
+      { 'Importing GitHub Actions workflows': 'workflows/import-github-actions.md' },
+      { 'Importing Tekton pipelines': 'workflows/import-tekton.md' },
+    ]
+  },
+  {
     title: 'Dashboard',
     items: [
       { 'Notifications': 'notifications.md' },

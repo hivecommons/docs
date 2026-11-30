@@ -304,6 +304,19 @@
     "source": "workflows/techdocs-assessment.md"
   },
   {
+    "source": "workflows/overview.md",
+    "route": "workflows/workflows-in-hive",
+    "comment": "Workflows section: overview and CI import guides. `route` matches the page-map slug so links land on the sidebar page."
+  },
+  {
+    "source": "workflows/import-github-actions.md",
+    "route": "workflows/importing-github-actions-workflows"
+  },
+  {
+    "source": "workflows/import-tekton.md",
+    "route": "workflows/importing-tekton-pipelines"
+  },
+  {
     "source": "api-reference/auth.md"
   },
   {
