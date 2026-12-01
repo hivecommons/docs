@@ -313,6 +313,11 @@
     "comment": "Workflows section: overview and CI import guides. `route` matches the page-map slug so links land on the sidebar page."
   },
   {
+    "source": "workflows/dag-workflows.md",
+    "route": "workflows/dag-workflows",
+    "comment": "DAG workflows reference, a peer of the GitHub Actions and Tekton import guides."
+  },
+  {
     "source": "workflows/import-github-actions.md",
     "route": "workflows/importing-github-actions-workflows"
   },

@@ -8,7 +8,11 @@ workflow file becomes a pipeline (a DAG of jobs) inside the model. Hive renders 
 and binds them to the right lifecycle states; **GitHub Actions keeps running the jobs**. Hive
 does not trigger, re-run, cancel or gate them.
 
-For how this fits with the other kinds of workflow, see [Workflows in hive](/docs/hive/workflows/workflows-in-hive).
+For how this fits with the other kinds of workflow, see [Workflows in hive](/docs/hive/workflows/workflows-in-hive). To
+have hive run a DAG on its own agents instead, author it natively as a
+[DAG workflow](/docs/hive/workflows/dag-workflows), or import this workflow as a
+[DAG workflow draft](#import-as-a-task-workflow-draft). The Tekton equivalent is
+[Importing Tekton pipelines](/docs/hive/workflows/importing-tekton-pipelines).
 
 ## Prerequisites
 
@@ -290,7 +294,7 @@ create deploy columns for pipelines whose role is `deploy`.
 ## Import as a task workflow draft
 
 The sections above make an **observed** pipeline inside a lifecycle model. A workflow file can
-also be converted into a [task workflow](/docs/hive/design/task-workflows) draft: a `TaskWorkflow`
+also be converted into a [DAG workflow](/docs/hive/workflows/dag-workflows) (task workflow) draft: a `TaskWorkflow`
 whose steps hive runs on its own agents. This needs task workflows turned on
 (`workflow.tasks.enabled`); while they are off the route answers `404`.
 
@@ -387,4 +391,5 @@ only as placeholders in findings.
 - To hand states to agents, add agent grants; see [Workflow models](/docs/hive/design/workflow-models)
   and [Agent configuration](/docs/hive/agent-configuration).
 - To have hive run the same DAG on its own agents, import it as a
-  [task workflow draft](#import-as-a-task-workflow-draft) and complete it.
+  [task workflow draft](#import-as-a-task-workflow-draft) and complete it, or author it
+  natively as a [DAG workflow](/docs/hive/workflows/dag-workflows).
