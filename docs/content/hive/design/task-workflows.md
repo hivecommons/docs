@@ -316,7 +316,7 @@ hive-step-done --run <run_id> --step <step_id> --attempt <n> \
 ```
 
 The command writes a request file and waits (bounded) for the hive's answer,
-exactly like `hive-status` ([hive-status.md](https://github.com/hivecommons/hive/blob/v5/src/docs/hive-status.md)) and
+exactly like `hive-status` ([hive-status.md](/docs/hive/hive-status)) and
 `hive-open-pr`. It has two transports:
 
 - **In-pod agents** write to the drop box

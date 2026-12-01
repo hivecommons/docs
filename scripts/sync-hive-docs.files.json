@@ -649,5 +649,11 @@
   },
   {
     "source": "design/customers-signal-audit.md"
+  },
+  {
+    "source": "cli-reference.md"
+  },
+  {
+    "source": "hive-status.md"
   }
 ]

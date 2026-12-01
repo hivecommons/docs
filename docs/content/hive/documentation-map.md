@@ -129,6 +129,7 @@ Documentation for the current Hive line (branch `v5`; the code and docs live und
 - [vibe-kanban mirror and dispatch](https://github.com/hivecommons/hive/blob/v5/src/docs/vibe-kanban.md) — default-off side-car that mirrors one repository's admitted hive queue onto a local vibe-kanban board, records board pick-ups as shadow executions, and documents the opt-in `pkg/extwork/vibekanban` report-only workspace dispatch adapter.
 - [Audit campaign](/docs/hive/operations/automation-and-review/audit-campaign) — **Owner-triggered; publication off by default:** run report-only inspections with credential guards, stage receipts, and explicit publication gates.
 - [Public snapshots](/docs/hive/dashboard/public-snapshots) — read-only `/snapshot`, custom CSS, and frame-ancestor sharing.
+- [CLI reference](/docs/hive/cli-reference): landing page for every Hive command-line tool (`hive`, `hivectl`, `crux`, `bd`, `hive-gh`) and where each one's full reference lives.
 - [hivectl](/docs/hive/hivectl) — command-line client for the dashboard API, including
   [`hivectl tui`](/docs/hive/hivectl#tui--live-terminal-dashboard), the full-screen
   terminal dashboard: keybindings, pane cadence, and v1 boundaries. See
@@ -164,6 +165,17 @@ Documentation for the current Hive line (branch `v5`; the code and docs live und
 - [Credly badges](https://github.com/hivecommons/hive/blob/v5/src/docs/credly-badges.md) — planned integration design; currently a placeholder mapping only.
 - [Battle Log and Hive of the Week](https://github.com/hivecommons/hive/blob/v5/src/docs/hive-of-the-week.md) — the public showpiece feed for leaderboard pages: scrubbed activity feed, the featured project with embed snippets, and the Gource log.
 - [Contributor social cards](https://github.com/hivecommons/hive/blob/v5/src/docs/social-cards.md) — public cacheable 1200×630 SVG cards and share landing pages for players, achievements, and leaderboards.
+
+## Workflows
+
+- [Workflows in hive](/docs/hive/workflows/workflows-in-hive) - the three equal ways to bring a DAG into hive (DAG workflows, GitHub Actions import, Tekton import), how they relate to lifecycle models, when to use each, and which ones hive executes.
+- [DAG workflows](/docs/hive/workflows/dag-workflows) - author a DAG of agent steps that hive runs itself: the `TaskWorkflow` spec, `depends_on` fan-out and fan-in, params and prompt templates, validation rules and limits, how a run executes, retries, timeouts and `on_failure`, and a worked example. A peer of the two import guides below.
+- [Importing GitHub Actions workflows](/docs/hive/workflows/importing-github-actions-workflows) - turn a repository's workflow files into a draft lifecycle model: dashboard and API, how jobs and `needs` map into the model, and a worked example.
+- [Importing Tekton pipelines](/docs/hive/workflows/importing-tekton-pipelines) - the same for Tekton files and for a live cluster through `kubectl`: context, RBAC, `runAfter` mapping, Pipelines-as-Code triggers and a worked example.
+- [Task workflows](/docs/hive/workflows/task-workflows) - configure and run a regression pipeline: agent pools, the spec, saving and enabling, runs, cron schedules, run-trigger tokens and settings.
+- [Task workflow notifications](/docs/hive/workflows/task-workflow-notifications) - optional, off-by-default signed run and step notifications: configuration, payload, how a receiver verifies the HMAC signature, delivery and target rules.
+- [Workflow models](/docs/hive/design/workflow-models) - **developer/design:** the `workflow.hivecommons.dev/v1alpha1` format, compiler, editor, Simulate, agent dispatch and marketplace.
+- [CNCF TechDocs AI-assisted assessment](/docs/hive/workflows/techdocs-assessment) - the first curated workflow model: intake, drafter and verifier dispatch, and human gates.
 
 ## Configuration and agents
 

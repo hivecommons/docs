@@ -39,6 +39,108 @@ revoked profiles. `/api/contributors` exposes the underlying per-profile
 `abandoned` and `abandoned_prs` data. These counters are independent of
 Completed/Failed task counts and do not change contributor trust tiers.
 
+## Clanker MTTR and rework
+
+Two stats describe how ClankeR (Contributor Relay) clankers finish their work
+([#20604](https://github.com/hivecommons/hive/issues/20604)).
+
+**MTTR** is the median time from the clanker's grab of an issue to the merge of
+the PR it opened for that issue.
+
+- The **grab** is the hub's task assignment of the issue to that clanker (the
+  moment the `relay_task_assigned` audit row records). When the clanker was
+  assigned the same issue more than once, the earliest assignment within the 30
+  days before its PR was reported counts; with none recorded, the assignment
+  of the task that shipped the PR counts.
+- **Re-assignment:** when an issue moves from one clanker to another, the clanker
+  whose PR merged gets the credit, measured from its own grab. The first
+  clanker's grab never starts the second clanker's clock, and the first
+  clanker's own PR (if any) counts for it only as closed.
+- Only **merged** PRs count toward MTTR. A PR closed without merging, or one the
+  hive adopted (see [Abandoned contributor PRs](#abandoned-contributor-prs)),
+  is counted as `closed` and never enters the median.
+
+**Rework** counts the times a clanker pushed again to its PR because of a
+kickback:
+
+- a **CI rework** is a new head pushed after a check finished red on the previous
+  head (a red only on the base branch, a fork guard, or a shared-CI incident
+  does not count);
+- a **review rework** is a new head pushed while a review sent the PR back: a
+  person's change request, or the review swarm's `changes_requested` verdict;
+- one push that answers both counts once, as review;
+- a kickback counts once: a GitHub change request keeps standing across pushes
+  until the reviewer re-reviews, so after the first push that answers it, later
+  pushes count only for a red CI on their previous head, until a new kickback is
+  raised (a change request or a swarm verdict against the current head). A
+  kickback withdrawn without a push is not counted;
+- a head the hive pushed itself (an update-branch merge of the base on any
+  path: the merge lane, the PR follow-up base sync, supersession, an operator
+  merge request; or an in-place adoption push) is a **rebase**, never a rework.
+  A red CI or a kickback that stood before the rebase still counts against the
+  clanker's next push, until the rebased head's own CI is seen green (a stage
+  pass that stops on a reason unrelated to CI leaves it unknown and keeps the
+  owed red);
+- a push nobody asked for (the clanker iterating on its own) is not a rework.
+
+Each PR carries its CI and review rework counts. Per clanker, the stats give
+the median and the mean reworks per merged PR, the mean for CI and for review,
+and the CI and review totals.
+
+**Windows.** Every stat is reported for all-time and for the last 30 days (by
+the PR's merge or close time), each with its sample size `n` (`n` for MTTR,
+`rework_n` for rework). When `n` is under 5 the value is still shown, with a
+"low sample" hint (`low_sample` / `rework_low_sample`).
+
+**Where it shows.**
+
+- `GET /api/leaderboard` (public): each contributor row carries
+  `clanker_stats` with the `all_time` and `last_30d` windows and `rework_since`.
+  Aggregates only, absent until the clanker has a resolved PR. The dashboard
+  Leaderboard shows MTTR and Rework columns.
+- The public contribute page (`/contribute/leaderboard`, the **Rankings**
+  table) shows **MTTR** and **Rework** columns after Abandoned, read from the
+  same public `clanker_stats`. MTTR is the 30-day median time to merge (for
+  example `3h 20m` or `2.1d`); Rework is the 30-day mean reworks per merged
+  PR whose pushes were tracked (PRs from before `rework_since` are left out). The tooltip carries the all-time value, the CI and review split, and
+  each window's `n`. Under 5 the value shows with a "low sample" hint; no data
+  shows `—`; a window whose merged PRs predate rework tracking shows `—` with
+  "Rework counted since <date>". Below 1100px wide the row reflows and MTTR and
+  Rework take their own line, so the table never scrolls sideways on a phone.
+  No per-PR detail appears there.
+- `GET /api/contributors` (dashboard auth): a top-level `clanker_stats` object
+  keyed by lowercase login, each with the same windows plus `prs`, the 20 most
+  recent PRs (`repo`, `pr`, `issue`, `state`, `grabbed_at`, `resolved_at`,
+  `mttr_s`, `rework_tracked`, `rework_ci`, `rework_review`). The Contributors
+  tile shows the MTTR and rework per PR, with the recent PRs in the tooltip.
+- The spoke heartbeat carries each contributor row's `clanker_stats` to the hub;
+  `GET /api/hub/leaderboard` and the hub page show MTTR and Rework columns.
+
+Per-PR rows stay on the authenticated contributors list, as `abandoned_prs` do;
+nothing beyond public PR numbers and timings is recorded.
+
+**Where the events come from.** The ledger at
+`/data/contributors/clanker-resolution.json` joins events the hive already
+records: the task assignment (grab), the verified PR on `task_complete` (the
+task-run log's `pr_url`), the stage pass's observation of each PR head with its
+CI and review state, the hive's own update-branch calls, the merged ledger
+(merge), the audit log's `pr_closed` (close), and the abandoned recorder
+(adoption).
+
+**Backfill.** On the first boot with the ledger, the hive backfills from what it
+still has: completed runs with a verified PR in the task-run log (and its one
+rotated file), grabs from `relay_task_assigned` audit rows, merges from the
+merged ledger, closes from `pr_closed` audit rows, and adoptions from the
+contributor profiles. The audit log and the merged ledger keep 90 days, so
+backfilled MTTR reaches back at most that far; a backfilled PR whose outcome is
+unknown and that was reported more than 90 days ago is skipped. Rework is not
+recoverable from history (no record kept the head sequence), so backfilled PRs
+count toward MTTR only (`rework_tracked: false`) and rework is counted from the
+ledger's creation, reported as `rework_since`.
+
+A PR whose merge or adoption was recorded before the clanker reported it (a
+slow relay, a fast merge) is settled when it is linked.
+
 ## Minimum required configuration
 
 Most of `hive.yaml.example` is optional. The smallest config the hive will start
@@ -231,7 +333,7 @@ Top-level YAML keys accepted by `config.Config`:
 | `customers.hub_import` | Import of the real name, organization and country a confirmed customer entered on the hub and consented to share with this hive. The hive posts salted hashes of confirmed customers' GitHub logins (never a suggestion, never plaintext) hourly and on accept. A hub value shows "from the hub", outranks the GitHub profile and never overwrites a value set by hand; a withdrawal or three days without confirmation clears it. See [customers-hub-consent](https://github.com/hivecommons/hive/blob/v5/src/docs/design/customers-hub-consent.md). | Default OFF; `enabled: true` (or `HIVE_CUSTOMERS_HUB_IMPORT_ENABLED=true`, or Settings, Features) also needs a hub registration. |
 | `customers.profile_fill` | Fills a confirmed customer's empty real name, organization and location from their own public profile on the hive's forge (GitHub, GitHub Enterprise, GitLab, Gitea/Forgejo; by login) and the connected Linear workspace (member name only; by a confirmed email), and derives the country from the location. Never a suggestion, never over a value set by hand or from the hub; each field records its source (`github_profile`, `ghe_profile`, `gitlab_profile`, `gitea_profile`, `linear_profile`), login and fetch time, shown in the dashboard tooltip. Backfills existing customers (including dashboard users) a few per pass after it is turned on, refreshes weekly, runs on accept and on "Refresh from profiles". See [customers](/docs/hive/design/customers#profile-fill). | Default OFF (new periodic network lookups about people); `enabled: true` (or `HIVE_CUSTOMERS_PROFILE_FILL_ENABLED=true`, or Settings, Features) turns it on. `max_requests_per_hour` (default 60, at most 300) bounds all lookups; a pass runs every 15 minutes, looks up at most 20 people, stands down while the GitHub API budget is below normal, the secondary-limit caution window is engaged or the core bucket is low, and backs off 15 minutes to 6 hours after a rate-limit refusal. Independent of `customers.mention_search`. |
 | `customers.mention_search` | Step E of Customers: when an owner accepts a suggested GitHub login, the hive makes one budgeted GitHub search (issues and pull requests that mention the login, and ones the login commented on, in the hive's own repositories) so the new profile starts with history beyond what the hive already holds. The results become `mentioned_in` and `commented_on` edges. Never run by the discovery sweep, and never for an email address. | Default OFF (`enabled: false`) because it sends the login to GitHub and spends shared API quota; `enabled: true` (or `HIVE_CUSTOMERS_MENTION_SEARCH_ENABLED=true`) turns it on. Needs `customers.enabled`. `max_requests_per_hour` (default 10, at most 60) bounds all accepts together; each accept spends at most 2 requests and keeps at most 60 results. It stands down while the API budget is below normal or the secondary-limit caution window is engaged. |
-| `customers.enrichment` | Public affiliation (gitdm, crowd.dev) and activity (devstats) for confirmed customers, through the hivecommons/colony resolver. An affiliation is only ever a suggestion to accept or dismiss and never overwrites a manual or hub value; Forget erases enrichment. gitdm downloads public files and sends nothing about a person; devstats and crowd.dev send the GitHub login only. See [customers-enrichment](/docs/hive/customers-enrichment). | Master switch defaults OFF. With `enabled: true`, gitdm defaults on; devstats and crowd.dev require their own switches (or the `HIVE_CUSTOMERS_ENRICHMENT_*` env vars, or Settings, Features). `gitdm.refresh_interval` default `24h` (at least `1h`); `devstats.hourly_limit` default 30 (at most 120); the crowd.dev token is keystore-sealed at `crowddev.token_file`. |
+| `customers.enrichment` | Public affiliation (gitdm, crowd.dev) and activity (devstats) for confirmed customers, through the hivecommons/colony resolver. An affiliation is only ever a suggestion to accept or dismiss and never overwrites a manual or hub value; Forget erases enrichment. gitdm downloads public files and sends nothing about a person; devstats and crowd.dev send the GitHub login only. See [customers-enrichment](/docs/hive/customers-enrichment). | With Customers on, the master switch and gitdm default ON; devstats defaults ON only on a CNCF-project hive (a managed repo belongs to a CNCF project, per the public devstats repo list) and OFF otherwise; crowd.dev defaults OFF. An explicit `enabled: true` or `false` (hive.yaml, the `HIVE_CUSTOMERS_ENRICHMENT_*` env vars, or Settings, Features) always wins. `gitdm.refresh_interval` default `24h` (at least `1h`); `devstats.hourly_limit` default 30 (at most 120); the crowd.dev token is keystore-sealed at `crowddev.token_file`. |
 | `governor.first_timer_welcome` | First-time contributor welcome: when a human whose GitHub `author_association` is `FIRST_TIME_CONTRIBUTOR`/`FIRST_TIMER` opens a PR, post one comment (per author per repo, marker `<!-- hive:first-timer-welcome -->`) that thanks them and invites them to run their own hive — profile, leaderboard, trust-tier progression, offline review-fix/rebase handling. Bots, `author/clanker`/`author/hive` PRs, drafts and known relay contributors are skipped. | Default ON; `enabled: false` opts out; `template_path` overrides the text. Silent without a public dashboard URL. See [Welcoming first-time contributors](https://github.com/hivecommons/hive/blob/v5/src/docs/good-first-issue.md#welcoming-first-time-contributors). |
 | `sla` | Delivery SLA targets (`sla.targets.start_to_pr_h`, `pr_to_merge_h`, `open_to_merge_h`, hours; defaults 4 / 24 / 72) the dashboard's Throughput section colours its Delivery SLA spans against. | Metrics are derived from the lifecycle timeline; no extra GitHub calls. Also editable from **Settings → Thresholds**. See [Delivery SLA](/docs/hive/operator-reference/sweeps-and-operations#delivery-sla). |
 | `sentinel` | Suspicious-activity alerts: flags open PRs (any author) that touch sensitive files or look like security overrides, privilege escalation, or codebase damage. | Default ON; observe-and-alert only. See [Suspicious-activity alerts](/docs/hive/operator-reference/sweeps-and-operations#suspicious-activity-alerts-sentinel). |
@@ -262,6 +364,7 @@ Go callers keep reading `cfg.Agents`, `cfg.Governor.Gateways` and so on through 
 | `project.repo_policies[].auto_merge` | effective `false` below L6; unset = `true` at L6 | Per-repo off switch. Switching to L6 turns this on for every active repo; owners can toggle repos afterward. `false` lets Hive open PRs for that repo but blocks all Hive merge paths (`hive-merge`, App self-authored sweep, and proxy-visible direct REST/GraphQL merge attempts). The dashboard repo-card switch persists this key and takes effect without restart. |
 | `project.repo_policies[].label_driven` | Off (unset) for every repo. | Opt-in for repos whose maintainers accept and park issues with labels and their own bots (for example `needs-triage` → `triage/accepted`). On such a repo the un-park sweep posts no "What to reply" notice and never removes `needs-human`, `needs-decision` or `needs-direction` on a `/hive` comment alone; instead a trusted triager applying an approval label releases the issue and counts as human sign-off — see [Label-driven approval](#label-driven-approval). Editable from the dashboard: Settings → Repos → per-repo "Label-driven approvals (Prow-style)" (write or owner role). Details in [maintainer-commands.md](/docs/hive/operations/automation-and-review/maintainer-commands#label-driven-repositories). |
 | `project.repo_policies[].label_driven_approval_labels` | Unset: inherits `project.label_driven_approval_labels`. | Per-repo approval-label list; only read when `label_driven` is set. Editable from the dashboard sub-row of the repo's label-driven toggle. |
+| `project.repo_policies[].review_event` | `comment` (also what unset means). | How the review relay posts a blocking swarm verdict on this repo ([#20137](https://github.com/hivecommons/hive/issues/20137)). `comment` keeps today's behaviour: a blocking swarm verdict is posted as a COMMENT, and PRs the hive did not open stay COMMENT-only. `request_changes` posts a recorded (dispatched, or reviewer-role) `changes_requested` or `reject` verdict on the PR's current head as a GitHub **Request changes** review pinned to that commit, on any author's PR (`request-changes` is accepted as the same value). With the reviewer App identity installed the change request is the reviewer App's. The relay dismisses its own change request when a later verdict on a newer head from the same perspectives does not block, and the automerge sweep dismisses it when a trusted merger (`merger` or `owner` in `dashboard.authorized_users`) approves the current head, on every opted-in repo, whether or not `auto_merge` or any automerge lane is on. Each dismissal is audited as `pr_review_dismissed`. The hive never posts APPROVE because of this setting. Any other value fails config load. See [github-write-surface.md](https://github.com/hivecommons/hive/blob/v5/src/docs/github-write-surface.md). |
 | `project.repo_policies[].companion_repos` | Unset (no companions). | List of sibling repositories (`name` in the project org, or `org/name`) that this repo's tooling expects checked out beside it under the agent workspace root — for example a docs/website repo a spec tool registers at `<workspace>/<org>/<sibling>/…`. Contributor task prompts and resident-agent kicks carry a shallow-clone plan for each companion at `<workspace root>/<org>/<sibling>` (`$HIVE_WORKSPACE_DIR` for contributor agents, `$HOME/workspace` for resident agents), and agents are told that a tool reporting one of those paths missing means *clone it*, never park the issue. Self-references and malformed entries are dropped. See [running-at-level-6.md](/docs/hive/running-at-level-6#needless-parks). |
 | `project.reference_repos` | Unset (none). | Repos **outside** the project the hive may *study* without managing them ([#18015](https://github.com/hivecommons/hive/issues/18015)) — the rare case of a hive whose deliverable is *about* another project, e.g. a CNCF TechDocs hive (authorized repo `cncf/techdocs`) assessing `hivecommons/docs`. Each entry is `owner/name` (bare names are rejected, as is any repo also in `project.repos`). Default tier is **read-only**: agents may `git clone`/fetch them unauthenticated over HTTPS and issue GitHub REST/GraphQL GETs; the proxy strips the hive's App token from every request to them and refuses every non-GET with a message naming `reference_repos`. The kick lists them under `📚 REFERENCE REPOS` so an authorized-repo item whose deliverables name one is treated as in scope (not out-of-scope/critical), and agents are told findings go in the deliverable inside the authorized repo, never as issues or PRs on the reference repo. The dashboard shows each as a minimal card with a `reference · <tier>` chip — no stats, no ACMM, no work items. The owner can add, change and remove entries in Settings → Repos → Reference repos (`PUT /api/config/reference-repos`, [#18136](https://github.com/hivecommons/hive/issues/18136)); a save is refused with the loader's or boot's own message — including a write entry with no usable credential — and otherwise takes effect without a restart. Private reference repos are not readable (reads are unauthenticated). Example: <br>`project:`<br>`  repos: [techdocs]`<br>`  reference_repos:`<br>`    - hivecommons/docs`<br>`    - hivecommons/hivecommons.github.io`<br>`    - {repo: hivecommons/hive, write: [issues, prs]}` |
 | `project.reference_repos[].write` | Unset (read-only). | Per-entry write opt-in, any of `issues`, `prs`. The **only** writes it unlocks on that repo: open an issue; open a PR / push a topic branch; comment on an issue or PR the hive itself opened. Never: merge, push to the default branch, labels or assignees on others' items, reviews, closing others' issues — the proxy refuses those deterministically (`reference_repo` in the violations log). The write is sent with a credential GitHub honours for *that* repo, never the hive's own installation token: per `project.remote_write_identity` (below), the hive's App bot where the repo's owner installed the App themselves (a token minted on that installation, scoped to the one repo and the opted-in permissions), else the hive owner's connected GitHub account, or a `write_token_file` on a hand-written entry. Boot refuses (exit code 22) a hand-written write-mode entry with neither; a derived entry (below) is served read-only instead. Direct POSTs are used here, not the `hive-open-pr`/`hive-open-issue` relays, which only act on `project.repos`; a lane under `write_surface.enforce` therefore cannot write to a reference repo. |

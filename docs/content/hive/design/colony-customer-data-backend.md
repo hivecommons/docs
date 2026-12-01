@@ -2,9 +2,7 @@
 
 # Colony as the customer-data backend
 
-Status: **Accepted; phases 1 to 4 built, P5 cleanup built; the hub default is
-`colony`, the spoke default is `shadow` until parity is confirmed on the
-project's own hive; `colony-only` not built yet.** P3, the spoke on the colony store, is described in
+Status: **Accepted and built. colony is the only customer store on the hub and the spoke ([#20150](https://github.com/hivecommons/hive/issues/20150)): the `json` and `shadow` modes and the automatic restore from colony-only are removed from the code, every deployment runs the colony-only store, and a deployment that ran on another mode imports and verifies its JSON on the first boot, then keeps it as `*.migrated` copies (never deleted). `colony` remains only as the fail-safe state of a first boot that does not verify. `hive colony export` is the way back out. The duplicated enrichment types and the hub top-repo cache fields ([#20118](https://github.com/hivecommons/hive/issues/20118)) are still in place. Sections below that describe `json`, `shadow` and `colony` modes and the rollback are the history of the migration.** P3, the spoke on the colony store, is described in
 [Spoke implementation (P3)](#spoke-implementation-p3), and what P5 has done so
 far in [P5 status](#p5-status). Tracking issue
 [#19851](https://github.com/hivecommons/hive/issues/19851). Phase 1 (hub
@@ -380,9 +378,9 @@ v0.3.0 (`src/pkg/customers/colony.go`). What it does beyond the steps above:
   `json` default goes through the boot import and backups above; the tests
   that hold it are `TestColonyUpgradeFromJSONExplicitColony` (a hive that sets `colony` explicitly) and
   `TestColonyDamagedFileFailsClosed` (spoke store),
-  `TestWireCustomersDefaultUpgradeFromJSON` and
-  `TestWireCustomersDefaultFallsBackToJSON` (spoke wiring), and
-  `TestHubCustomerStoreDefaultUpgradeFromJSON` and
+  `TestWireCustomersDefaultUpgrade` and
+  `TestWireCustomersDefaultDamagedStoreLeavesDataAlone` (spoke wiring), and
+  `TestHubCustomerStoreDefaultUpgrade` and
   `TestHubCustomerStoreUnreadableFileFailsClosed` (hub).
 
 ### colony-only (P5)
@@ -487,20 +485,26 @@ compares identity provenance.
 - The match answer and the consent paths still gate every answer on
   `HIVE_HUB_CUSTOMERS_TRUSTED_HIVES` (`customer_trust.go`); colony-only
   changes where the records live, not who they may reach.
-- The top-repo affiliation cache fields stay on `SaaSUser`: every mode still
-  reads them through the record, and colony-only only moves where they are
-  stored.
+- The top-repo affiliation cache is not a `SaaSUser` field any more
+  ([#20118](https://github.com/hivecommons/hive/issues/20118)): colony holds
+  it as one answer per person from source `hub:top_repo` (the repo as an
+  activity, the refresh time as `fetched_at`), mirrored as the `local_only`
+  `top_repo` and `top_repo_url` enrichment facts. The refresh, the admin
+  users API (same JSON keys) and the export read it from colony. A user JSON
+  or `hub.crm` record written before that keeps its old keys until colony
+  holds the value: every boot that opens `colony.db` moves them, a write
+  that reaches colony moves them first and only then leaves them out, and a
+  value colony refuses stays where it was. In `json` mode the cache is kept
+  in the user JSON under the old keys.
 
 **Retention of `*.migrated`:** kept until an operator removes them. They are
 the JSON as it stood when colony-only took over, so they are a backup like
 `*.pre-colony`: a forget scrubs them, and once the hive has run on
 colony-only for a release with clean parity they can be removed.
 
-**Cleanup:** the duplicated enrichment types in
-`src/pkg/customers/enrichment.go` and the hub's top-repo affiliation cache
-fields stay: `json`, `shadow` and `colony` mode still read and write them,
-and colony-only uses the same types for its read-back, so no path is dead
-yet. They go when `json` and `shadow` are retired.
+**Cleanup:** done. `src/pkg/customers/enrichment.go` defines no duplicate
+types, and the hub's top-repo cache moved to colony's answer and facts
+([#20118](https://github.com/hivecommons/hive/issues/20118)).
 
 ## Providers
 
