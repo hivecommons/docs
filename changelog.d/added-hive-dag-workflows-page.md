@@ -4,4 +4,4 @@
   worked example), listed next to the GitHub Actions and Tekton import guides
   as an equal option. The workflows overview, both import guides, the task
   workflows guide and the task workflows design are refreshed from
-  `hivecommons/hive` `src/docs/`.
+  `hivecommons/hive` `src/docs/` (#784, hivecommons/hive#20770).
