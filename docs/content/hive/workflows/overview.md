@@ -15,7 +15,7 @@ Hive works with two layers of workflow:
 | | [DAG workflows](/docs/hive/workflows/dag-workflows) | [GitHub Actions import](/docs/hive/workflows/importing-github-actions-workflows) | [Tekton import](/docs/hive/workflows/importing-tekton-pipelines) |
 |---|---|---|---|
 | What it is | A graph of agent steps that hive schedules and runs | The DAG of jobs a repository already runs in GitHub Actions | The DAG of tasks a repository or cluster already runs in Tekton |
-| Source | A YAML or JSON `kind: TaskWorkflow` spec saved by an owner | `.github/workflows/*.yml` files | Tekton files in a repository, or a live cluster through `kubectl` |
+| Source | A YAML or JSON `kind: TaskWorkflow` spec saved by an owner | `.github/workflows/*.yml` and `*.yaml` files | Tekton files in a repository, or a live cluster through `kubectl` |
 | Nodes and edges | Agent steps; `depends_on` | Jobs; `needs` | Tasks; `runAfter` and result references |
 | Who runs it | Hive: it kicks each step's agent, retries, times out and gates downstream steps | GitHub Actions; hive reads and renders it | Tekton; hive reads and renders it |
 | Where it shows | Settings → Workflows → **Task workflows**: editor, runs, steps by stage, attempts | Inside a lifecycle model: diagram, citations, raw JSON | Inside a lifecycle model: diagram, citations, raw JSON |
