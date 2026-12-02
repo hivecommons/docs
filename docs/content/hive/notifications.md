@@ -526,6 +526,7 @@ without a class. Review submissions and review requests are always counted as
 | `main.postReviewAcknowledgements` | `status` |  |
 | `main.releaseGreenHold` | `status` | one note on the pass that removes a hold whose PR carries the opt-in release-when-green label (`escalation.release_when_green_label`) |
 | `main.reviewFeedbackSweep.acknowledgeRules` | `status` |  |
+| `main.reviewFeedbackSweep.answerCommandRequests` | `status` | one reply naming the exact workflow command when a plain-words `/hive` request for it is not run by the hive (#20978) |
 | `main.rfcNotifySource.Comment` | `status` |  |
 | `main.unparkEscalatedPR` | `status` |  |
 | `dashboard.(*ContributeWSHub).parkWrongBase` | `attention` |  |
@@ -557,6 +558,7 @@ without a class. Review submissions and review requests are always counted as
 | `main.maintainHeldPRMergeability` | `attention` |  |
 | `main.rfcCoverageForge.CreateComment` | `attention` |  |
 | `main.runEscalationSweep` | `attention` |  |
+| `main.workflowHandoffParker` | `attention` | one comment, with the `needs-human` label, when a workflow hand-off was not started `workflow.dispatch.handoff_retry.max_attempts` times ([#20877](https://github.com/hivecommons/hive/issues/20877)) |
 | `main.reviewFeedbackSweep.checkRuleReply` | `attention` |  |
 | `main.reviewFeedbackSweep.postNeedsHuman` | `attention` |  |
 | `main.reviewFeedbackSweep.proposeRuleHome` | `attention` |  |

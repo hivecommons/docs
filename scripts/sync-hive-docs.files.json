@@ -655,5 +655,14 @@
   },
   {
     "source": "hive-status.md"
+  },
+  {
+    "source": "ai-contribution-policy.md"
+  },
+  {
+    "source": "data-janitor.md"
+  },
+  {
+    "source": "hosted-hive-upgrade-gate.md"
   }
 ]

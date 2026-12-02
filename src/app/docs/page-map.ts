@@ -347,6 +347,9 @@ const NAV_STRUCTURE_HIVE: Array<{ title: string; items: NavItem[] }> = [
       { 'Customers: signal audit and using customer data to shape managed repos': 'design/customers-signal-audit.md' },
       { 'CLI reference': 'cli-reference.md' },
       { 'hive-status: agent health for the supervisor': 'hive-status.md' },
+      { 'AI contribution policy template': 'ai-contribution-policy.md' },
+      { 'Data janitor': 'data-janitor.md' },
+      { 'Opening a hive that is down or upgrading': 'hosted-hive-upgrade-gate.md' },
     ]
   }
 ]

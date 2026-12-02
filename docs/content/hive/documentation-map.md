@@ -24,6 +24,7 @@ Documentation for the current Hive line (branch `v5`; the code and docs live und
 - [Docker Compose quick start](https://github.com/hivecommons/hive/blob/v5/src/docs/quickstart-docker-compose.md) — default standalone installation, prerequisites, and verification.
 - [Podman quick start](https://github.com/hivecommons/hive/blob/v5/src/docs/quickstart-podman.md) — standalone Quadlet/systemd installation, with rootless/rootful prerequisites.
 - [Kubernetes deployment](https://github.com/hivecommons/hive/blob/v5/src/docs/kubernetes-deployment.md) — standalone cluster installation, storage, authentication, and dashboard access. Related: [health checks](https://github.com/hivecommons/hive/blob/v5/src/docs/health-checks.md).
+- [Opening a hive that is down or upgrading](/docs/hive/hosted-hive-upgrade-gate) - the hub's waiting page on `/open` and the nginx-ingress error fallback for hosted hives, with the cluster apply steps.
 - [Manual provisioning](/docs/hive/manual-provisioning) — **Operator:** choose standalone Kubernetes, hub-reachable provisioning, or heartbeat-only provisioning.
 
 ### Configuration and day-to-day control
@@ -78,6 +79,7 @@ Documentation for the current Hive line (branch `v5`; the code and docs live und
 - [Environment variable reference](/docs/hive/env-vars) — centralized list of runtime, deployment, hub, backup, and contributor environment variables.
 ### Recovery, moves, and fleet health
 
+- [Data janitor](/docs/hive/data-janitor): the automatic `/data` cleanup, its size guard, the knobs, and the hub's stale-slot reset.
 - [DiskPressure recovery runbook](https://github.com/hivecommons/hive/blob/v5/src/docs/diskpressure-recovery-runbook.md) — diagnose storage eviction, recover safely, and expand or migrate volumes.
 - [Agent backend-auth failure recovery runbook](https://github.com/hivecommons/hive/blob/v5/src/docs/backend-auth-recovery-runbook.md) — identify affected agents, re-authenticate the backend, and clear recovered fleet reports.
 - [Fork PR stalled on Prow presubmits recovery runbook](/docs/hive/fork-pr-presubmit-stall-runbook) — start missing presubmits with `/ok-to-test` and apply `/lgtm` and `/approve` as a person when relayed ones are rejected.
@@ -155,6 +157,7 @@ Documentation for the current Hive line (branch `v5`; the code and docs live und
 ## Contributors and access
 
 - [Getting started as a first-time contributor](https://github.com/hivecommons/hive/blob/v5/docs/getting-started-contributing.md) — the end-to-end path for a first code or documentation contribution, tying the reference docs together and answering the Hive-specific questions they don't.
+- [AI contribution policy template](/docs/hive/ai-contribution-policy): a fill-in `AI_POLICY.md` for any project, with an ACMM-level section, and how Hive agents disclose AI use.
 - [RFC and proposal process](/docs/hive/rfc-process) — when a change needs an RFC, how to file a `📝 RFC:` issue, who decides, what accepted means, how RFCs are tracked and closed, and where to see open ones.
 - [Local development](https://github.com/hivecommons/hive/blob/v5/docs/development.md) — the local workflow for contributing to the Go codebase on `v4`: prerequisites, build, and test loop.
 - [ClankeR contributor relay](/docs/hive/contributor-relay) — local contributor setup, multi-hub subscriptions, moving a relay to another machine, and role requests.

@@ -398,6 +398,14 @@ new pass, posting its report as a PR comment, and the report never applies `veri
 verifier, which is how a reviewer records a deliberate skip (or applies the label by hand,
 with the reason in a comment). See [Label contract](#label-contract).
 
+A request in plain words, such as `/hive would like you to run the verification again`, is read
+as the command it asks for when the item's current state offers exactly one command that the
+words name. From a commenter with write access, the profile reply (`/verify`) hands off exactly
+as the literal command does. Anything else (a commenter without write access, a model reply
+verb, or words that name more than one command) is answered once with the exact command to type,
+and is not sent to the drafter as review feedback. Negated or long comments, and comments that name
+no command, are ordinary feedback and still reach the drafter.
+
 ### Which agent fills a profile
 
 The model's grant describes the profile's work (its tools and outputs). It does not give a
@@ -538,18 +546,27 @@ hand-off is marked **not started**, with the reason, when:
   covering the issue (for the verifier: no new comment on the draft);
 - nothing is known about the turn (the hive restarted) and 2 hours have passed.
 
-The hive then releases the claim that agent held and hands the item, once, to a different
-agent that has the rights. If no other agent has them, or the second agent does not start
-either, the item waits for an owner: use **Send to techdocs-drafter**. There is no further
-automatic retry, so an agent that keeps declining cannot loop.
+The hive then releases the claim that agent held and hands the item to a different agent
+that has the rights. If no other agent has them (a hive where only `quality` may open pull
+requests in `cncf/techdocs`), it hands the item back to the same agent after a wait: 30
+minutes after the first failure, doubling each time, at most 4 hours, and never while that
+agent is paused or the issue carries a hold or `needs-human` label. After 3 hand-offs in all
+that were not started, the hive stops: it labels the issue `needs-human` and posts one
+comment with the number of hand-offs, the last reason, what the agent last showed, and how to
+send it again (**Send to techdocs-drafter**, which starts the count over). An agent that keeps
+declining cannot loop. The limits are `workflow.dispatch.handoff_retry` (`max_attempts`,
+`cooldown_s`, `max_cooldown_s`), editable in the **Hand-off retries** row under the profiles on
+Settings → Repos; see
+[Hand-off retries](/docs/hive/design/workflow-models#hand-off-retries).
 
 A hand-off that was not started is visible while the item waits:
 
 - **Settings → Repos**: the profile's line says which item, why, and what happens next;
 - **Activity Monitor**: the row wears a `not started: <profile>` badge whose hover gives the
   reason;
-- the hive log: `workflow dispatch: hand-off not started`, with the agent, the reason and
-  the next step.
+- the hive log: `workflow dispatch: hand-off not started`, with the agent, the reason, what
+  the agent last showed (`last_output`: the tail of its final screen or its stand-down line,
+  scrubbed of credentials and bounded) and the next step.
 
 **After an upgrade.** A hive that ran an earlier version may hold a record saying an Accepted
 request was already handed off, to an agent that could never open the pull request (an
