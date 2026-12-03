@@ -350,6 +350,8 @@ const NAV_STRUCTURE_HIVE: Array<{ title: string; items: NavItem[] }> = [
       { 'AI contribution policy template': 'ai-contribution-policy.md' },
       { 'Data janitor': 'data-janitor.md' },
       { 'Opening a hive that is down or upgrading': 'hosted-hive-upgrade-gate.md' },
+      { 'ADR-0027: Hybrid wire and transcript cost accounting': 'adr/0027-hybrid-wire-and-transcript-cost-accounting.md' },
+      { 'Cortex and a ClankeR (Contributor Relay)': 'integrations/clanker-cortex.md' },
     ]
   }
 ]

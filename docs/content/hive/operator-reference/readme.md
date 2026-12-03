@@ -39,6 +39,38 @@ revoked profiles. `/api/contributors` exposes the underlying per-profile
 `abandoned` and `abandoned_prs` data. These counters are independent of
 Completed/Failed task counts and do not change contributor trust tiers.
 
+## Forgejo contributor identities
+
+`hive forge contributor-identity` manages `forgejo.integration.contributor_identities`
+([#21072](https://github.com/hivecommons/hive/issues/21072)). Forgejo has no API
+that creates an authorized integration, so create the user and the
+one-repository integration with `forgejo admin user create` and
+`forgejo admin user create-authorized-integration` first, then run the command
+where the hive runs (it needs the config, the signing key and the Forgejo
+token):
+
+```sh
+hive forge contributor-identity set -contributor alice -login alice-forgejo \
+  -repo my-org/my-repo -audience <audience>   # validate, then write the config
+hive forge contributor-identity check          # re-run the hub's checks
+hive forge contributor-identity remove -contributor alice -repo my-org/my-repo
+```
+
+`set` mints a credential for the audience and runs the same `GET /user`
+identity, one-repository and no-other-repository-push checks the hub runs; it
+writes the config only when they pass. It never prints or stores the token,
+and it does not edit the config for `check` (read-only) or until `set` is
+given an audience. `remove` drops the mapping; revoke the integration in
+Forgejo separately. To rotate, create a new integration, `set` its audience,
+then delete the old integration. See
+[Per-contributor Forgejo identities](https://github.com/hivecommons/hive/blob/v5/src/docs/forge-app-setup.md#per-contributor-forgejo-identities).
+
+A mapped per-contributor login now counts for claim and assignment, because it
+names one person ([#21125](https://github.com/hivecommons/hive/issues/21125)).
+It never counts for approvals, `lgtm`, automerge release or close-on-merge
+trust, including on its own authored PR. The shared `contributor_login` stays
+ignored for claims, exactly as before.
+
 ## Clanker MTTR and rework
 
 Two stats describe how ClankeR (Contributor Relay) clankers finish their work
@@ -419,7 +451,7 @@ Go callers keep reading `cfg.Agents`, `cfg.Governor.Gateways` and so on through 
 | `dashboard.authorized_users` | Empty means no per-user direct-route allowlist. | Entries can be `user` or `user:role`; roles are `read`, `read-write`, `merger`, `owner`. |
 | `dashboard.public_url` | Empty means OAuth redirect URIs (Linear agent install, OpenRouter funding) fall back to `hub.dashboard_url`, then the request's forwarded/`Host` origin. | Set to this dashboard's externally reachable origin (`https://hive.example.com`, no path/query) on a standalone hive whose callback is published on a different hostname or whose ingress rewrites `Host`. Must be an absolute `http(s)://` origin; a trailing slash is trimmed and anything else fails config load. See [linear-agent.md](/docs/hive/integrating-with-hive/linear-agent-integration#setup). |
 | `dashboard.experiment_lab` | Off by default. | Hides the Experiment Lab (formerly Strategy Lab) while that surface is being reworked. Set `dashboard.experiment_lab: true` to show the Experiment Lab section, sidebar nav entry, and Nous status controls. |
-| `dashboard.subscription_gauge_header` | Off by default. | Also shows the owner-only usage fuel gauge as a chip in the dashboard header on every page, with the needle on the limit closest to empty across the providers the agents use. The gauge is on the Overview by default whenever the agents spend a measured plan (Claude, Copilot and others) and needs no setting; this key only adds the header chip. Display only: it reads the existing usage readings and changes nothing about measurement or rotation. See [Usage gauge](/docs/hive/dashboard/dashboard-page-reference#usage-gauge). |
+| `dashboard.subscription_gauge_header` | Off by default. | Also shows the write-tier usage fuel gauge as a chip in the dashboard header on every page, with the needle on the limit closest to empty across the providers the agents use. The gauge is on the Overview by default whenever the agents spend a measured plan (Claude, Copilot and others) and needs no setting; this key only adds the header chip. Display only: it reads the existing usage readings and changes nothing about measurement or rotation. See [Usage gauge](/docs/hive/dashboard/dashboard-page-reference#usage-gauge). |
 | `dashboard.attribute_label_actions` | On by default. | When the dashboard changes labels for a person — hold added or released, triage accepted, `needs-human` or the sentinel label lifted by an approval — GitHub records the Hive App as the actor. With this on, the hive also leaves one comment per item and kind (hidden `<!-- hive:dashboard-actor kind=… -->` marker) naming the signed-in dashboard user, edited in place on the next action instead of repeated. The audit-log entry is written either way. Set `false` to stop the comments ([#19852](https://github.com/hivecommons/hive/issues/19852)). |
 | `dashboard.strategy_lab` | Off by default. **Deprecated** alias of `dashboard.experiment_lab`, kept for one release (#11695). | `true` still enables the Experiment Lab and logs a one-line deprecation at config load; the value is folded into `dashboard.experiment_lab` so the next config save writes the documented key. |
 | `dashboard.matrix` | Off by default (`enabled: false`, `repos: []`, `exclude_paths: []`). **Experimental.** | Code activity source; see [Code activity reader](/docs/hive/dashboard/dashboard-page-reference#code-activity-reader) for presentation, compatibility, capture and access policies. When active, pushed lines from allow-listed repos are served to authenticated read-role viewers via `GET /api/matrix/lines?since=&max=` (bounded backlog, `Cache-Control: no-store`; `404` when inactive) and `/api/events` emits a content-free `code-lines` nudge (`{"seq":N}`, ≤1/s) telling browsers to pull. `repos` is an explicit exact `owner/name` allowlist (no wildcards, URLs or bare names) and an empty list captures nothing, so `enabled: true` alone stays inactive. `exclude_paths` adds non-empty path globs to the built-in deny-list. There is no `authors` or `private_repos` key: authors are fixed and private repos are always excluded. |

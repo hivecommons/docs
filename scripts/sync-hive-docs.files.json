@@ -664,5 +664,11 @@
   },
   {
     "source": "hosted-hive-upgrade-gate.md"
+  },
+  {
+    "source": "adr/0027-hybrid-wire-and-transcript-cost-accounting.md"
+  },
+  {
+    "source": "integrations/clanker-cortex.md"
   }
 ]
