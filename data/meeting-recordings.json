@@ -1,8 +1,26 @@
 {
-  "updatedAt": "2026-11-07T12:24:17.303Z",
+  "updatedAt": "2026-12-05T12:25:20.718Z",
   "source": "https://www.youtube.com/feeds/videos.xml?channel_id=UCIA3fKJFv2nLoG6vKK65xLg",
   "channelId": "UCIA3fKJFv2nLoG6vKK65xLg",
   "recordings": [
+    {
+      "id": "2U6ZU450eIE",
+      "title": "Hive Commons Community Meeting bi weekly 20261119 100432 Meeting Recording",
+      "publishedAt": "2026-12-04T18:55:26+00:00",
+      "updatedAt": "2026-12-04T19:34:48+00:00",
+      "url": "https://www.youtube.com/watch?v=2U6ZU450eIE",
+      "thumbnail": "https://i3.ytimg.com/vi/2U6ZU450eIE/hqdefault.jpg",
+      "description": ""
+    },
+    {
+      "id": "eV5Uzoj1Uts",
+      "title": "Hive Commons Community Meeting bi weekly 20261203 100157 Meeting Recording",
+      "publishedAt": "2026-12-04T18:41:24+00:00",
+      "updatedAt": "2026-12-04T19:26:35+00:00",
+      "url": "https://www.youtube.com/watch?v=eV5Uzoj1Uts",
+      "thumbnail": "https://i2.ytimg.com/vi/eV5Uzoj1Uts/hqdefault.jpg",
+      "description": ""
+    },
     {
       "id": "NvVnhfbRQSg",
       "title": "Hive Commons Community Meeting bi weekly 20261105 100407 Meeting Recording",
