@@ -626,6 +626,39 @@ export function buildPageMap(projectId: ProjectId = 'hive') {
   return { pageMap, routeMap, filePaths: allDocFiles, contentPath }
 }
 
+// Nav routes whose page is published at a different canonical URL. The
+// integrations page is linked at /docs/hive/integrations (#552, llms.txt).
+export const CANONICAL_ROUTE_OVERRIDES = new Map<string, string>([
+  ['/docs/hive/overview/supported-agents-inference-engines', '/docs/hive/integrations'],
+])
+
+type RouteNode = { route?: string; children?: RouteNode[] }
+
+/**
+ * The one URL a source file is published at: the first navigation route that
+ * resolves to it (the URL sitemap.ts lists), after CANONICAL_ROUTE_OVERRIDES.
+ * Undefined when the navigation does not link the file.
+ */
+export function canonicalRouteForFile(projectId: ProjectId, file: string): string | undefined {
+  const { pageMap, routeMap } = buildPageMap(projectId)
+  const projectPrefix = `/${getBasePath(projectId)}/`
+
+  function find(nodes: RouteNode[]): string | undefined {
+    for (const node of nodes) {
+      if (node.children) {
+        const found = find(node.children)
+        if (found) return found
+      } else if (node.route?.startsWith('/docs/')) {
+        const key = node.route.slice(node.route.startsWith(projectPrefix) ? projectPrefix.length : '/docs/'.length)
+        if (routeMap[key] === file) return CANONICAL_ROUTE_OVERRIDES.get(node.route) ?? node.route
+      }
+    }
+    return undefined
+  }
+
+  return find(pageMap as RouteNode[])
+}
+
 // For backwards compatibility, export a function that doesn't need branch parameter
 export async function buildPageMapForBranch() {
   return buildPageMap()

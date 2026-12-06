@@ -3,7 +3,8 @@
  *
  * - generateStaticParams: content-tree walk, per-project routeMap params,
  *   general-section skip, dedupe, and the HIVE_DOCS_PATH env branch.
- * - generateMetadata: the hive/integrations special case vs the default.
+ * - generateMetadata: the hive/integrations special case and per-page
+ *   canonical, og:url and title shared by flat and nav-alias routes.
  * - DocPage: notFound() for unknown slugs, the integrations JSON-LD
  *   <script> branch, and the plain-text <pre> fallback when MDX
  *   compilation throws.
@@ -150,9 +151,47 @@ describe("generateMetadata", () => {
     expect(meta.robots).toEqual({ index: true, follow: true });
   });
 
-  it("returns empty metadata for every other page", async () => {
+  it("gives the integrations nav alias the same canonical as hive/integrations", async () => {
     const meta = await generateMetadata({
-      params: Promise.resolve({ slug: ["hive", "overview", "introduction"] }),
+      params: Promise.resolve({
+        slug: ["hive", "overview", "supported-agents-inference-engines"],
+      }),
+    });
+    expect(meta.alternates?.canonical).toBe("/docs/hive/integrations");
+    expect(meta.openGraph?.url).toBe(
+      "https://docs.hivecommons.dev/docs/hive/integrations"
+    );
+  });
+
+  it("gives flat and nav-alias routes for one file the sitemap URL as canonical and the page title", async () => {
+    for (const slug of [
+      ["hive", "overview", "architecture"],
+      ["hive", "architecture"],
+    ]) {
+      const meta = await generateMetadata({
+        params: Promise.resolve({ slug }),
+      });
+      expect(meta.alternates?.canonical).toBe(
+        "/docs/hive/overview/architecture"
+      );
+      expect(meta.openGraph?.url).toBe(
+        "https://docs.hivecommons.dev/docs/hive/overview/architecture"
+      );
+      expect(meta.title).toBe("Hive Reference Architecture");
+      expect(meta.openGraph?.title).toBe("Hive Reference Architecture");
+    }
+  });
+
+  it("uses the top-level route for general-section pages", async () => {
+    const meta = await generateMetadata({
+      params: Promise.resolve({ slug: ["community", "meetings"] }),
+    });
+    expect(meta.alternates?.canonical).toBe("/docs/community/meetings");
+  });
+
+  it("returns empty metadata when no content resolves for the slug", async () => {
+    const meta = await generateMetadata({
+      params: Promise.resolve({ slug: ["no-such-project-page", "nope"] }),
     });
     expect(meta).toEqual({});
   });

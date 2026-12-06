@@ -78,6 +78,15 @@ describe("sitemap", () => {
     expect(urls).not.toContain(`${SITE_URL}/docs/hive/community/meetings`);
   });
 
+  it("lists the integrations page at its canonical URL, not the nav alias", () => {
+    const urls = sitemap().map(entry => entry.url);
+
+    expect(urls).toContain(`${SITE_URL}/docs/hive/integrations`);
+    expect(urls).not.toContain(
+      `${SITE_URL}/docs/hive/overview/supported-agents-inference-engines`
+    );
+  });
+
   it("does not include shared partials or image assets as docs pages", () => {
     const urls = sitemap().map(entry => entry.url);
 

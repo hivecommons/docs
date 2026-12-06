@@ -122,13 +122,11 @@ export const metadata: Metadata = {
   description: SITE_DESCRIPTION,
   keywords: DOCS_KEYWORDS,
   metadataBase: new URL(SITE_URL),
-  alternates: {
-    canonical: '/docs',
-  },
+  // No canonical or og:url here: /docs only redirects, and every docs page
+  // sets its own in generateMetadata (src/app/docs/[...slug]/page.tsx).
   openGraph: {
     type: 'website',
     locale: 'en_US',
-    url: `${SITE_URL}/docs`,
     siteName: 'Hive Commons',
     title: SITE_TITLE,
     description: SITE_DESCRIPTION,

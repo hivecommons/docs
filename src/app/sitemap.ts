@@ -1,6 +1,6 @@
 import type { MetadataRoute } from "next";
 import { PROJECTS, type ProjectId } from "@/config/versions";
-import { buildPageMap } from "@/app/docs/page-map";
+import { buildPageMap, CANONICAL_ROUTE_OVERRIDES } from "@/app/docs/page-map";
 
 const SITE_URL = "https://docs.hivecommons.dev";
 
@@ -64,7 +64,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
         isProjectRoute ? projectPrefix.length : "/docs/".length
       );
       const file = routeMap[key];
-      const url = `${SITE_URL}${route}`;
+      const url = `${SITE_URL}${CANONICAL_ROUTE_OVERRIDES.get(route) ?? route}`;
       // General sections appear in every project's nav; list them once.
       if (!file || seen.has(url)) continue;
       seen.add(url);

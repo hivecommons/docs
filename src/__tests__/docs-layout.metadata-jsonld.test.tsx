@@ -1,6 +1,6 @@
 /**
  * Coverage for the docs root layout (src/app/docs/layout.tsx), previously
- * 0%: the site-wide `metadata` export (canonical, Open Graph, Twitter card,
+ * 0%: the site-wide `metadata` export (Open Graph, Twitter card,
  * robots, keywords) and the JSON-LD graph it embeds in <head>. Both are
  * what search engines index for docs.hivecommons.dev, so a typo in a URL or
  * a malformed JSON-LD entry ships silently without a test here.
@@ -74,17 +74,20 @@ describe("docs layout metadata", () => {
     expect(base.origin).toBe("https://docs.hivecommons.dev");
 
     const og = metadata.openGraph as {
-      url: string;
+      url?: string;
       type: string;
       locale: string;
       siteName: string;
     };
-    expect(og.url).toBe(`${base.origin}/docs`);
     expect(og.type).toBe("website");
     expect(og.locale).toBe("en_US");
     expect(og.siteName).toBe("Hive Commons");
+  });
 
-    expect(metadata.alternates?.canonical).toBe("/docs");
+  it("sets no canonical or og:url for pages to inherit (/docs only redirects)", async () => {
+    const { metadata } = await loadLayout();
+    expect(metadata.alternates?.canonical).toBeUndefined();
+    expect((metadata.openGraph as { url?: string }).url).toBeUndefined();
   });
 
   it("uses a title template so child pages get the site suffix", async () => {

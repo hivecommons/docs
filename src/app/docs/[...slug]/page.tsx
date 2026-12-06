@@ -9,7 +9,7 @@ import { rewriteRelativeImagePaths } from '@/lib/rewriteImagePaths'
 import { rewriteRelativeDocLinks } from '@/lib/rewriteDocLinks'
 import { DESIGN_RECORD_ATTRIBUTE, DESIGN_RECORD_VALUE, isDesignRecordPage } from '@/lib/designRecord'
 import { remarkStripMdxJs } from '@/lib/remarkStripMdxJs'
-import { buildPageMap, docsContentPath, getContentPath, isGeneralSectionFile } from '../page-map'
+import { buildPageMap, canonicalRouteForFile, docsContentPath, getContentPath, isGeneralSectionFile } from '../page-map'
 import { CURRENT_VERSION, type ProjectId } from '@/config/versions'
 import { MeetingsPage } from '@/components/community/MeetingsPage'
 import fs from 'fs'
@@ -285,19 +285,54 @@ function getProjectFromSlug(slug: string[]): { projectId: ProjectId | undefined;
 }
 
 
+const SITE_URL = 'https://docs.hivecommons.dev'
+
+// A page's openGraph replaces the layout's whole openGraph object, so repeat
+// the site-wide fields here.
+function openGraph(url: string, title: string, description?: string): Metadata['openGraph'] {
+  return {
+    type: 'article',
+    locale: 'en_US',
+    siteName: 'Hive Commons',
+    url,
+    title,
+    ...(description ? { description } : {}),
+    images: [{ url: '/hive-commons-og.png', width: 1200, height: 630, alt: 'Hive Commons' }],
+  }
+}
+
+// The one URL for a page's source file, so flat (/docs/hive/architecture) and
+// nav-alias (/docs/hive/overview/architecture) routes agree on the URL
+// sitemap.ts lists. Docs URLs carry no locale prefix (src/proxy.ts redirects
+// /<locale>/docs/... to /docs/...).
+function canonicalDocRoute(slug: string[], filePath: string, projectId: ProjectId | undefined): string {
+  if (projectId || isGeneralSectionFile(filePath)) {
+    const route = canonicalRouteForFile(projectId ?? 'hive', filePath)
+    if (route) return route
+  }
+  return `/docs/${slug.join('/')}`
+}
+
+function firstHeading(content: string): string | undefined {
+  const m = /^#[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$/m.exec(content)
+  return m?.[1].replace(/[*`]/g, '').trim() || undefined
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params
-  if (slug.join('/') === 'hive/integrations') {
+  const { projectId, docSlug } = getProjectFromSlug(slug)
+  const page = await getPageContent(docSlug, projectId)
+  if (!page) return {}
+
+  const canonical = canonicalDocRoute(slug, page.filePath, projectId)
+  const url = `${SITE_URL}${canonical}`
+
+  if (projectId === 'hive' && page.filePath === 'integrations.md') {
     return {
       title: 'Supported agents & inference engines',
       description: INTEGRATIONS_DESCRIPTION,
-      alternates: { canonical: '/docs/hive/integrations' },
-      openGraph: {
-        type: 'article',
-        url: 'https://docs.hivecommons.dev/docs/hive/integrations',
-        title: 'Supported agents & inference engines',
-        description: INTEGRATIONS_DESCRIPTION,
-      },
+      alternates: { canonical },
+      openGraph: openGraph(url, 'Supported agents & inference engines', INTEGRATIONS_DESCRIPTION),
       twitter: {
         card: 'summary_large_image',
         title: 'Supported agents & inference engines',
@@ -306,7 +341,13 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       robots: { index: true, follow: true },
     }
   }
-  return {}
+
+  const title = firstHeading(page.content)
+  return {
+    ...(title ? { title } : {}),
+    alternates: { canonical },
+    openGraph: openGraph(url, title ?? 'Hive Commons Docs'),
+  }
 }
 
 export default async function DocPage({ params }: Props) {
