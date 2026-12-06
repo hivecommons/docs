@@ -240,6 +240,35 @@ describe("DocsNavbar search request lifecycle", () => {
     expect(searchCalls()).toBe(before);
   });
 
+  it.each([
+    ["a newer search", "newer", "Second Result"],
+    ["clearing the box", "", /Search for any word or phrase/],
+  ])(
+    "ignores an in-flight response after %s",
+    async (_label, nextValue, expected) => {
+      let resolveStale!: (response: Response) => void;
+      searchResponse = () =>
+        new Promise<Response>(resolve => {
+          resolveStale = resolve;
+        });
+      render(<DocsNavbar />);
+      const input = await openPaletteAndSearch("older");
+
+      searchResponse = () => jsonResponse({ results: [RESULTS[1]] });
+      fireEvent.change(input, { target: { value: nextValue } });
+      await act(async () => {
+        await new Promise(resolve => setTimeout(resolve, DEBOUNCE_MS + 50));
+      });
+      await act(async () => {
+        resolveStale(jsonResponse({ results: [RESULTS[0]] }));
+        await new Promise(resolve => setTimeout(resolve, 0));
+      });
+
+      expect(screen.queryByText("First Result")).toBeNull();
+      expect(screen.getByText(expected)).toBeTruthy();
+    }
+  );
+
   it("debounces rapid typing into a single API call", async () => {
     render(<DocsNavbar />);
     fireEvent.click(screen.getAllByLabelText("Search documentation")[0]);

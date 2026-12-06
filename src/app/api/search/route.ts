@@ -1,5 +1,4 @@
 import { NextRequest, NextResponse } from "next/server";
-import { convertHtmlScriptsToJsxComments } from "@/lib/transformMdx";
 import { buildPageMap, docsContentPath, basePath } from "../../docs/page-map";
 import fs from "fs";
 import path from "path";
@@ -53,6 +52,12 @@ function toPlainText(content: string): string {
   // (CodeQL #11: js/incomplete-multi-character-sanitization)
   text = stripUntilStableSR(text, /<!--[\s\S]*?-->/g);
 
+  // Script and style bodies are not page text
+  text = stripUntilStableSR(
+    text,
+    /<(script|style)\b[^>]*>[\s\S]*?<\/\1[^>]*>/gi
+  );
+
   // Images first, then links: the link pattern also matches the tail of ![alt](src)
   text = text.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, "");
   text = text.replace(/\[([^\]]+)\]\(([^)]+)\)/g, "$1");
@@ -71,7 +76,8 @@ function toPlainText(content: string): string {
 
   // Strip residual HTML tags — loop until stable to prevent nested-tag bypass
   // (CodeQL #12: js/incomplete-multi-character-sanitization)
-  text = stripUntilStableSR(text, /<\/?[^>]+>/g);
+  // A "<" not followed by a tag name (e.g. "a < 5") is prose.
+  text = stripUntilStableSR(text, /<\/?[A-Za-z!][^>]*>/g);
 
   // Collapse whitespace
   text = text.replace(/\n\s*\n/g, "\n").trim();
@@ -148,9 +154,7 @@ function buildSearchIndex(): IndexedDoc[] {
       if (seenFiles.has(filePath)) continue;
       seenFiles.add(filePath);
 
-      const text = toPlainText(
-        convertHtmlScriptsToJsxComments(stripSyncedBanner(raw))
-      );
+      const text = toPlainText(stripSyncedBanner(raw));
 
       const fallbackTitle =
         routeKey

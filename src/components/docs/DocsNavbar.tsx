@@ -34,6 +34,8 @@ export default function DocsNavbar() {
   const searchInputRef = useRef<HTMLInputElement>(null);
   const commandPaletteRef = useRef<HTMLDivElement>(null);
   const debounceRef = useRef<NodeJS.Timeout | null>(null);
+  // Advanced on every input change so that stale search responses are ignored
+  const searchSeqRef = useRef(0);
   const { resolvedTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
   const githubStats = useGithubStats();
@@ -51,6 +53,8 @@ export default function DocsNavbar() {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         if (isSearchOpen) {
+          searchSeqRef.current++;
+          setIsSearching(false);
           setIsSearchOpen(false);
           setSearchQuery("");
           setSearchResults([]);
@@ -87,7 +91,7 @@ export default function DocsNavbar() {
   const isDark = resolvedTheme === 'dark';
   const [isSearching, setIsSearching] = useState(false);
 
-  const performSearchAPI = async (query: string) => {
+  const performSearchAPI = async (query: string, seq: number) => {
     try {
       // Call the search API
       const response = await fetch(`/api/search?q=${encodeURIComponent(query)}`);
@@ -97,18 +101,21 @@ export default function DocsNavbar() {
       }
       
       const data = await response.json();
+      if (seq !== searchSeqRef.current) return;
       setSearchResults(data.results || []);
     } catch (error) {
       console.error('Search error:', error);
+      if (seq !== searchSeqRef.current) return;
       setSearchResults([]);
     } finally {
-      setIsSearching(false);
+      if (seq === searchSeqRef.current) setIsSearching(false);
     }
   };
 
   const performSearch = (query: string) => {
     setSearchQuery(query);
     setSelectedIndex(0);
+    const seq = ++searchSeqRef.current;
     
     // Clear existing debounce timer
     if (debounceRef.current) {
@@ -125,7 +132,7 @@ export default function DocsNavbar() {
 
     // Debounce search API calls (300ms delay)
     debounceRef.current = setTimeout(() => {
-      performSearchAPI(query);
+      performSearchAPI(query, seq);
     }, 300);
   };
 
@@ -552,6 +559,8 @@ export default function DocsNavbar() {
           <div 
             className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50"
             onClick={() => {
+              searchSeqRef.current++;
+              setIsSearching(false);
               setIsSearchOpen(false);
               setSearchQuery("");
               setSearchResults([]);
