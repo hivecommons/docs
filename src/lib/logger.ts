@@ -15,6 +15,8 @@ export type LogFields = {
   status?: number;
   durationMs?: number;
   error?: string;
+  /** A bounded numeric count, for example how many records an operation dropped. */
+  count?: number;
 };
 
 function write(level: "info" | "error", message: string, fields: LogFields) {
