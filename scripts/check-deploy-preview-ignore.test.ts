@@ -40,6 +40,7 @@ describe("deploy-preview drift gate", () => {
     "fix/topic",
     "generated/topic",
     "bot/hive-docs-refresh",
+    "telemetry/nps-relay-eviction-log",
     "docs-rot-weekly",
   ])("accepts a Bot PR covered by the real rule: %s", head => {
     expect(main({ PR_AUTHOR_TYPE: "Bot", PR_HEAD_REF: head })).toBe(0);
