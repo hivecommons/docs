@@ -1,0 +1,88 @@
+// Pins runbooks/nps-relay.md to the relay it documents. The runbook quotes
+// limits, the hub secret env var, log route names and error strings from
+// relay.ts; if one of them changes, on-call would follow stale numbers (for
+// example misjudge how soon a hub pull outage starts dropping responses).
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it } from "vitest";
+import {
+  HUB_SECRET_HASH_ENV,
+  MAX_ENTRIES,
+  MAX_FEEDBACK_CHARS,
+  MAX_NONCES_PER_INSTALL,
+  MAX_PER_INSTALL_PER_WINDOW,
+  MAX_PER_IP_PER_WINDOW,
+  MAX_REGISTRATIONS_PER_DAY,
+  MAX_REGISTRATIONS_PER_IP_PER_WINDOW,
+  PENDING_PATH,
+  RATE_WINDOW_MS,
+  SCORE_MAX,
+  SCORE_MIN,
+  SIGNATURE_MAX_SKEW_MS,
+  UNKNOWN_INSTALL_CODE,
+} from "./relay";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.join(here, "..", "..");
+const runbook = readFileSync(
+  path.join(repoRoot, "runbooks", "nps-relay.md"),
+  "utf8"
+);
+const relaySource = readFileSync(path.join(here, "relay.ts"), "utf8");
+const runbookIndex = readFileSync(
+  path.join(repoRoot, "runbooks", "README.md"),
+  "utf8"
+);
+
+describe("runbooks/nps-relay.md matches the relay", () => {
+  it("is linked from the runbook index", () => {
+    expect(runbookIndex).toContain("(nps-relay.md)");
+  });
+
+  it("quotes the current limits", () => {
+    expect(RATE_WINDOW_MS).toBe(24 * 60 * 60 * 1000);
+    expect(runbook).toContain(`rolling window of ${MAX_ENTRIES} entries`);
+    expect(runbook).toContain(
+      `${MAX_PER_IP_PER_WINDOW} submission per client IP per 24h`
+    );
+    expect(runbook).toContain(
+      `${MAX_PER_INSTALL_PER_WINDOW} per install per 24h`
+    );
+    expect(runbook).toContain(`${MAX_NONCES_PER_INSTALL} live nonces`);
+    expect(runbook).toContain(
+      `${MAX_REGISTRATIONS_PER_IP_PER_WINDOW} new registrations per client IP per 24h`
+    );
+    expect(runbook).toContain(
+      `${MAX_REGISTRATIONS_PER_DAY} new registrations per UTC day`
+    );
+    expect(runbook).toContain(
+      `${SIGNATURE_MAX_SKEW_MS / 60_000} minutes from the relay clock`
+    );
+    expect(runbook).toContain(`score outside ${SCORE_MIN}-${SCORE_MAX}`);
+    expect(runbook).toContain(`feedback over ${MAX_FEEDBACK_CHARS} characters`);
+  });
+
+  it("names the real env var, route and error strings", () => {
+    expect(runbook).toContain(`\`${HUB_SECRET_HASH_ENV}\``);
+    expect(runbook).toContain(`https://docs.hivecommons.dev${PENDING_PATH}`);
+    expect(runbook).toContain(`code: ${UNKNOWN_INSTALL_CODE}`);
+    for (const quoted of [
+      "relay pull is not configured",
+      "replayed request",
+      "install_id is registered to a different key",
+      "nps relay request",
+      "nps relay: internal error:",
+    ]) {
+      expect(runbook).toContain(quoted);
+      expect(relaySource).toContain(quoted);
+    }
+  });
+
+  it("lists every log route the relay emits", () => {
+    const block = relaySource.match(/const LOG_ROUTES[^}]*\}/)?.[0] ?? "";
+    const routes = [...block.matchAll(/:\s*"([a-z-]+)"/g)].map(m => m[1]);
+    expect(routes).toEqual(["nps", "nps-register", "nps-pending", "nps-ack"]);
+    for (const route of routes) expect(runbook).toContain(`\`${route}\``);
+  });
+});
