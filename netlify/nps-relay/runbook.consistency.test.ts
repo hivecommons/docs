@@ -7,6 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
+  EVICTED_LOG_MESSAGE,
   HUB_SECRET_HASH_ENV,
   MAX_ENTRIES,
   MAX_FEEDBACK_CHARS,
@@ -67,6 +68,7 @@ describe("runbooks/nps-relay.md matches the relay", () => {
     expect(runbook).toContain(`\`${HUB_SECRET_HASH_ENV}\``);
     expect(runbook).toContain(`https://docs.hivecommons.dev${PENDING_PATH}`);
     expect(runbook).toContain(`code: ${UNKNOWN_INSTALL_CODE}`);
+    expect(runbook).toContain(`\`${EVICTED_LOG_MESSAGE}\``);
     for (const quoted of [
       "relay pull is not configured",
       "replayed request",

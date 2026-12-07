@@ -21,6 +21,7 @@ import {
   INSTALL_RATE_PREFIX,
   IP_RATE_PREFIX,
   MAX_ACK_BODY_BYTES,
+  EVICTED_LOG_MESSAGE,
   MAX_ENTRIES,
   MAX_FEEDBACK_CHARS,
   MAX_NONCES_PER_INSTALL,
@@ -925,6 +926,37 @@ describe("POST /api/nps (submit)", () => {
     expect(entries).toHaveLength(MAX_ENTRIES);
     expect(entries[0].id.startsWith("0000000000000-")).toBe(false);
     expect(entries[entries.length - 1].hive_id).toBe("solo-hive");
+  });
+
+  it("logs how many unpulled entries a submission evicted", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      for (let i = 0; i < MAX_ENTRIES + 2; i++) {
+        const id = `${String(i).padStart(13, "0")}-00000000-0000-0000-0000-000000000000`;
+        store.data.set(`${ENTRY_PREFIX}${id}`, { id });
+      }
+      expect((await handleRelayRequest(submit(GOOD), deps())).status).toBe(201);
+      const evicted = error.mock.calls
+        .map(([line]) => JSON.parse(String(line)))
+        .filter(record => record.message === EVICTED_LOG_MESSAGE);
+      expect(evicted).toEqual([
+        expect.objectContaining({ level: "error", route: "nps", count: 3 }),
+      ]);
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("logs no eviction while the window has room", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      expect((await handleRelayRequest(submit(GOOD), deps())).status).toBe(201);
+      expect(error).not.toHaveBeenCalled();
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 });
 

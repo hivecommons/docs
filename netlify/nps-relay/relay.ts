@@ -134,6 +134,8 @@ export const SCORE_MAX = 4;
 
 /** Rolling window: at most this many entries are kept, oldest dropped. */
 export const MAX_ENTRIES = 1_000;
+/** Logged when a submission pushes unpulled entries out of the window. */
+export const EVICTED_LOG_MESSAGE = "nps relay evicted unpulled entries";
 /** Most entries one pull returns (and the default). */
 export const MAX_PULL_BATCH = 100;
 
@@ -949,6 +951,9 @@ async function handleSubmit(
       await Promise.allSettled(
         keys.slice(0, overflow).map(key => store.delete(key))
       );
+      // The hub has not pulled these, so they are lost; the request itself
+      // still answers 201, so this line is the only trace of the loss.
+      logger.error(EVICTED_LOG_MESSAGE, { route: "nps", count: overflow });
     }
     return json(201, { ok: true });
   });

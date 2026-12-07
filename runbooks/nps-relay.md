@@ -9,7 +9,8 @@ The relay is not covered by `/api/metrics` or `monitoring/docs-api-alerts.yml`.
 The signal is the function log: one `nps relay request` line per request with
 `route` (`nps`, `nps-register`, `nps-pending`, `nps-ack`), `method`, `status`
 and `durationMs`, plus `nps relay: internal error:` and the error class names
-for every 500. Read them in the Netlify UI under the site's Functions logs for
+for every 500, and an error-level `nps relay evicted unpulled entries` line with
+`count` whenever a submission pushes unpulled responses out of the window. Read them in the Netlify UI under the site's Functions logs for
 `nps`.
 
 ## Hub pull failing (503 or 401 on `nps-pending`)
@@ -17,7 +18,9 @@ for every 500. Read them in the Netlify UI under the site's Functions logs for
 This is the urgent case. Submissions keep returning 201 while the hub cannot
 pull, and the store is a rolling window of 1000 entries: each new submission
 deletes the oldest entries past that cap. A pull outage that lasts long enough
-loses responses without any error on either side.
+loses responses while every submission still answers 201; the only trace is an
+`nps relay evicted unpulled entries` line, whose `count` is how many responses
+that submission dropped.
 
 1. Find the failing status on `route=nps-pending` lines.
    - `503` with `relay pull is not configured`: `NPS_RELAY_HUB_SECRET_SHA256`
@@ -32,9 +35,11 @@ loses responses without any error on either side.
    `curl -sS -H "Authorization: Bearer $SECRET" "https://docs.hivecommons.dev/api/nps/pending?limit=1"`
    returns `200` with an `entries` array, and new `nps-pending` and `nps-ack`
    lines show `200`.
-4. If the outage was long enough for the window to fill, record the time range
-   in the postmortem ([postmortem-template.md](postmortem-template.md)):
-   responses submitted in that range may be gone and cannot be recovered.
+4. Search the `nps` function logs for `nps relay evicted unpulled entries`.
+   If there are none, no response was lost. Otherwise record the time of the
+   first and last such line and the sum of their `count` fields in the
+   postmortem ([postmortem-template.md](postmortem-template.md)): those
+   responses are gone and cannot be recovered.
 
 ## Rotating the hub pull secret
 
