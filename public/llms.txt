@@ -1,6 +1,6 @@
 # Hive Commons Docs
 
-> Documentation for Hive Commons, a CNCF Sandbox project, and its flagship project Hive, which runs autonomous AI agent fleets for your repositories. It also covers the Hive Commons tools hotshot, pluk, rationguard, promptargs, dibs, Crux and Spektacular, and how to join the community.
+> Documentation for Hive Commons, a CNCF Sandbox project, and its flagship project Hive, which runs autonomous AI agent fleets for your repositories. It also covers the Hive Commons tools hotshot, pluk, rationguard, promptargs, dibs, Crux, Spektacular and Quorum, and how to join the community.
 
 ## Supported agents and inference engines
 
@@ -24,6 +24,7 @@ Hive Commons thanks Akamai (Linode), Oracle Cloud (OKE), Cloudflare, GitHub Copi
 - [dibs](https://docs.hivecommons.dev/docs/dibs/overview/introduction): claim ideas so contributors get credit when agents implement them
 - [Crux](https://docs.hivecommons.dev/docs/crux/overview/introduction): standalone runtime for AI coding agents
 - [Spektacular (Spek)](https://docs.hivecommons.dev/docs/spektacular/overview/introduction): spec-driven development for AI coding agents
+- [Quorum](https://docs.hivecommons.dev/docs/hive/meetings): lets AI agents join Teams, Meet, Zoom and Discord meetings as a participant; covered in the Hive meetings guide (source: https://github.com/hivecommons/quorum)
 
 ## Community
 

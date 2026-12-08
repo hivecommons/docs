@@ -17,6 +17,7 @@ Official documentation site for [Hive Commons](https://hivecommons.dev), served 
 - **[promptargs](https://github.com/hivecommons/promptargs)** — template expansion for AI prompts
 - **[dibs](https://github.com/hivecommons/dibs)** — claim ideas so contributors get credit when agents implement them
 - **[Spektacular (Spek)](https://github.com/hivecommons/spektacular)** — spec-driven development for AI coding agents (canonical site: [spektacular.dev](https://spektacular.dev))
+- **[Quorum](https://github.com/hivecommons/quorum)** — lets AI agents join Teams, Meet, Zoom and Discord meetings as a participant (covered in the [Hive meetings](https://docs.hivecommons.dev/docs/hive/meetings) guide)
 
 ## How content is sourced
 
