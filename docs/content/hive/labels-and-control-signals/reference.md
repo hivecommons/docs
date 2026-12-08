@@ -88,6 +88,8 @@ This reference replaces the former nine-column table with one headed entry per c
 
 Any label containing a configured hold substring is held; held issues/PRs leave agent kicks, PR merge lanes, and the task-list sweep. Held red PRs still route back to their owning agent for CI repair, with instructions not to remove the hold.
 
+**Dashboard:** open the issue or PR's **⋯** menu and choose **Hold** (and **Release hold** to lift it). The file-level equivalent is the built-in hold label list; a dashboard hold adds the label itself.
+
 **Who applies it:** A person. The hive never applies `hold` itself ([#18468](https://github.com/hivecommons/hive/issues/18468)): a `hold` means "do not merge / do not act", and the hive never implements, decomposes, relays or merges a held item, and never removes the label. When one of the hive's own gates needs a person it applies [`ready-for-review` or `decision-needed`](#ready-for-review-decision-needed) instead. Builds before #18468 applied literal `hold` from the level gate, #5117, reporter trust, holdguard, owner-only delegated decisions and SHA-hold; the boot migration swaps those (see below).
 
 **Checked by:** GitHub enumeration, auto-merge sweeps, task-list sweep. **When:** Enumeration and sweeps.
@@ -265,7 +267,7 @@ An open issue whose GitHub dependency list names an open blocker is enumerated w
 
 **Applies to:** Issues. **Kind:** Hard suppress.
 
-The issue waits on an unmerged PR (or another outside blocker): the review backlog files a finding `blocked` when its evidence file exists only on the reviewed PR (absent on the base branch), and `hive-open-issue comment --blocked-on-pr <n>` parks an existing one; both write `<!-- hive:blocked-on pr=owner/repo#N -->`. A `blocked` issue is filtered (reason `blocked on owner/repo#N`), derives no stage label, is refused by every automated claim producer (`blocked: owner/repo#N`) including the contributor relay, and never carries `help wanted` ([#13093](https://github.com/hivecommons/hive/issues/13093)). A blocker that is an issue rather than a PR is named by the issue form, `<!-- hive:blocked-on issue=owner/repo#N -->`, in the body or a comment (a contributor's `blocked` verdict comment writes it); the issue is filtered `blocked on issue owner/repo#N`, its `blocked` stays while that issue is open and is never lifted as marker-less (projectbluefin/utah#10 and #855 were lifted, re-triaged and re-verified "still blocked" again and again). A malformed issue marker counts as no marker. A blocker that is a person's action rather than a PR or issue (a permission to grant, work that lives in another repository) is named by the owner-action form, `<!-- hive:blocked-on kind=owner-action reason="<one line>" -->`, in the body or a comment: the contributor relay posts it before it applies `blocked` for a verdict whose reason names no PR or issue. The label's actor cannot tell a relay's deliberate block from a defect (the relay applies it through the same hive identity), so the marker is what the blocked sweep trusts: it keeps the label, only strips `help wanted`, and never lifts it as marker-less; a person lifts it. The issue is filtered `blocked owner-action: <reason>`, and the activity monitor row reads Needs human with the line `needs an owner action: <reason>` (`blocked_owner_reason` on the row) instead of Actionable.
+The issue waits on an unmerged PR (or another outside blocker): the review backlog files a finding `blocked` when its evidence file exists only on the reviewed PR (absent on the base branch), and `hive-open-issue comment --blocked-on-pr <n>` parks an existing one; both write `<!-- hive:blocked-on pr=owner/repo#N -->`. A `blocked` issue is filtered (reason `blocked on owner/repo#N`), derives no stage label, is refused by every automated claim producer (`blocked: owner/repo#N`) including the contributor relay, and never carries `help wanted` ([#13093](https://github.com/hivecommons/hive/issues/13093)). A blocker that is an issue rather than a PR is named by the issue form, `<!-- hive:blocked-on issue=owner/repo#N -->`, in the body or a comment (a contributor's `blocked` verdict comment writes it); the issue is filtered `blocked on issue owner/repo#N`, its `blocked` stays while that issue is open and is never lifted as marker-less (projectbluefin/utah#10 and #855 were lifted, re-triaged and re-verified "still blocked" again and again). A malformed issue marker counts as no marker. A blocker that is a person's action rather than a PR or issue (a permission to grant, work that lives in another repository) is named by the owner-action form, `<!-- hive:blocked-on kind=owner-action reason="<one line>" -->`, in the body or a comment: the contributor relay posts it before it applies `blocked` for a verdict whose reason names no PR or issue. The label's actor cannot tell a relay's deliberate block from a defect (the relay applies it through the same hive identity), so the marker is what the blocked sweep trusts: it keeps the label, only strips `help wanted`, and never lifts it as marker-less; a person lifts it. The issue is filtered `blocked owner-action: <reason>`, and the activity monitor row reads Needs human with the line `needs an owner action: <reason>` (`blocked_owner_reason` on the row) instead of Actionable. A blocker that is data rather than a decision (a file a person must attach, such as a scorecard) is named by the artifact form, `<!-- hive:blocked-on artifact=<file name> -->`, in the body or a comment; a relayed comment carrying it parks the issue `blocked` ([#22011](https://github.com/hivecommons/hive/issues/22011)). The issue is filtered `blocked waiting-on artifact: <file name>` and waits quietly: it is not Needs human, stays out of the decision queue, the relay refuses an agent's `needs-human` on it while the file is missing, and the blocked sweep lifts `blocked` by itself once a comment after the marker links a file with that exact name (an attachment or release asset URL ending in it). A `needs-human` a person applied is never touched.
 
 When a blocked filing folds into an already-open twin, the twin's own state governs: `blocked` is not applied to it, because the folded body (and its marker) is discarded and the twin's earlier evidence stands on its own; the blocked sweep also lifts a hive-applied `blocked` that has no marker, no deadline and no ops-tracking marker, leaving a human-applied one alone ([#13364](https://github.com/hivecommons/hive/issues/13364)). With no blocked-on marker, a body deadline `<!-- hive:recheck-after <RFC3339> -->` files it `blocked until <RFC3339>` and the activity monitor's blocked chip reads `re-check at <t>` ([#13310](https://github.com/hivecommons/hive/issues/13310)).
 
@@ -781,6 +783,8 @@ On by default (`good_first_issue.enabled: false` opts out), hive applies both la
 
 Below L6 this resolves off for every repo; at L6, PRs can still be opened, reviewed and held when the per-repo switch is off, but Hive refuses every merge path for that repo. Existing `hold` / `hive-pause/<hive-id>` labels stay put because the disabled repo is skipped before hold release or merge.
 
+**Dashboard:** the repository card's **auto-merge** switch on **Projects**, or **Settings → Repos**. The file-level equivalent is `project.repo_policies[].auto_merge` in `hive.yaml`.
+
 **Who applies it:** Operator/dashboard.
 
 **Checked by:** `hive-merge` relay, App self-authored auto-merge sweep, proxy. **When:** Merge relay request, self-merge sweep tick, proxy direct merge attempt.
@@ -809,11 +813,13 @@ Permanently exempt; exact match is case-insensitive but prefix matching follows 
 
 Same exempt behavior as `do-not-merge`; wins over required-label admission. Defaults include `nightly-tests`, `LFX`, `meta-tracker`, `auto-qa-tuning-report`, `adopters`, `changes-requested`, `waiting-on-author`.
 
+**Dashboard:** **Settings → Labels → Exempt labels (deny-list)**, then add the label to the list. For issues that must stay human-only, add `human-only` (or `needs-human`) there and apply it to the issue. The file-level equivalent is the `governor.labels.exempt` list in `hive.yaml`.
+
 **Who applies it:** Operator/dashboard.
 
 **Checked by:** Exempt filter. **When:** Enumeration/sweeps.
 
-**Release or override.** Remove label or config entry
+**Release or override.** Remove the label from the item, or remove it from the list on **Settings → Labels → Exempt labels (deny-list)** / `governor.labels.exempt`.
 
 **Configuration and implementation.** `governor.labels.exempt` (`src/pkg/config/config.go:3388-3396`, `src/pkg/config/config.go:5800-5808`)
 
@@ -870,6 +876,8 @@ The stage reconciler strips a stray `agent/*` or `hive/<hive-id>` from any open 
 **Applies to:** PRs. **Kind:** Permit.
 
 Queue label for human/owner merge action; the sweep also requires its normal authorization and skips held/exempt PRs. Adding by hand is not enough if the App approval/authorization is absent.
+
+**Dashboard:** **Settings → Labels → Auto-merge queue label → Queue label** changes which label queues a PR (default `lgtm`; applies after a restart). The file-level equivalent is `governor.labels.automerge` in `hive.yaml`.
 
 **Who applies it:** Dashboard/merger.
 
@@ -963,6 +971,8 @@ With `reporter_trust.enabled: true`, an issue whose reporter's GitHub `author_as
 
 When the triage label appears, the same poll loop removes `needs-triage` only if the marker records that Hive added it, then the issue enters the backlog. Independently of the marker, the stage sweep removes `needs-triage` once the issue reaches 020 or later (claiming settles triage; see `stage/015-triage-needed` below) — this is what retires the `needs-triage` that `fleetreport` stamps on hive-filed self-reports at filing. It does so at most once per issue: if anything puts the label back afterwards (a repository's own triage tooling, such as Prow's `require-matching-label` action, or a person), the hive leaves it on that issue from then on and logs one line saying so (hivecommons/hive#18387). The label coming back is only judged while the issue sits at 020 or later, so a claim released back to 015 does not count. The yield lives on the issue's stage record: an issue that drops out of staging entirely (closed, or no stage derived) loses that record, and if it re-enters staging the hive may remove the label once more. Trusted reporters' issues pass untouched.
 
+**Dashboard:** **Settings → Labels → Reporter trust** turns the gate on and sets the trusted associations, extra trusted logins and the triage labels. The file-level equivalent is `project.issue_filter.reporter_trust` in `hive.yaml`.
+
 Runs after holds/exempts and before `require_labels`, so the ordinary allow-list still applies afterwards. Hive- and bot-filed issues are not judged here (#5117 owns them). Counted as "needs triage" on the repo card, not as a generic filter refusal.
 
 **Who applies it:** Human; Hive App for the visibility comment/label.
@@ -1005,7 +1015,9 @@ A child the issue-request relay itself linked as a GitHub sub-issue inherits ack
 
 **Applies to:** Human-filed issues. **Kind:** Soft ordering.
 
-Human-filed issues with these labels go to tier 0 in kick lists. Inside tier 0, issues are ordered by `governor.labels.priority_order` (default `priority/critical-urgent`, then `priority/important-soon`; an explicit `[]` turns it off), then oldest first. The kick line names the label that ranked an issue, for example `[human, priority/critical-urgent]` (#21461).
+**Dashboard:** **Settings → Labels → Label priorities** edits the label-to-priority table (**+ Add label**, **Restore defaults**); a change applies without a restart. The file-level equivalent is `governor.labels.priority` in `hive.yaml`.
+
+Human-filed issues with these labels go to tier 0 in kick lists. The label-to-priority mapping is `governor.labels.priority`, an ordered list of `{label, priority}` entries on the normalised scale (`urgent`/`high`/`medium`/`low`/`none`) shared with the Jira and Projects work sources: the mapped labels are the tier-0 membership, and inside tier 0 issues are ordered by mapped priority (urgent first, then high, medium, low; equal priorities keep table order), then oldest first. `none` keeps a label in tier 0 unranked. The default mapping reproduces the legacy behaviour exactly: membership is the default `HIVE_ACTIONABLE_PRIORITY_LABELS` list, the ranking is `priority/critical-urgent` (urgent) then `priority/important-soon` (high), and every other tier-0 label is unranked. An explicit empty list turns the ranking off while membership keeps its legacy source. The kick line names the ranking label and the resolved priority, for example `[human, priority/critical-urgent, urgent]` (#21461, #22215); the dashboard issue pill shows the resolved priority, and the scanner passes the mapped priority to `bd create --priority` deterministically (urgent=0 through low=3) instead of choosing a number.
 
 **Who applies it:** Human/Hive.
 
@@ -1013,7 +1025,7 @@ Human-filed issues with these labels go to tier 0 in kick lists. Inside tier 0, 
 
 **Release or override.** Remove label
 
-**Configuration and implementation.** `HIVE_ACTIONABLE_PRIORITY_LABELS` (tier 0 membership) and `governor.labels.priority_order` (order inside tier 0) (`src/pkg/github/client.go:4665-4698`)
+**Configuration and implementation.** `governor.labels.priority` (Settings, Labels tab), seeded when absent from `HIVE_ACTIONABLE_PRIORITY_LABELS` (tier 0 membership) and `governor.labels.priority_order` (order inside tier 0); when both the mapping and a legacy surface are set the legacy one is ignored with a boot warning (`src/pkg/github/client.go:4665-4698`)
 
 ### Retired names and compatibility signals
 
