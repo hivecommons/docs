@@ -15,7 +15,7 @@ Crux is the agent runtime taken from Hive. You do not need to run Hive to use it
 
 **Hive** is a **co-maintainer system** for your GitHub projects. It lets you **run governed agents** against real project work, continuously. Point it at a repo and it watches the things that pile up — issues, pull requests, failing CI, CVEs, dependabot alerts — and sends AI coding agents (Claude, Copilot, Codex, Antigravity, Goose...) to deal with them: triage, fixes, reviews, releases. You decide how much it is allowed to do. **Agents do the chores, while you decide what matters.**
 
-Prefer to watch? See [How Hive works](https://www.youtube.com/watch?v=uo1KGTyJJyU) on the Hive Commons YouTube channel.
+Prefer to watch? See [How Hive works](https://www.youtube.com/watch?v=uo1KGTyJJyU), or the KubeCon NA 2026 lightning talk [Maintaining at Agent Speed with Hive Commons](https://www.youtube.com/watch?v=TidpxLvNwFU), on the [Hive Commons YouTube channel](https://www.youtube.com/@hivecommons).
 
 ## "I already use an agent. How is this different?"
 
@@ -99,6 +99,7 @@ The result is an **elastic swarm**: a three-person project can have a dozen cont
 - [Who runs Hive (ADOPTERS.md)](https://github.com/hivecommons/hive/blob/v5/ADOPTERS.md)
 - [Hive introduction](/docs/hive/overview/introduction)
 - [Video: How Hive works](https://www.youtube.com/watch?v=uo1KGTyJJyU)
+- [KubeCon NA 2026 lightning talk: Maintaining at Agent Speed with Hive Commons](https://www.youtube.com/watch?v=TidpxLvNwFU)
 - [Architecture](/docs/hive/architecture)
 - [Join Hive Commons](/docs/community/join-hive-commons)
 - [CNCF Sandbox onboarding](https://github.com/cncf/sandbox/issues/545)
