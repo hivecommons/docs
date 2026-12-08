@@ -167,3 +167,30 @@
   to = "https://github.com/hivecommons"
   status = 301
   force = true
+
+# Domain-scoped redirect for hivecommons.si -> hivecommons.dev
+# Activates once the .si registry delegation to Netlify propagates
+# (authoritative .si servers h.dns.si and b.dns.si still return old NS as of 2026-12-08)
+[[redirects]]
+  from = "https://hivecommons.si/*"
+  to = "https://hivecommons.dev/:splat"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "http://hivecommons.si/*"
+  to = "https://hivecommons.dev/:splat"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "https://www.hivecommons.si/*"
+  to = "https://hivecommons.dev/:splat"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "http://www.hivecommons.si/*"
+  to = "https://hivecommons.dev/:splat"
+  status = 301
+  force = true
