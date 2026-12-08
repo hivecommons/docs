@@ -670,5 +670,11 @@
   },
   {
     "source": "integrations/clanker-cortex.md"
+  },
+  {
+    "source": "adr/0028-interoperable-context-position.md"
+  },
+  {
+    "source": "fork-pr-automation.md"
   }
 ]

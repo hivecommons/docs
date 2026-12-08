@@ -352,6 +352,8 @@ const NAV_STRUCTURE_HIVE: Array<{ title: string; items: NavItem[] }> = [
       { 'Opening a hive that is down or upgrading': 'hosted-hive-upgrade-gate.md' },
       { 'ADR-0027: Hybrid wire and transcript cost accounting': 'adr/0027-hybrid-wire-and-transcript-cost-accounting.md' },
       { 'Cortex and a ClankeR (Contributor Relay)': 'integrations/clanker-cortex.md' },
+      { 'ADR-0028: Position on interoperable context': 'adr/0028-interoperable-context-position.md' },
+      { 'Fork PR automation': 'fork-pr-automation.md' },
     ]
   }
 ]
