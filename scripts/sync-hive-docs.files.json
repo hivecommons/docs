@@ -676,5 +676,8 @@
   },
   {
     "source": "fork-pr-automation.md"
+  },
+  {
+    "source": "workflow-applier.md"
   }
 ]
