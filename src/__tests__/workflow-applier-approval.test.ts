@@ -296,6 +296,16 @@ describe("hive workflow applier: Verify the approval", () => {
     expect(calls).not.toContain("issues/comments/");
   });
 
+  it("accepts a comment_url on a pull request", () => {
+    const url = `https://github.com/${ISSUE_REPO}/pull/${ISSUE}#issuecomment-1001`;
+    const { status, calls } = run({
+      sourceUrl: url,
+      env: { APPLY_COMMENT_URL: url },
+    });
+    expect(status).toBe(0);
+    expect(calls).toContain(`api repos/${ISSUE_REPO}/issues/comments/1001\n`);
+  });
+
   it("reads the named comment when comment_url carries a comment id", () => {
     expect(run().calls).toContain(
       `api repos/${ISSUE_REPO}/issues/comments/1001\n`
