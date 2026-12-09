@@ -25,7 +25,8 @@ const command = step
 const ISSUE_REPO = "hivecommons/hive";
 const ISSUE = "42";
 const SOURCE_URL = `https://github.com/${ISSUE_REPO}/issues/${ISSUE}#issuecomment-1001`;
-const DIFF = "--- a/.github/workflows/x.yml\n+++ b/.github/workflows/x.yml\n@@ -1 +1 @@\n-a\n+b";
+const DIFF =
+  "--- a/.github/workflows/x.yml\n+++ b/.github/workflows/x.yml\n@@ -1 +1 @@\n-a\n+b";
 
 const sha = (diff: string) =>
   createHash("sha256").update(`${diff}\n`).digest("hex");
@@ -60,10 +61,15 @@ function run(c: Case = {}) {
       body: c.sourceBody ?? `Proposed change:\n\n${fence(DIFF)}\n`,
     };
     const comments = (
-      c.comments ?? [{ body: "/hive approve", created_at: "2026-12-01T01:00:00Z" }]
+      c.comments ?? [
+        { body: "/hive approve", created_at: "2026-12-01T01:00:00Z" },
+      ]
     ).map((comment, n) => ({
       html_url: `https://github.com/${ISSUE_REPO}/issues/${ISSUE}#issuecomment-${2000 + n}`,
-      user: { login: comment.login ?? "Maintainer", type: comment.type ?? "User" },
+      user: {
+        login: comment.login ?? "Maintainer",
+        type: comment.type ?? "User",
+      },
       created_at: comment.created_at ?? "2026-12-01T01:00:00Z",
       body: comment.body,
     }));
@@ -113,7 +119,8 @@ esac
   }
 }
 
-const NO_APPROVAL = "no /hive approve by maintainer on the issue after the diff was posted or last edited";
+const NO_APPROVAL =
+  "no /hive approve by maintainer on the issue after the diff was posted or last edited";
 
 describe("hive workflow applier: Verify the approval", () => {
   it("accepts a /hive approve by a maintainer posted after the diff", () => {
@@ -124,12 +131,14 @@ describe("hive workflow applier: Verify the approval", () => {
     expect(status).toBe(0);
   });
 
-  it.each(["/hive decision approve", "/hive decision LGTM", "/hive decision yes", "/HIVE Approve now"])(
-    "accepts %j as the approval command",
-    body => {
-      expect(run({ comments: [{ body }] }).status).toBe(0);
-    }
-  );
+  it.each([
+    "/hive decision approve",
+    "/hive decision LGTM",
+    "/hive decision yes",
+    "/HIVE Approve now",
+  ])("accepts %j as the approval command", body => {
+    expect(run({ comments: [{ body }] }).status).toBe(0);
+  });
 
   it.each([
     ["a quoted command", "> /hive approve"],
@@ -144,13 +153,17 @@ describe("hive workflow applier: Verify the approval", () => {
   });
 
   it("refuses an approval by someone other than the named approver", () => {
-    const { status, out } = run({ comments: [{ body: "/hive approve", login: "someone-else" }] });
+    const { status, out } = run({
+      comments: [{ body: "/hive approve", login: "someone-else" }],
+    });
     expect(status).not.toBe(0);
     expect(out).toContain(NO_APPROVAL);
   });
 
   it("refuses an approval from a bot account with the approver's login", () => {
-    const { status } = run({ comments: [{ body: "/hive approve", type: "Bot" }] });
+    const { status } = run({
+      comments: [{ body: "/hive approve", type: "Bot" }],
+    });
     expect(status).not.toBe(0);
   });
 
@@ -184,9 +197,13 @@ describe("hive workflow applier: Verify the approval", () => {
   });
 
   it("refuses a digest that does not match the comment's diff", () => {
-    const { status, out } = run({ env: { APPLY_DIFF_SHA256: sha(`${DIFF}\n+c`) } });
+    const { status, out } = run({
+      env: { APPLY_DIFF_SHA256: sha(`${DIFF}\n+c`) },
+    });
     expect(status).not.toBe(0);
-    expect(out).toContain("diff_sha256 does not match the last diff block in comment_url");
+    expect(out).toContain(
+      "diff_sha256 does not match the last diff block in comment_url"
+    );
   });
 
   it("checks the digest against the last closed diff block only", () => {
@@ -198,7 +215,9 @@ describe("hive workflow applier: Verify the approval", () => {
       "```diff\nan unclosed block is not a diff",
     ].join("\n\n");
     expect(run({ sourceBody }).status).not.toBe(0);
-    expect(run({ sourceBody, env: { APPLY_DIFF_SHA256: sha(later) } }).status).toBe(0);
+    expect(
+      run({ sourceBody, env: { APPLY_DIFF_SHA256: sha(later) } }).status
+    ).toBe(0);
   });
 
   it("normalises CRLF line endings before hashing", () => {
@@ -219,7 +238,9 @@ describe("hive workflow applier: Verify the approval", () => {
     permission => {
       const { status, out } = run({ permission });
       expect(status).not.toBe(0);
-      expect(out).toContain(`maintainer has '${permission}' on hivecommons/docs`);
+      expect(out).toContain(
+        `maintainer has '${permission}' on hivecommons/docs`
+      );
     }
   );
 
@@ -229,7 +250,10 @@ describe("hive workflow applier: Verify the approval", () => {
 
   it("refuses an issue repo outside the hivecommons org before calling GitHub", () => {
     const { status, out, calls } = run({
-      env: { APPLY_ISSUE_REPO: "evil/hive", APPLY_COMMENT_URL: "https://github.com/evil/hive/issues/42" },
+      env: {
+        APPLY_ISSUE_REPO: "evil/hive",
+        APPLY_COMMENT_URL: "https://github.com/evil/hive/issues/42",
+      },
     });
     expect(status).not.toBe(0);
     expect(out).toContain("issue_repo must be in the hivecommons org");
@@ -237,13 +261,24 @@ describe("hive workflow applier: Verify the approval", () => {
   });
 
   it.each([
-    ["another issue", `https://github.com/${ISSUE_REPO}/issues/43#issuecomment-1001`],
-    ["another repository", "https://github.com/hivecommons/hivexdocs/issues/42"],
+    [
+      "another issue",
+      `https://github.com/${ISSUE_REPO}/issues/43#issuecomment-1001`,
+    ],
+    [
+      "another repository",
+      "https://github.com/hivecommons/hivexdocs/issues/42",
+    ],
     ["a non-GitHub host", `https://example.com/${ISSUE_REPO}/issues/42`],
     ["a trailing suffix", `${SOURCE_URL}/extra`],
   ])("refuses a comment_url on %s before calling GitHub", (_name, url) => {
     const { status, out, calls } = run({
-      env: { APPLY_COMMENT_URL: url, APPLY_ISSUE_REPO: url.includes("hivexdocs") ? "hivecommons/hive.docs" : ISSUE_REPO },
+      env: {
+        APPLY_COMMENT_URL: url,
+        APPLY_ISSUE_REPO: url.includes("hivexdocs")
+          ? "hivecommons/hive.docs"
+          : ISSUE_REPO,
+      },
     });
     expect(status).not.toBe(0);
     expect(out).toContain("comment_url must be");
@@ -252,13 +287,18 @@ describe("hive workflow applier: Verify the approval", () => {
 
   it("reads the issue body when comment_url names the issue itself", () => {
     const url = `https://github.com/${ISSUE_REPO}/issues/${ISSUE}`;
-    const { status, calls } = run({ sourceUrl: url, env: { APPLY_COMMENT_URL: url } });
+    const { status, calls } = run({
+      sourceUrl: url,
+      env: { APPLY_COMMENT_URL: url },
+    });
     expect(status).toBe(0);
     expect(calls).toContain(`api repos/${ISSUE_REPO}/issues/${ISSUE}\n`);
     expect(calls).not.toContain("issues/comments/");
   });
 
   it("reads the named comment when comment_url carries a comment id", () => {
-    expect(run().calls).toContain(`api repos/${ISSUE_REPO}/issues/comments/1001\n`);
+    expect(run().calls).toContain(
+      `api repos/${ISSUE_REPO}/issues/comments/1001\n`
+    );
   });
 });
