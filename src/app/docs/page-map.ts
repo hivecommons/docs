@@ -354,6 +354,7 @@ const NAV_STRUCTURE_HIVE: Array<{ title: string; items: NavItem[] }> = [
       { 'Cortex and a ClankeR (Contributor Relay)': 'integrations/clanker-cortex.md' },
       { 'ADR-0028: Position on interoperable context': 'adr/0028-interoperable-context-position.md' },
       { 'Fork PR automation': 'fork-pr-automation.md' },
+      { 'Workflow applier: landing an approved `.github/workflows/` change': 'workflow-applier.md' },
     ]
   }
 ]
