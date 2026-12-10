@@ -99,6 +99,35 @@ describe("syncedHeader", () => {
     );
   });
 
+  // The marker is what page metadata and the sitemap read to cross-canonicalise
+  // a mirrored page. It is emitted only for a file with an exact upstream
+  // sitePath — the project landing page is a different document.
+  it("stamps the machine-readable canonical on exact mirrors", () => {
+    const spek = project("spektacular");
+    for (const [target, url] of [
+      [
+        "getting-started.md",
+        "https://spektacular.dev/tutorials/getting-started/",
+      ],
+      [
+        "unknown-criteria.md",
+        "https://spektacular.dev/tutorials/unknown-criteria/",
+      ],
+      ["knowledge-base.md", "https://spektacular.dev/knowledge-base/"],
+    ]) {
+      const f = spek.files.find(x => x.target === target)!;
+      expect(syncedHeader(spek, f)).toContain(
+        `<!-- canonical-upstream: ${url} -->`
+      );
+    }
+  });
+
+  it("omits the marker when there is no exact upstream page", () => {
+    const spek = project("spektacular");
+    const readme = spek.files.find(f => f.target === "readme.md")!;
+    expect(syncedHeader(spek, readme)).not.toContain("canonical-upstream");
+  });
+
   it("omits the note for projects without a canonical site", () => {
     const pluk = project("pluk");
     expect(syncedHeader(pluk, pluk.files[0])).not.toContain("Also published");

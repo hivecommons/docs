@@ -8,6 +8,7 @@ import { sanitizeHtmlForMdx, removeCommentPatterns } from '@/lib/sanitizeHtml'
 import { rewriteRelativeImagePaths } from '@/lib/rewriteImagePaths'
 import { rewriteRelativeDocLinks } from '@/lib/rewriteDocLinks'
 import { DESIGN_RECORD_ATTRIBUTE, DESIGN_RECORD_VALUE, isDesignRecordPage } from '@/lib/designRecord'
+import { canonicalUpstreamUrl } from '@/lib/canonicalUpstream'
 import { remarkStripMdxJs } from '@/lib/remarkStripMdxJs'
 import { buildPageMap, canonicalRouteForFile, docsContentPath, getContentPath, isGeneralSectionFile } from '../page-map'
 import { CURRENT_VERSION, type ProjectId } from '@/config/versions'
@@ -324,8 +325,15 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const page = await getPageContent(docSlug, projectId)
   if (!page) return {}
 
-  const canonical = canonicalDocRoute(slug, page.filePath, projectId)
-  const url = `${SITE_URL}${canonical}`
+  const route = canonicalDocRoute(slug, page.filePath, projectId)
+  // A mirror of a page that is also published on a sibling project's own site
+  // (the Spektacular tutorials) declares that upstream URL as its canonical.
+  // Two near-identical copies that each declare themselves canonical make
+  // Google pick its own, which Search Console reports as "Duplicate, Google
+  // chose different canonical than user" on the loser.
+  const upstream = canonicalUpstreamUrl(page.content)
+  const canonical = upstream ?? route
+  const url = upstream ?? `${SITE_URL}${route}`
 
   if (projectId === 'hive' && page.filePath === 'integrations.md') {
     return {

@@ -2,6 +2,8 @@
 >
 > Also published at [spektacular.dev](https://spektacular.dev/tutorials/unknown-criteria/), which is the canonical copy of this documentation.
 
+<!-- canonical-upstream: https://spektacular.dev/tutorials/unknown-criteria/ -->
+
 # Dealing with unknown criteria
 
 _How you can use a spec-driven development flow when the criteria for a feature are unknown or incomplete._
