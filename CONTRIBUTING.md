@@ -33,12 +33,19 @@ npm run check-links   # internal docs links
 npm run lint          # ESLint for src/, scripts/ and netlify/
 npm run format        # Prettier; CI runs format:check, so run this before pushing
 npm run format:check  # what CI runs: Prettier in check-only mode
-npx tsx scripts/npm-audit-gate.ts npm-audit.json --level=high   # high-severity audit gate CI runs on npm audit output
+npm audit --omit=dev --json > npm-audit.json || true   # production audit report; npm audit exits non-zero on any advisory
+npx tsx scripts/npm-audit-gate.ts npm-audit.json --level=high   # high-severity audit gate CI runs on that report
+npm audit --json > npm-audit-dev.json || true   # same for the full tree, devDependencies included
+npx tsx scripts/npm-audit-gate.ts npm-audit-dev.json --level=high   # dev-tree audit gate CI runs
 npx tsx scripts/check-deploy-preview-ignore.ts   # deploy-preview ignore check CI runs
 npx tsx scripts/update-meeting-recordings.ts   # meeting recordings refresh, run by a scheduled workflow
 npm run build         # production build and doc-sync scripts
 typos                 # spell check (https://github.com/crate-ci/typos); not an npm script
 ```
+
+The audit gate reads the JSON report, so generate it with `npm audit` first, as
+above. The two report files are not gitignored; delete `npm-audit.json` and
+`npm-audit-dev.json` before you commit.
 
 The TypeScript & Lint Check workflow also runs `typos` with the configuration in
 `_typos.toml`. Synced docs under `docs/content/` are excluded there — fix their
@@ -83,6 +90,18 @@ Sync fetches time out after 30s by default; set `DOCS_SYNC_FETCH_TIMEOUT_MS`
 A PR merges once it passes the CI gates defined in `.github/workflows/` — Build,
 Internal Links, Markdown Lint, TypeScript & Lint Check, and Vitest — and every
 commit is DCO-signed (`git commit -s`).
+
+Three more checks run on every PR to `main`:
+
+- **npm audit** runs the two audit gates listed above, on production and
+  development dependencies. If it fails, update the affected package. If no
+  patched release exists yet, add the advisory to
+  `.github/npm-audit-exceptions.json` with a reason and an `expires` date.
+- **Contributing drift** fails when a command that CI runs is not mentioned in
+  `CONTRIBUTING.md` or `README.md`. If you add a command to a workflow, document
+  it in "Before you open a PR" in the same PR.
+- **FOSSA license scan** checks dependency licenses. It is skipped when the
+  `FOSSA_API_KEY` secret is not available, for example on PRs from forks.
 
 Build also checks that a Bot-authored PR's head branch is skipped by
 `netlify.toml`'s `[context.deploy-preview].ignore` rule. If a new bot lane fails
