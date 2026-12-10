@@ -66,6 +66,9 @@ const redirects = parseRedirects(NETLIFY_TOML);
 const MOVED_HIVE_PAGES: Record<string, string> = {
   "/docs/hive/operations/hosted-hive-hub-onboarding":
     "/docs/hive/hub/hosted-hive-hub-onboarding",
+  // The flat (section-less) form of the same page was published and 404s.
+  "/docs/hive/hosted-hive-hub-onboarding":
+    "/docs/hive/hub/hosted-hive-hub-onboarding",
   "/docs/hive/operations/self-hosted-hub-deployment":
     "/docs/hive/hub/self-hosted-hub-deployment",
   "/docs/hive/security/data-collection-and-telemetry":
