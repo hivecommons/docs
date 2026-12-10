@@ -151,6 +151,14 @@
   to = "/docs/hive/hub/hosted-hive-hub-onboarding"
   status = 301
 
+# The flat (section-less) form of the same moved page was also published and
+# 404s today (Search Console, 2026-12-10), so it needs the same 301 as the
+# nav-slug form above.
+[[redirects]]
+  from = "/docs/hive/hosted-hive-hub-onboarding"
+  to = "/docs/hive/hub/hosted-hive-hub-onboarding"
+  status = 301
+
 [[redirects]]
   from = "/docs/hive/operations/self-hosted-hub-deployment"
   to = "/docs/hive/hub/self-hosted-hub-deployment"
