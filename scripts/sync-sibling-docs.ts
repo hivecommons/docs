@@ -142,7 +142,12 @@ export const PROJECTS: ProjectSync[] = [
     canonicalSite: SPEKTACULAR_SITE,
     files: [
       { source: "README.md", target: "readme.md", required: true },
-      { source: "docs/knowledge-base.md", target: "knowledge-base.md" },
+      {
+        source: "docs/knowledge-base.md",
+        target: "knowledge-base.md",
+        siteBase: SPEKTACULAR_SITE,
+        sitePath: "/knowledge-base/",
+      },
       {
         source: "src/content/tutorials/getting-started.mdx",
         target: "getting-started.md",
@@ -418,6 +423,14 @@ export function syncedHeader(p: ProjectSync, f: SyncedFile): string {
       : site;
     const host = site.replace(/^https?:\/\//, "").replace(/\/$/, "");
     header += `\n>\n> Also published at [${host}](${pageUrl}), which is the canonical copy of this documentation.`;
+    // Machine-readable cross-domain canonical, read back by
+    // src/lib/canonicalUpstream.ts (page metadata + sitemap exclusion). Only a
+    // file with an explicit sitePath is an exact 1:1 mirror; a bare
+    // canonicalSite points at that project's landing page, which is a
+    // different document and must not be claimed as this page's canonical.
+    if (f.sitePath) {
+      header += `\n\n<!-- canonical-upstream: ${pageUrl} -->`;
+    }
   }
   return header + "\n\n";
 }

@@ -1,6 +1,13 @@
 import type { MetadataRoute } from "next";
+import fs from "fs";
+import path from "path";
 import { PROJECTS, type ProjectId } from "@/config/versions";
-import { buildPageMap, CANONICAL_ROUTE_OVERRIDES } from "@/app/docs/page-map";
+import {
+  buildPageMap,
+  CANONICAL_ROUTE_OVERRIDES,
+  docsContentPath,
+} from "@/app/docs/page-map";
+import { canonicalUpstreamUrl } from "@/lib/canonicalUpstream";
 
 const SITE_URL = "https://docs.hivecommons.dev";
 
@@ -47,6 +54,22 @@ function collectPageRoutes(nodes: PageMapNode[], routes: string[] = []) {
   return routes;
 }
 
+/**
+ * True when the source file declares a cross-domain canonical (a 1:1 mirror of
+ * a page published on a sibling project's site). Those URLs belong in that
+ * site's sitemap, not this one; listing them here advertises a page whose own
+ * <link rel="canonical"> points elsewhere, which is the contradiction Search
+ * Console reports as "Duplicate, Google chose different canonical than user".
+ */
+function isMirrorOfUpstream(contentPath: string, file: string): boolean {
+  for (const base of [contentPath, docsContentPath]) {
+    const full = path.join(base, file);
+    if (!fs.existsSync(full)) continue;
+    return canonicalUpstreamUrl(fs.readFileSync(full, "utf-8")) !== undefined;
+  }
+  return false;
+}
+
 export default function sitemap(): MetadataRoute.Sitemap {
   const entries: MetadataRoute.Sitemap = [];
   const seen = new Set<string>();
@@ -55,7 +78,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const projectIds = Object.keys(PROJECTS) as ProjectId[];
 
   for (const projectId of projectIds) {
-    const { pageMap, routeMap } = buildPageMap(projectId);
+    const { pageMap, routeMap, contentPath } = buildPageMap(projectId);
     const projectPrefix = `/docs/${PROJECTS[projectId].basePath}/`;
 
     for (const route of collectPageRoutes(pageMap as PageMapNode[])) {
@@ -67,6 +90,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
       const url = `${SITE_URL}${CANONICAL_ROUTE_OVERRIDES.get(route) ?? route}`;
       // General sections appear in every project's nav; list them once.
       if (!file || seen.has(url)) continue;
+      // Mirrors are listed by the site they canonicalise to.
+      if (isMirrorOfUpstream(contentPath, file)) continue;
       seen.add(url);
 
       entries.push({

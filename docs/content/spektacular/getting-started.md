@@ -2,6 +2,8 @@
 >
 > Also published at [spektacular.dev](https://spektacular.dev/tutorials/getting-started/), which is the canonical copy of this documentation.
 
+<!-- canonical-upstream: https://spektacular.dev/tutorials/getting-started/ -->
+
 # How to use Spektacular
 
 _Take a feature from a rough idea to working code using a Spektacular spek, the project knowledge base, and a plan-and-implement loop driven by your coding agent of choice._

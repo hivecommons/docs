@@ -182,6 +182,37 @@ describe("generateMetadata", () => {
     }
   });
 
+  // Regression: the Spektacular tutorials are 1:1 mirrors of spektacular.dev.
+  // Declaring the local route as canonical contradicted the page's own
+  // "Also published at … the canonical copy" banner and made Google pick its
+  // own canonical ("Duplicate, Google chose different canonical than user").
+  it("canonicalises a mirrored page to its sibling site, not to itself", async () => {
+    const meta = await generateMetadata({
+      params: Promise.resolve({
+        slug: ["spektacular", "tutorials", "getting-started"],
+      }),
+    });
+
+    expect(meta.alternates?.canonical).toBe(
+      "https://spektacular.dev/tutorials/getting-started/"
+    );
+    expect(meta.openGraph?.url).toBe(
+      "https://spektacular.dev/tutorials/getting-started/"
+    );
+  });
+
+  it("keeps a locally authored Spektacular page self-canonical", async () => {
+    const meta = await generateMetadata({
+      params: Promise.resolve({
+        slug: ["spektacular", "overview", "introduction"],
+      }),
+    });
+
+    expect(meta.alternates?.canonical).toBe(
+      "/docs/spektacular/overview/introduction"
+    );
+  });
+
   it("uses the top-level route for general-section pages", async () => {
     const meta = await generateMetadata({
       params: Promise.resolve({ slug: ["community", "meetings"] }),

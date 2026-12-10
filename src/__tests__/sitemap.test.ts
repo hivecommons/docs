@@ -87,6 +87,30 @@ describe("sitemap", () => {
     );
   });
 
+  // Regression: these pages are 1:1 mirrors of spektacular.dev and declare it
+  // as their <link rel="canonical">. Listing them here advertises a URL whose
+  // own canonical points at another host, which Search Console reports as
+  // "Duplicate, Google chose different canonical than user".
+  it("omits pages that canonicalise to a sibling site", () => {
+    const urls = sitemap().map(entry => entry.url);
+
+    for (const route of [
+      "spektacular/tutorials/getting-started",
+      "spektacular/tutorials/unknown-criteria",
+      "spektacular/guides/knowledge-base",
+    ]) {
+      expect(urls).not.toContain(`${SITE_URL}/docs/${route}`);
+    }
+  });
+
+  it("still lists the Spektacular introduction, which has no upstream page", () => {
+    const urls = sitemap().map(entry => entry.url);
+
+    expect(urls).toContain(
+      `${SITE_URL}/docs/spektacular/overview/introduction`
+    );
+  });
+
   it("does not include shared partials or image assets as docs pages", () => {
     const urls = sitemap().map(entry => entry.url);
 
