@@ -94,7 +94,9 @@ commit is DCO-signed (`git commit -s`).
 Three more checks run on every PR to `main`:
 
 - **npm audit** runs the two audit gates listed above, on production and
-  development dependencies.
+  development dependencies. If it fails, update the affected package. If no
+  patched release exists yet, add the advisory to
+  `.github/npm-audit-exceptions.json` with a reason and an `expires` date.
 - **Contributing drift** fails when a command that CI runs is not mentioned in
   `CONTRIBUTING.md` or `README.md`. If you add a command to a workflow, document
   it in "Before you open a PR" in the same PR.
