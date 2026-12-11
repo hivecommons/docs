@@ -15,10 +15,30 @@ const REDIRECT_ONLY_URLS = [
 ];
 
 describe("sitemap", () => {
-  it("uses absolute production URLs for docs routes", () => {
+  it("uses absolute production URLs for docs and skins routes", () => {
     const urls = sitemap().map(entry => entry.url);
 
-    expect(urls.every(url => url.startsWith(`${SITE_URL}/docs/`))).toBe(true);
+    expect(
+      urls.every(
+        url =>
+          url.startsWith(`${SITE_URL}/docs/`) ||
+          url.startsWith(`${SITE_URL}/skins`)
+      )
+    ).toBe(true);
+  });
+
+  it("lists the skins marketplace storefront pages once each", () => {
+    const urls = sitemap().map(entry => entry.url);
+
+    for (const path of [
+      "/skins",
+      "/skins/studio",
+      "/skins/submit",
+      "/skins/leaderboard",
+      "/skins/schema",
+    ]) {
+      expect(urls.filter(url => url === `${SITE_URL}${path}`)).toHaveLength(1);
+    }
   });
 
   it("lists pages for every project in PROJECTS", () => {

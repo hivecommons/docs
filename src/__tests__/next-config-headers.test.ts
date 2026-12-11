@@ -203,22 +203,32 @@ describe("next.config.ts /skins/* Content-Security-Policy (#833)", () => {
     expect(skins!.headers.map(h => h.key)).toEqual(["Content-Security-Policy"]);
   });
 
-  it("is the site-wide policy plus the hub host in frame-src", () => {
+  it("is the site-wide policy plus the hub host in frame-src and connect-src", () => {
     const skins = headerRules.find(r => r.source === "/skins/:path*")!;
     const skinsCsp = parse(skins.headers[0].value);
+    // The storefront embeds the hub's skin preview iframe and calls the
+    // marketplace API from the browser (session, votes, ratings, publish —
+    // hivecommons/docs#836-#840), so both directives gain the hub host.
     expect(skinsCsp.get("frame-src")).toEqual([
       ...csp.get("frame-src")!,
+      "https://hive.hivecommons.dev",
+    ]);
+    expect(skinsCsp.get("connect-src")).toEqual([
+      ...csp.get("connect-src")!,
       "https://hive.hivecommons.dev",
     ]);
     // Every other directive is unchanged from the site-wide policy.
     expect([...skinsCsp.keys()]).toEqual([...csp.keys()]);
     for (const [name, sources] of csp) {
-      if (name === "frame-src") continue;
+      if (name === "frame-src" || name === "connect-src") continue;
       expect(skinsCsp.get(name), name).toEqual(sources);
     }
   });
 
-  it("leaves the site-wide frame-src without the hub host", () => {
+  it("leaves the site-wide frame-src and connect-src without the hub host", () => {
     expect(csp.get("frame-src")).not.toContain("https://hive.hivecommons.dev");
+    expect(csp.get("connect-src")).not.toContain(
+      "https://hive.hivecommons.dev"
+    );
   });
 });

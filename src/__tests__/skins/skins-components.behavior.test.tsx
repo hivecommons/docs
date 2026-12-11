@@ -1,0 +1,417 @@
+// @vitest-environment jsdom
+//
+// Behavior tests for the /skins storefront client components
+// (hivecommons/docs#837-#839): filter bar navigation, preview switchers,
+// the verified-install panel, the vote/rate/report widget, the Studio
+// editor and the submit flow. The hub session/mutation client and the
+// locale-aware router are mocked; everything else is real.
+import React from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
+
+const session = vi.hoisted(() => ({
+  fetchHubSession: vi.fn(),
+  voteSkin: vi.fn(),
+  rateSkin: vi.fn(),
+  reportSkin: vi.fn(),
+  publishSkin: vi.fn(),
+}));
+vi.mock("@/lib/skins/session", () => session);
+
+const router = vi.hoisted(() => ({ push: vi.fn() }));
+vi.mock("@/i18n/navigation", () => ({
+  useRouter: () => router,
+}));
+
+import {
+  EMPTY_FILTERS,
+  galleryUrl,
+  SkinFilters,
+} from "@/components/skins/SkinFilters";
+import { PreviewFrame } from "@/components/skins/PreviewFrame";
+import { InstallPanel } from "@/components/skins/InstallPanel";
+import { VoteWidget } from "@/components/skins/VoteWidget";
+import { StudioEditor } from "@/components/skins/StudioEditor";
+import { SubmitFlow } from "@/components/skins/SubmitFlow";
+import { detail, reviews, validSkinDoc } from "./fixtures";
+
+// A session promise that never settles, for the "still loading" branches.
+const PENDING: Promise<never> = new Promise(() => {});
+
+beforeEach(() => {
+  router.push.mockReset();
+  session.fetchHubSession.mockReset().mockReturnValue(PENDING);
+  session.voteSkin.mockReset();
+  session.rateSkin.mockReset();
+  session.reportSkin.mockReset();
+  session.publishSkin.mockReset();
+  window.localStorage.clear();
+  window.sessionStorage.clear();
+});
+
+afterEach(() => {
+  cleanup();
+});
+
+describe("galleryUrl", () => {
+  it("drops defaults and keeps real filters", () => {
+    expect(galleryUrl(EMPTY_FILTERS)).toBe("/skins");
+    expect(galleryUrl({ ...EMPTY_FILTERS, sort: "top", tag: "retro" })).toBe(
+      "/skins?sort=top&tag=retro"
+    );
+  });
+});
+
+describe("SkinFilters", () => {
+  it("pushes a filtered URL when a select changes", () => {
+    render(<SkinFilters initial={EMPTY_FILTERS} />);
+    fireEvent.change(screen.getByLabelText("Sort"), {
+      target: { value: "top" },
+    });
+    expect(router.push).toHaveBeenCalledWith("/skins?sort=top");
+  });
+
+  it("submits text filters as a form", () => {
+    render(<SkinFilters initial={EMPTY_FILTERS} />);
+    fireEvent.change(screen.getByLabelText("Search"), {
+      target: { value: "amp" },
+    });
+    fireEvent.submit(screen.getByLabelText("Filter skins"));
+    expect(router.push).toHaveBeenCalledWith("/skins?q=amp");
+  });
+});
+
+describe("PreviewFrame", () => {
+  it("switches device, surface and mode in the iframe src", () => {
+    render(<PreviewFrame id="a/b" version="1.0.0" />);
+    const frame = () => document.querySelector("iframe")!;
+    expect(frame().getAttribute("src")).toContain("ff=desktop");
+    expect(frame().getAttribute("src")).toContain("surface=spoke");
+
+    fireEvent.click(screen.getByRole("button", { name: "tv" }));
+    expect(frame().getAttribute("src")).toContain("ff=tv");
+
+    fireEvent.click(screen.getByRole("button", { name: "hub" }));
+    expect(frame().getAttribute("src")).toContain("surface=hub");
+
+    fireEvent.click(screen.getByRole("button", { name: "light" }));
+    expect(frame().getAttribute("src")).toContain("mode=light");
+  });
+});
+
+describe("InstallPanel", () => {
+  const version = detail.versions[0];
+
+  it("opens the spoke confirm screen for a hive URL", () => {
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    render(<InstallPanel id="a/b" version={version} autoUpdateNote="" />);
+    fireEvent.change(screen.getByLabelText("Hive URL"), {
+      target: { value: "https://hive.example.com" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Install a\/b/ }));
+    expect(open).toHaveBeenCalledWith(
+      "https://hive.example.com/settings/skins/install?skin=a%2Fb%401.2.0",
+      "_blank",
+      "noopener"
+    );
+  });
+
+  it("refuses a missing or malformed hive URL", () => {
+    vi.spyOn(window, "open").mockReturnValue(null);
+    render(<InstallPanel id="a/b" version={version} autoUpdateNote="" />);
+    fireEvent.click(screen.getByRole("button", { name: /Install a\/b/ }));
+    expect(screen.getByRole("alert").textContent).toContain(
+      "Enter your hive's URL"
+    );
+
+    fireEvent.change(screen.getByLabelText("Hive URL"), {
+      target: { value: "not-a-url" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Install a\/b/ }));
+    expect(screen.getByRole("alert").textContent).toContain(
+      "Enter your hive's URL"
+    );
+  });
+
+  it("copies the digest and reports clipboard failure", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.assign(navigator, { clipboard: { writeText } });
+    render(<InstallPanel id="a/b" version={version} autoUpdateNote="" />);
+    fireEvent.click(screen.getByRole("button", { name: /^Copy / }));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /^Copied/ })).toBeTruthy()
+    );
+    expect(writeText).toHaveBeenCalledWith(version.digest);
+
+    const failing = vi.fn().mockRejectedValue(new Error("denied"));
+    Object.assign(navigator, { clipboard: { writeText: failing } });
+    fireEvent.click(screen.getByRole("button", { name: /^Copied|^Copy / }));
+    // A rejected clipboard leaves the button in its un-copied label.
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /^Copy sha256:/ })).toBeTruthy()
+    );
+  });
+});
+
+describe("VoteWidget", () => {
+  it("shows the sign-in prompt while no session is loaded", () => {
+    render(<VoteWidget id="a/b" votes={12} reviews={reviews} />);
+    expect(screen.getByText(/Sign in at hive\.hivecommons\.dev/)).toBeTruthy();
+    expect(screen.getByText(/12 votes so far/)).toBeTruthy();
+  });
+
+  it("votes, retracts, rates and reports with the session", async () => {
+    session.fetchHubSession.mockResolvedValue({
+      login: "greg",
+      csrf_token: "tok",
+      votes: {},
+      ratings: {},
+    });
+    session.voteSkin.mockResolvedValue(true);
+    session.rateSkin.mockResolvedValue(true);
+    session.reportSkin.mockResolvedValue(true);
+    render(<VoteWidget id="a/b" votes={12} reviews={reviews} />);
+
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "▲ Upvote" })).toBeTruthy()
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "▲ Upvote" }));
+    await waitFor(() =>
+      expect(session.voteSkin).toHaveBeenCalledWith("a/b", 1, "tok")
+    );
+    // 12 prior votes + 1 new one.
+    await waitFor(() => expect(screen.getByText("13 votes")).toBeTruthy());
+
+    // Clicking the active vote retracts it.
+    fireEvent.click(screen.getByRole("button", { name: "▲ Upvote" }));
+    await waitFor(() =>
+      expect(session.voteSkin).toHaveBeenLastCalledWith("a/b", 0, "tok")
+    );
+    await waitFor(() => expect(screen.getByText("12 votes")).toBeTruthy());
+
+    fireEvent.click(screen.getByRole("radio", { name: "5 stars" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save rating" }));
+    await waitFor(() =>
+      expect(session.rateSkin).toHaveBeenCalledWith("a/b", 5, "", "tok")
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Report this skin" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send report" }));
+    await waitFor(() =>
+      expect(session.reportSkin).toHaveBeenCalledWith(
+        "a/b",
+        "Trademark or copied art",
+        "tok"
+      )
+    );
+  });
+
+  it("asks for stars before saving and shows hub failures", async () => {
+    session.fetchHubSession.mockResolvedValue({
+      login: "greg",
+      csrf_token: "tok",
+      votes: {},
+      ratings: {},
+    });
+    session.voteSkin.mockResolvedValue(false);
+    render(<VoteWidget id="a/b" votes={0} reviews={[]} />);
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Save rating" })).toBeTruthy()
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Save rating" }));
+    expect(await screen.findByText(/Pick 1 to 5 stars/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "▲ Upvote" }));
+    expect(
+      await screen.findByText(/Vote failed — the hub did not answer/)
+    ).toBeTruthy();
+  });
+});
+
+describe("StudioEditor", () => {
+  it("loads a saved draft and recomputes the digest", async () => {
+    window.localStorage.setItem(
+      "hive.skins.draft",
+      JSON.stringify(validSkinDoc, null, 2)
+    );
+    render(<StudioEditor login="greg" />);
+    const textarea = screen.getByLabelText("Skin JSON") as HTMLTextAreaElement;
+    expect(textarea.value).toContain("honey-amp");
+    await waitFor(() =>
+      expect(screen.getByText(/^digest sha256:/).textContent).toMatch(
+        /^digest sha256:[0-9a-f]{64}$/
+      )
+    );
+  });
+
+  it("reports invalid JSON and blocks publishing", () => {
+    render(<StudioEditor login="greg" />);
+    fireEvent.change(screen.getByLabelText("Skin JSON"), {
+      target: { value: "{not json" },
+    });
+    expect(screen.getByRole("alert").textContent).toContain(
+      "Not valid JSON yet"
+    );
+    expect(
+      screen.getByRole("button", { name: "Continue to publish" })
+    ).toHaveProperty("disabled", true);
+  });
+
+  it("validates against the schema and hands the draft to submit", () => {
+    render(<StudioEditor login="greg" />);
+    const textarea = screen.getByLabelText("Skin JSON");
+    fireEvent.change(textarea, {
+      target: {
+        value: JSON.stringify(
+          { ...validSkinDoc, metadata: { id: "x", name: "y" } },
+          null,
+          2
+        ),
+      },
+    });
+    expect(
+      screen.getByText(/metadata\.version is required/).textContent
+    ).toContain("SKIN-SCHEMA-006");
+
+    fireEvent.change(textarea, {
+      target: { value: JSON.stringify(validSkinDoc, null, 2) },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Continue to publish" })
+    );
+    expect(window.sessionStorage.getItem("hive.skins.draft")).toContain(
+      "honey-amp"
+    );
+    expect(router.push).toHaveBeenCalledWith("/skins/submit");
+  });
+
+  it("exports the draft as a .hiveskin.json download", () => {
+    const createObjectURL = vi.fn(() => "blob:skin");
+    const revokeObjectURL = vi.fn();
+    Object.assign(URL, { createObjectURL, revokeObjectURL });
+    render(<StudioEditor login="greg" />);
+    fireEvent.change(screen.getByLabelText("Skin JSON"), {
+      target: { value: JSON.stringify(validSkinDoc, null, 2) },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Export .hiveskin.json" })
+    );
+    expect(createObjectURL).toHaveBeenCalled();
+    expect(revokeObjectURL).toHaveBeenCalledWith("blob:skin");
+  });
+});
+
+describe("SubmitFlow", () => {
+  it("defaults to upload when no studio draft exists", () => {
+    render(<SubmitFlow />);
+    expect(screen.getByLabelText("Skin file")).toBeTruthy();
+  });
+
+  it("loads a studio draft and validates it", async () => {
+    window.sessionStorage.setItem(
+      "hive.skins.draft",
+      JSON.stringify(validSkinDoc, null, 2)
+    );
+    render(<SubmitFlow />);
+    expect(screen.getByLabelText("Skin JSON")).toBeTruthy();
+    expect(screen.getByText(/Valid against the shared schema/)).toBeTruthy();
+  });
+
+  it("reads an uploaded file", async () => {
+    render(<SubmitFlow />);
+    const file = new File([JSON.stringify(validSkinDoc)], "skin.json", {
+      type: "application/json",
+    });
+    fireEvent.change(screen.getByLabelText("Skin file"), {
+      target: { files: [file] },
+    });
+    await waitFor(() =>
+      expect(screen.getByText(/Valid against the shared schema/)).toBeTruthy()
+    );
+  });
+
+  it("publishes with the hub session", async () => {
+    window.sessionStorage.setItem(
+      "hive.skins.draft",
+      JSON.stringify(validSkinDoc, null, 2)
+    );
+    session.fetchHubSession.mockResolvedValue({
+      login: "greg",
+      csrf_token: "tok",
+      votes: {},
+      ratings: {},
+    });
+    session.publishSkin.mockResolvedValue({ ok: true });
+    render(<SubmitFlow />);
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Validate and continue" })
+    );
+    await waitFor(() =>
+      expect(screen.getByText(/Signed in as greg/)).toBeTruthy()
+    );
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Publish to the marketplace" })
+    );
+    await waitFor(() => expect(screen.getByText("Published")).toBeTruthy());
+    expect(screen.getByText(/clubanderson\/honey-amp/)).toBeTruthy();
+    expect(session.publishSkin).toHaveBeenCalledWith(validSkinDoc, "tok");
+  });
+
+  it("points unsigned-in visitors at the hub sign-in", async () => {
+    window.sessionStorage.setItem(
+      "hive.skins.draft",
+      JSON.stringify(validSkinDoc, null, 2)
+    );
+    session.fetchHubSession.mockResolvedValue({
+      login: null,
+      csrf_token: "",
+      votes: {},
+      ratings: {},
+    });
+    render(<SubmitFlow />);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Validate and continue" })
+    );
+    expect(await screen.findByText(/Not signed in/)).toBeTruthy();
+  });
+
+  it("surfaces a publish refusal", async () => {
+    window.sessionStorage.setItem(
+      "hive.skins.draft",
+      JSON.stringify(validSkinDoc, null, 2)
+    );
+    session.fetchHubSession.mockResolvedValue({
+      login: "greg",
+      csrf_token: "tok",
+      votes: {},
+      ratings: {},
+    });
+    session.publishSkin.mockResolvedValue({
+      ok: false,
+      error: "id prefix must equal your login",
+    });
+    render(<SubmitFlow />);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Validate and continue" })
+    );
+    await waitFor(() =>
+      expect(screen.getByText(/Signed in as greg/)).toBeTruthy()
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Publish to the marketplace" })
+    );
+    expect(
+      await screen.findByText("id prefix must equal your login")
+    ).toBeTruthy();
+  });
+});

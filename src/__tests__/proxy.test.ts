@@ -93,6 +93,39 @@ describe("proxy", () => {
     expect(response.headers.get("location")).toBeNull();
   });
 
+  it("serves the skins storefront at its bare canonical URL", () => {
+    // hive.hivecommons.dev/skins redirects to docs.hivecommons.dev/skins, so
+    // the storefront must answer there directly, not bounce to /en/skins
+    // (RFC hivecommons/hive#22969 §10).
+    const response = proxy(request("/skins"));
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-middleware-rewrite")).toBe(
+      "https://docs.hivecommons.dev/en/skins"
+    );
+    expect(response.headers.get("location")).toBeNull();
+  });
+
+  it("keeps deep skins storefront paths on the bare URL", () => {
+    const response = proxy(
+      request("/skins/clubanderson/honey-amp?sort=top#reviews")
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-middleware-rewrite")).toBe(
+      "https://docs.hivecommons.dev/en/skins/clubanderson/honey-amp?sort=top#reviews"
+    );
+  });
+
+  it("does not rewrite locale-prefixed skins paths a second time", () => {
+    const response = proxy(request("/de/skins"));
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("x-middleware-rewrite")).toBe(
+      "https://docs.hivecommons.dev/de/skins"
+    );
+  });
+
   it("does not run on canonical docs, API, Next.js asset, or file-extension paths", () => {
     expect(config.matcher).toEqual([
       "/((?!docs|api|_next|_vercel|code|.*\\..*).*)",

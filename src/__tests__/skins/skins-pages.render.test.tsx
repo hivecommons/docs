@@ -1,0 +1,429 @@
+// Render smoke tests for the /skins storefront pages
+// (hivecommons/docs#836-#840): every page renders real markup from fixture
+// hub data, and renders the "live stats unavailable" notice instead of a 500
+// when the hub cannot be read. The hub API client is mocked; everything
+// below it (components, formatters, validation) is real.
+import { createElement, type ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const api = vi.hoisted(() => ({
+  listSkins: vi.fn(),
+  getSkinDetail: vi.fn(),
+  getSkinReviews: vi.fn(),
+  getCreatorProfile: vi.fn(),
+  getLeaderboard: vi.fn(),
+}));
+
+vi.mock("@/lib/skins/api", () => api);
+vi.mock("next/link", async () => {
+  const { createElement: h } = await import("react");
+  return {
+    default: ({
+      href,
+      children,
+      ...rest
+    }: { href?: unknown; children?: ReactNode } & Record<string, unknown>) =>
+      h(
+        "a",
+        { ...rest, href: typeof href === "string" ? href : undefined },
+        children
+      ),
+  };
+});
+// Client components in the tree use the locale-aware router; render tests
+// never navigate, but the hook must not throw outside a Next.js app.
+vi.mock("@/i18n/navigation", () => ({
+  useRouter: () => ({ push: vi.fn() }),
+}));
+vi.mock("next/navigation", () => ({
+  notFound: vi.fn(() => {
+    throw new Error("notFound");
+  }),
+}));
+vi.mock("next/og", () => ({
+  ImageResponse: class {
+    element: unknown;
+    options: unknown;
+    constructor(element: unknown, options: unknown) {
+      this.element = element;
+      this.options = options;
+    }
+  },
+}));
+
+import GalleryPage from "@/app/[locale]/skins/page";
+import SkinsLayout from "@/app/[locale]/skins/layout";
+import SkinDetailPage, {
+  generateMetadata as detailMetadata,
+} from "@/app/[locale]/skins/[owner]/[slug]/page";
+import SkinVersionPage, {
+  generateMetadata as versionMetadata,
+} from "@/app/[locale]/skins/[owner]/[slug]/v/[version]/page";
+import OpengraphImage, {
+  alt as ogAlt,
+  size as ogSize,
+  contentType as ogContentType,
+} from "@/app/[locale]/skins/[owner]/[slug]/opengraph-image";
+import StudioPage from "@/app/[locale]/skins/studio/page";
+import SubmitPage from "@/app/[locale]/skins/submit/page";
+import CreatorProfilePage from "@/app/[locale]/skins/u/[login]/page";
+import LeaderboardPage from "@/app/[locale]/skins/leaderboard/page";
+import SkinSchemaPage from "@/app/[locale]/skins/schema/page";
+import { schemaRows } from "@/components/skins/SkinSchemaReference";
+import { detail, leaderboard, profile, reviews, summary } from "./fixtures";
+
+const UNAVAILABLE = { ok: false, reason: "unavailable" } as const;
+
+async function render(element: ReactNode): Promise<string> {
+  return renderToStaticMarkup(createElement(SkinsLayout, null, await element));
+}
+
+beforeEach(() => {
+  api.listSkins.mockReset();
+  api.getSkinDetail.mockReset();
+  api.getSkinReviews.mockReset();
+  api.getCreatorProfile.mockReset();
+  api.getLeaderboard.mockReset();
+});
+
+describe("skins layout", () => {
+  it("renders the marketplace chrome and nav", () => {
+    const html = renderToStaticMarkup(
+      createElement(SkinsLayout, null, createElement("p", null, "content"))
+    );
+    expect(html).toContain("Hive Skins");
+    expect(html).toContain('href="/skins/studio"');
+    expect(html).toContain('href="/skins/leaderboard"');
+    expect(html).toContain("hive.hivecommons.dev");
+    expect(html).toContain('href="/docs/hive/skins/design-record"');
+    expect(html).toContain("content");
+  });
+});
+
+describe("gallery page", () => {
+  it("renders skins with ratings, votes and install counts", async () => {
+    api.listSkins.mockResolvedValue({
+      ok: true,
+      data: { items: [summary], total: 1, page: 1 },
+    });
+    const html = await render(
+      await GalleryPage({ searchParams: Promise.resolve({}) })
+    );
+    expect(api.listSkins).toHaveBeenCalledWith({
+      sort: "featured",
+      surface: "",
+      ff: "",
+      tag: "",
+      q: "",
+    });
+    expect(html).toContain("Honey Amp");
+    expect(html).toContain("clubanderson/honey-amp");
+    expect(html).toContain("1.2k");
+    expect(html).toContain("remix of hive/cyberpunk@1.0.0");
+  });
+
+  it("passes filters through from the URL query", async () => {
+    api.listSkins.mockResolvedValue({
+      ok: true,
+      data: { items: [], total: 0, page: 1 },
+    });
+    await render(
+      await GalleryPage({
+        searchParams: Promise.resolve({
+          sort: "new",
+          surface: "hub",
+          ff: "tv",
+          tag: "retro",
+          q: "amp",
+        }),
+      })
+    );
+    expect(api.listSkins).toHaveBeenCalledWith({
+      sort: "new",
+      surface: "hub",
+      ff: "tv",
+      tag: "retro",
+      q: "amp",
+    });
+  });
+
+  it("falls back to the featured sort for unknown sorts", async () => {
+    api.listSkins.mockResolvedValue({
+      ok: true,
+      data: { items: [], total: 0, page: 1 },
+    });
+    await render(
+      await GalleryPage({
+        searchParams: Promise.resolve({ sort: "wildest" }),
+      })
+    );
+    expect(api.listSkins).toHaveBeenCalledWith(
+      expect.objectContaining({ sort: "featured" })
+    );
+  });
+
+  it("renders the unavailable notice when the hub is down", async () => {
+    api.listSkins.mockResolvedValue(UNAVAILABLE);
+    const html = await render(
+      await GalleryPage({ searchParams: Promise.resolve({}) })
+    );
+    expect(html).toContain("Live listings unavailable");
+  });
+});
+
+describe("skin detail page", () => {
+  it("renders preview, install, versions, remixes and reviews", async () => {
+    api.getSkinDetail.mockResolvedValue({ ok: true, data: detail });
+    api.getSkinReviews.mockResolvedValue({ ok: true, data: reviews });
+    const html = await render(
+      await SkinDetailPage({
+        params: Promise.resolve({ owner: "clubanderson", slug: "honey-amp" }),
+      })
+    );
+    expect(html).toContain("Honey Amp");
+    expect(html).toContain("The EQ bar is perfect.");
+    expect(html).toContain(`sha256:${"a1b2c3d4".repeat(8)}`);
+    expect(html).toContain("yanked");
+    expect(html).toContain("Remixed from");
+    expect(html).toContain("Remixed into (1)");
+    expect(html).toContain("/settings/skins/install");
+  });
+
+  it("renders the unavailable notice when the hub is down", async () => {
+    api.getSkinDetail.mockResolvedValue(UNAVAILABLE);
+    api.getSkinReviews.mockResolvedValue(UNAVAILABLE);
+    const html = await render(
+      await SkinDetailPage({
+        params: Promise.resolve({ owner: "a", slug: "b" }),
+      })
+    );
+    expect(html).toContain("Live details for a/b unavailable");
+  });
+
+  it("renders the notice when the hub returns no versions", async () => {
+    api.getSkinDetail.mockResolvedValue({
+      ok: true,
+      data: { ...detail, versions: [] },
+    });
+    api.getSkinReviews.mockResolvedValue(UNAVAILABLE);
+    const html = await render(
+      await SkinDetailPage({
+        params: Promise.resolve({ owner: "a", slug: "b" }),
+      })
+    );
+    expect(html).toContain("Live versions of a/b unavailable");
+  });
+
+  it("builds metadata from the hub record", async () => {
+    api.getSkinDetail.mockResolvedValue({ ok: true, data: detail });
+    const metadata = await detailMetadata({
+      params: Promise.resolve({ owner: "clubanderson", slug: "honey-amp" }),
+    });
+    expect(metadata.title).toBe("Honey Amp by clubanderson");
+    expect(metadata.alternates?.canonical).toBe(
+      "/skins/clubanderson/honey-amp"
+    );
+
+    api.getSkinDetail.mockResolvedValue(UNAVAILABLE);
+    expect(
+      (
+        await detailMetadata({
+          params: Promise.resolve({ owner: "a", slug: "b" }),
+        })
+      ).title
+    ).toBe("Skin unavailable");
+  });
+});
+
+describe("pinned version page", () => {
+  it("pins the preview and install to the chosen version", async () => {
+    api.getSkinDetail.mockResolvedValue({ ok: true, data: detail });
+    api.getSkinReviews.mockResolvedValue({ ok: true, data: [] });
+    const html = await render(
+      await SkinVersionPage({
+        params: Promise.resolve({
+          owner: "clubanderson",
+          slug: "honey-amp",
+          version: "1.1.0",
+        }),
+      })
+    );
+    expect(html).toContain("clubanderson/honey-amp@1.1.0");
+    expect(html).toContain(`sha256:${"0f1e2d3c".repeat(8)}`);
+    // The candidate channel note renders for the pinned version.
+    expect(html).toContain("author-marked ready");
+  });
+
+  it("shows the edge channel note for an edge version", async () => {
+    api.getSkinDetail.mockResolvedValue({ ok: true, data: detail });
+    api.getSkinReviews.mockResolvedValue({ ok: true, data: [] });
+    const html = await render(
+      await SkinVersionPage({
+        params: Promise.resolve({
+          owner: "clubanderson",
+          slug: "honey-amp",
+          version: "1.0.0",
+        }),
+      })
+    );
+    expect(html).toContain("every build that passes automatic screening");
+  });
+
+  it("falls back to the newest version when every version is yanked", async () => {
+    api.getSkinDetail.mockResolvedValue({
+      ok: true,
+      data: {
+        ...detail,
+        versions: detail.versions.map(version => ({
+          ...version,
+          yanked: true,
+        })),
+      },
+    });
+    api.getSkinReviews.mockResolvedValue({ ok: true, data: [] });
+    const html = await render(
+      await SkinDetailPage({
+        params: Promise.resolve({ owner: "clubanderson", slug: "honey-amp" }),
+      })
+    );
+    expect(html).toContain("Honey Amp");
+    expect(html).toContain("yanked");
+  });
+
+  it("404s an unknown version", async () => {
+    api.getSkinDetail.mockResolvedValue({ ok: true, data: detail });
+    api.getSkinReviews.mockResolvedValue(UNAVAILABLE);
+    await expect(
+      SkinVersionPage({
+        params: Promise.resolve({
+          owner: "clubanderson",
+          slug: "honey-amp",
+          version: "9.9.9",
+        }),
+      })
+    ).rejects.toThrow("notFound");
+  });
+
+  it("builds pinned metadata", async () => {
+    api.getSkinDetail.mockResolvedValue({ ok: true, data: detail });
+    const metadata = await versionMetadata({
+      params: Promise.resolve({
+        owner: "clubanderson",
+        slug: "honey-amp",
+        version: "1.1.0",
+      }),
+    });
+    expect(metadata.title).toBe("Honey Amp 1.1.0");
+  });
+});
+
+describe("opengraph image", () => {
+  it("renders a card with the skin's name and rating", async () => {
+    api.getSkinDetail.mockResolvedValue({ ok: true, data: detail });
+    const image = (await OpengraphImage({
+      params: Promise.resolve({ owner: "clubanderson", slug: "honey-amp" }),
+    })) as unknown as {
+      element: { props: { children: unknown[] } };
+      options: { width: number; height: number };
+    };
+    expect(image.options).toEqual({ width: 1200, height: 630 });
+    const text = JSON.stringify(image.element);
+    expect(text).toContain("Honey Amp");
+    expect(text).toContain("4.6");
+    expect(ogAlt).toBe("Hive skin");
+    expect(ogContentType).toBe("image/png");
+    expect(ogSize).toEqual({ width: 1200, height: 630 });
+  });
+});
+
+describe("studio, submit and schema pages", () => {
+  it("renders the studio editor", async () => {
+    const html = await render(createElement(StudioPage));
+    expect(html).toContain("Skin Studio");
+    expect(html).toContain("Skin document");
+    expect(html).toContain("apiVersion");
+  });
+
+  it("renders the submit flow", async () => {
+    const html = await render(createElement(SubmitPage));
+    expect(html).toContain("Submit a skin");
+    expect(html).toContain("Bring your skin");
+  });
+
+  it("renders the schema reference from the synced schema", async () => {
+    const html = await render(createElement(SkinSchemaPage));
+    expect(html).toContain("apiVersion");
+    expect(html).toContain("metadata.remix_of");
+    expect(html).toContain("1 MiB");
+    expect(html).toContain("v6.142.2");
+  });
+});
+
+describe("creator profile and leaderboard pages", () => {
+  it("renders a creator with badges and their skins", async () => {
+    api.getCreatorProfile.mockResolvedValue({ ok: true, data: profile });
+    const html = await render(
+      await CreatorProfilePage({
+        params: Promise.resolve({ login: "clubanderson" }),
+      })
+    );
+    expect(html).toContain("clubanderson");
+    expect(html).toContain("Skin of the Week");
+    expect(html).toContain("Honey Amp");
+  });
+
+  it("renders the notice for a profile the hub cannot serve", async () => {
+    api.getCreatorProfile.mockResolvedValue(UNAVAILABLE);
+    const html = await render(
+      await CreatorProfilePage({ params: Promise.resolve({ login: "x" }) })
+    );
+    expect(html).toContain("Live the profile of x is unavailable");
+  });
+
+  it("renders the leaderboard", async () => {
+    api.getLeaderboard.mockResolvedValue({ ok: true, data: leaderboard });
+    const html = await render(createElement(LeaderboardPage));
+    expect(html).toContain("Creator leaderboard");
+    expect(html).toContain("greg");
+  });
+
+  it("renders the leaderboard notice and the empty state", async () => {
+    api.getLeaderboard.mockResolvedValue(UNAVAILABLE);
+    expect(renderToStaticMarkup(createElement(LeaderboardPage))).toContain(
+      "Live the leaderboard is unavailable"
+    );
+
+    api.getLeaderboard.mockResolvedValue({ ok: true, data: [] });
+    expect(renderToStaticMarkup(createElement(LeaderboardPage))).toContain(
+      "No creators ranked yet"
+    );
+  });
+});
+
+describe("schemaRows", () => {
+  it("flattens nested properties into sorted rows with constraints", () => {
+    const rows = schemaRows({
+      feel: {
+        type: "object",
+        properties: {
+          density: { type: "string", enum: ["cozy"] },
+          type_scale: { type: "number", minimum: 0.85, maximum: 1.4 },
+        },
+      },
+    });
+    expect(rows).toEqual([
+      { path: "feel", type: "object", constraints: "" },
+      {
+        path: "feel.density",
+        type: "string",
+        constraints: "one of cozy",
+      },
+      {
+        path: "feel.type_scale",
+        type: "number",
+        constraints: "min 0.85 · max 1.4",
+      },
+    ]);
+  });
+});
