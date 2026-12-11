@@ -94,13 +94,13 @@ describe("hub reads", () => {
       ok: true,
       data: leaderboard,
     });
-    expect(fetchMock.mock.calls[1][0]).toBe(
+    expect(fetchMock.mock.calls[0][0]).toBe(
       "https://hive.hivecommons.dev/api/marketplace/skins/a/b/reviews"
     );
-    expect(fetchMock.mock.calls[2][0]).toBe(
+    expect(fetchMock.mock.calls[1][0]).toBe(
       "https://hive.hivecommons.dev/api/marketplace/skins/u/greg"
     );
-    expect(fetchMock.mock.calls[3][0]).toBe(
+    expect(fetchMock.mock.calls[2][0]).toBe(
       "https://hive.hivecommons.dev/api/marketplace/skins/leaderboard"
     );
   });

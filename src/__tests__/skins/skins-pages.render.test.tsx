@@ -189,7 +189,10 @@ describe("skin detail page", () => {
     expect(html).toContain("yanked");
     expect(html).toContain("Remixed from");
     expect(html).toContain("Remixed into (1)");
-    expect(html).toContain("/settings/skins/install");
+    // The install URL is built at click time in the client panel; the static
+    // render shows the button and the digest it verifies against.
+    expect(html).toContain("Install clubanderson/honey-amp@1.2.0");
+    expect(html).toContain("Download signed bundle");
   });
 
   it("renders the unavailable notice when the hub is down", async () => {

@@ -85,6 +85,25 @@ describe("SkinFilters", () => {
     fireEvent.submit(screen.getByLabelText("Filter skins"));
     expect(router.push).toHaveBeenCalledWith("/skins?q=amp");
   });
+
+  it("fires every filter control", () => {
+    render(<SkinFilters initial={EMPTY_FILTERS} />);
+    // Every select and input pushes or stages a filter change; the last
+    // push wins, so assert only that each control accepted input.
+    fireEvent.change(screen.getByLabelText("Surface"), {
+      target: { value: "hub" },
+    });
+    expect(router.push).toHaveBeenLastCalledWith("/skins?surface=hub");
+    fireEvent.change(screen.getByLabelText("Form factor"), {
+      target: { value: "tv" },
+    });
+    expect(router.push).toHaveBeenLastCalledWith("/skins?ff=tv");
+    fireEvent.change(screen.getByLabelText("Tag"), {
+      target: { value: "retro" },
+    });
+    fireEvent.submit(screen.getByLabelText("Filter skins"));
+    expect(router.push).toHaveBeenLastCalledWith("/skins?tag=retro");
+  });
 });
 
 describe("PreviewFrame", () => {
@@ -102,6 +121,23 @@ describe("PreviewFrame", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "light" }));
     expect(frame().getAttribute("src")).toContain("mode=light");
+  });
+
+  it("accepts every switcher option", () => {
+    render(<PreviewFrame id="a/b" version="1.0.0" />);
+    for (const option of ["spoke", "hub", "widget"]) {
+      fireEvent.click(screen.getByRole("button", { name: option }));
+    }
+    for (const option of ["phone", "tablet", "desktop", "wide", "tv"]) {
+      fireEvent.click(screen.getByRole("button", { name: option }));
+    }
+    for (const option of ["dark", "light"]) {
+      fireEvent.click(screen.getByRole("button", { name: option }));
+    }
+    const src = document.querySelector("iframe")!.getAttribute("src")!;
+    expect(src).toContain("surface=widget");
+    expect(src).toContain("ff=tv");
+    expect(src).toContain("mode=light");
   });
 });
 
@@ -197,20 +233,61 @@ describe("VoteWidget", () => {
     await waitFor(() => expect(screen.getByText("12 votes")).toBeTruthy());
 
     fireEvent.click(screen.getByRole("radio", { name: "5 stars" }));
+    fireEvent.change(screen.getByLabelText("Review text"), {
+      target: { value: "The EQ bar is perfect." },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Save rating" }));
     await waitFor(() =>
-      expect(session.rateSkin).toHaveBeenCalledWith("a/b", 5, "", "tok")
+      expect(session.rateSkin).toHaveBeenCalledWith(
+        "a/b",
+        5,
+        "The EQ bar is perfect.",
+        "tok"
+      )
     );
 
     fireEvent.click(screen.getByRole("button", { name: "Report this skin" }));
+    fireEvent.change(screen.getByLabelText("Report reason"), {
+      target: { value: "Broken on a form factor" },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Send report" }));
     await waitFor(() =>
       expect(session.reportSkin).toHaveBeenCalledWith(
         "a/b",
-        "Trademark or copied art",
+        "Broken on a form factor",
         "tok"
       )
     );
+  });
+
+  it("fires every star, both vote directions and the report toggle", async () => {
+    session.fetchHubSession.mockResolvedValue({
+      login: "greg",
+      csrf_token: "tok",
+      votes: { "a/b": 1 },
+      ratings: {},
+    });
+    session.voteSkin.mockResolvedValue(true);
+    render(<VoteWidget id="a/b" votes={7} reviews={[]} />);
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "▼ Downvote" })).toBeTruthy()
+    );
+
+    for (let stars = 1; stars <= 5; stars += 1) {
+      fireEvent.click(
+        screen.getByRole("radio", {
+          name: `${stars} star${stars === 1 ? "" : "s"}`,
+        })
+      );
+    }
+    fireEvent.click(screen.getByRole("button", { name: "▼ Downvote" }));
+    await waitFor(() =>
+      expect(session.voteSkin).toHaveBeenLastCalledWith("a/b", -1, "tok")
+    );
+    // Toggling the report form open and closed exercises the toggle arrow.
+    fireEvent.click(screen.getByRole("button", { name: "Report this skin" }));
+    fireEvent.click(screen.getByRole("button", { name: "Report this skin" }));
+    expect(screen.queryByLabelText("Report reason")).toBeNull();
   });
 
   it("asks for stars before saving and shows hub failures", async () => {
@@ -313,6 +390,22 @@ describe("SubmitFlow", () => {
   it("defaults to upload when no studio draft exists", () => {
     render(<SubmitFlow />);
     expect(screen.getByLabelText("Skin file")).toBeTruthy();
+  });
+
+  it("switches between every source and edits the pasted draft", () => {
+    render(<SubmitFlow />);
+    // Every source radio swaps the input surface; the paste editor also
+    // accepts typing.
+    fireEvent.click(screen.getByRole("radio", { name: /Paste JSON/ }));
+    const textarea = screen.getByLabelText("Skin JSON");
+    fireEvent.change(textarea, {
+      target: { value: JSON.stringify(validSkinDoc, null, 2) },
+    });
+    expect(screen.getByText(/Valid against the shared schema/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: /Upload a file/ }));
+    expect(screen.getByLabelText("Skin file")).toBeTruthy();
+    fireEvent.click(screen.getByRole("radio", { name: /From the Studio/ }));
+    expect(screen.getByLabelText("Skin JSON")).toBeTruthy();
   });
 
   it("loads a studio draft and validates it", async () => {
