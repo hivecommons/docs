@@ -200,6 +200,16 @@ const NAV_STRUCTURE_HIVE: Array<{ title: string; items: NavItem[] }> = [
     ]
   },
   {
+    // Hive Skins ship on the v6 line only (hivecommons/hive#22969); these
+    // pages sync from hive `v6` via the per-entry `ref` in
+    // scripts/sync-hive-docs.files.json. The skins guides join this section
+    // when they land upstream.
+    title: 'Skins',
+    items: [
+      { 'Design record': 'adr/0102-dashboard-skins-layers-marketplace.md' },
+    ]
+  },
+  {
     title: 'Integrating with Hive',
     items: [
       { 'Integration guide': 'integration-guide.md' },

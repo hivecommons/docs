@@ -175,11 +175,18 @@ describe("sync-hive-docs main()", () => {
     expect(err).toBe("");
     expect(exitSpy).not.toHaveBeenCalled();
 
-    // Every fetch targets the default owner/repo/branch under src/docs.
+    // Every fetch targets the default owner/repo under src/docs, on the
+    // default branch unless the entry pins its own `ref`.
     expect(fetched.length).toBeGreaterThan(30);
+    const refs = new Map<string, string>(
+      (filesData as Array<{ source: string; ref?: string }>).map(f => [
+        f.source,
+        f.ref ?? "v5",
+      ])
+    );
     for (const u of fetched) {
-      expect(u).toMatch(
-        /^https:\/\/raw\.githubusercontent\.com\/hivecommons\/hive\/v5\/src\/docs\//
+      expect(u).toBe(
+        `https://raw.githubusercontent.com/hivecommons/hive/${refs.get(sourceOf(u))}/src/docs/${sourceOf(u)}`
       );
     }
     expect(new Set(fetched).size).toBe(fetched.length);
@@ -272,6 +279,34 @@ describe("sync-hive-docs main()", () => {
     expect(arch).not.toMatch(/kubestellar/i);
     // Bare fences get a language tag so MDX rendering is stable.
     expect(arch).toContain("```text\nplain fence\n```");
+  });
+
+  it("syncs an entry with its own `ref` from that ref (#833)", async () => {
+    stubFetch(url => `# ${sourceOf(url)}\n[bin](../../bin/README.md)\n`);
+
+    const { err } = await runSync();
+    expect(err).toBe("");
+
+    const skins = "adr/0102-dashboard-skins-layers-marketplace.md";
+    expect(fetched).toContain(
+      `https://raw.githubusercontent.com/hivecommons/hive/v6/src/docs/${skins}`
+    );
+    expect(fetched).not.toContain(
+      `https://raw.githubusercontent.com/hivecommons/hive/v5/src/docs/${skins}`
+    );
+    const page = readOut(skins);
+    expect(page).toContain(
+      `[hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/${skins})`
+    );
+    // Links pushed out to GitHub stay on the page's own ref (the page lives
+    // in src/docs/adr/, so `../../bin` resolves to src/bin).
+    expect(page).toContain(
+      "[bin](https://github.com/hivecommons/hive/blob/v6/src/bin/README.md)"
+    );
+    // Entries without `ref` keep the default branch.
+    expect(readOut("readme.md")).toContain(
+      "[bin](https://github.com/hivecommons/hive/blob/v5/bin/README.md)"
+    );
   });
 
   it("honours HIVE_DOCS_OWNER / HIVE_DOCS_REPO / HIVE_DOCS_REF overrides", async () => {

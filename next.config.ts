@@ -5,6 +5,9 @@ import createNextIntlPlugin from "next-intl/plugin";
 
 import { KAPA_CSP_SOURCES, getKapaWebsiteId } from "./src/lib/kapa";
 
+// The hub host whose skin preview the /skins/* storefront embeds in an iframe.
+const SKINS_PREVIEW_FRAME_SRC = "https://hive.hivecommons.dev";
+
 const withNextra = nextra({
   latex: true,
   search: {
@@ -45,22 +48,30 @@ const nextConfig: NextConfig = {
     // - The Kapa "Ask AI" widget hosts (script-src, connect-src, frame-src)
     //   are appended only when NEXT_PUBLIC_KAPA_WEBSITE_ID is set at build
     //   time; without it the policy is unchanged. See src/lib/kapa.ts.
+    // - Under /skins/* only, frame-src also allows https://hive.hivecommons.dev
+    //   so the skins storefront can embed the hub's read-only skin preview
+    //   (hivecommons/hive#22969, hivecommons/docs#833). Every other directive
+    //   is the site-wide policy; the rule below overrides the CSP header for
+    //   those paths only (Next.js applies the last matching header per key).
     const kapa = getKapaWebsiteId() ? KAPA_CSP_SOURCES : undefined;
     const extra = (directive: keyof typeof KAPA_CSP_SOURCES) =>
       kapa ? ` ${kapa[directive].join(" ")}` : "";
-    const csp = [
-      "default-src 'self'",
-      `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://www.googletagmanager.com https://www.google-analytics.com${extra("script-src")}`,
-      "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' data: blob: https:",
-      "font-src 'self' data:",
-      `connect-src 'self' https://api.github.com https://img.shields.io https://docs.hivecommons.dev https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com${extra("connect-src")}`,
-      "worker-src blob:",
-      `frame-src https://www.youtube-nocookie.com${extra("frame-src")}`,
-      "frame-ancestors 'none'",
-      "base-uri 'self'",
-      "form-action 'self'",
-    ].join("; ");
+    const buildCsp = (frameSrcExtra: string[] = []) =>
+      [
+        "default-src 'self'",
+        `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://www.googletagmanager.com https://www.google-analytics.com${extra("script-src")}`,
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data: blob: https:",
+        "font-src 'self' data:",
+        `connect-src 'self' https://api.github.com https://img.shields.io https://docs.hivecommons.dev https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com${extra("connect-src")}`,
+        "worker-src blob:",
+        `frame-src https://www.youtube-nocookie.com${extra("frame-src")}${frameSrcExtra.map(src => ` ${src}`).join("")}`,
+        "frame-ancestors 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+      ].join("; ");
+    const csp = buildCsp();
+    const skinsCsp = buildCsp([SKINS_PREVIEW_FRAME_SRC]);
 
     return [
       {
@@ -79,6 +90,10 @@ const nextConfig: NextConfig = {
             value: "max-age=63072000; includeSubDomains; preload",
           },
         ],
+      },
+      {
+        source: "/skins/:path*",
+        headers: [{ key: "Content-Security-Policy", value: skinsCsp }],
       },
     ];
   },

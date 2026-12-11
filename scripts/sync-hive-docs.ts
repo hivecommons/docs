@@ -16,19 +16,25 @@ const repo = process.env.HIVE_DOCS_REPO || "hive";
 // Default tracks the Hive branch that feeds the `stable` release channel (hivecommons/hive#7814, #7721 Phase 3).
 const branch = process.env.HIVE_DOCS_REF || "v5";
 const docsRoot = path.join(process.cwd(), "docs", "content", "hive");
-const rawBase = `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/src/docs`;
-const canonicalBase = `https://github.com/${owner}/${repo}/blob/${branch}/src/docs`;
+
+/** The Hive ref a listed page syncs from: its own `ref`, else the default. */
+export function refFor(f: { ref?: string }): string {
+  return f.ref || branch;
+}
 
 // The curated list of pages to sync lives in a data file so the scheduled
 // refresh can append to it in heal mode (see "File-list drift" below). Each
 // entry: `source` (path under src/docs), optional `target` (output path under
 // docs/content/hive), optional `route` (nav URL when the page-map slug differs
-// from the target, so links land on the page shown in the sidebar) and an
-// optional free-text `comment`.
+// from the target, so links land on the page shown in the sidebar), optional
+// `ref` (Hive branch or tag to sync this page from instead of the default,
+// e.g. `v6` for pages that exist only on the v6 line) and an optional
+// free-text `comment`.
 export interface SyncFile {
   source: string;
   target?: string;
   route?: string;
+  ref?: string;
   comment?: string;
 }
 export const FILES_LIST_PATH = "scripts/sync-hive-docs.files.json";
@@ -47,9 +53,9 @@ const localHiveDocs: Array<{ source: string; target?: string }> = [
 // Brand scrub
 // ---------------------------------------------------------------------------
 
-function canonicalHeader(source: string): string {
-  const canonical = `${canonicalBase}/${source}`;
-  return `> **Synced from Hive.** This page is pulled from [hivecommons/hive@${branch}](${canonical}) during the docs build. Edit the canonical source in the Hive repository.\n\n`;
+function canonicalHeader(source: string, ref: string = branch): string {
+  const canonical = `https://github.com/${owner}/${repo}/blob/${ref}/src/docs/${source}`;
+  return `> **Synced from Hive.** This page is pulled from [hivecommons/hive@${ref}](${canonical}) during the docs build. Edit the canonical source in the Hive repository.\n\n`;
 }
 
 // ---------------------------------------------------------------------------
@@ -122,7 +128,8 @@ function registerPage(f: SyncFile, synced: boolean) {
 for (const f of files) registerPage(f, true);
 for (const f of localHiveDocs) registerPage(f, false);
 
-const blobBase = `https://github.com/${owner}/${repo}/blob/${branch}`;
+const blobBaseFor = (ref: string = branch) =>
+  `https://github.com/${owner}/${repo}/blob/${ref}`;
 
 // Case 1: the link points at a doc we actually sync/publish -> site route.
 // Case 1b (recovery): the resolved path is not itself synced, but its basename
@@ -145,10 +152,16 @@ function resolveSyncedRoute(
 // Rewrite a single markdown link target that appears in `sourceRepoPath`'s
 // content (sourceRepoPath is e.g. `src/docs/README.md`). Returns the original
 // target unchanged when no rewrite applies.
-function rewriteLinkTarget(target: string, sourceRepoPath: string): string {
+// `ref` is the Hive ref the page itself syncs from (default: the sync branch),
+// so links pushed out to GitHub point at the same line as the page.
+function rewriteLinkTarget(
+  target: string,
+  sourceRepoPath: string,
+  ref: string = branch
+): string {
   return rewriteSharedLinkTarget(target, {
     sourceRepoPath,
-    blobBase,
+    blobBase: blobBaseFor(ref),
     resolveSyncedRoute,
   });
 }
@@ -157,15 +170,16 @@ function rewriteLinkTarget(target: string, sourceRepoPath: string): string {
 // `[text](target)` and reference-style definitions `[id]: target`.
 // When `unsyncedRefs` is given, every `src/docs/**/*.md` target that Case 2
 // pushed out to GitHub is recorded in it (source path -> referencing pages)
-// for the drift check.
+// for the drift check. `ref` is the Hive ref the page syncs from.
 function rewriteLinks(
   content: string,
   sourceRepoPath: string,
-  unsyncedRefs?: Map<string, Set<string>>
+  unsyncedRefs?: Map<string, Set<string>>,
+  ref: string = branch
 ): string {
   return rewriteMarkdownLinks(content, {
     sourceRepoPath,
-    blobBase,
+    blobBase: blobBaseFor(ref),
     resolveSyncedRoute: (resolved, pathPart) => {
       const route = resolveSyncedRoute(resolved, pathPart);
       if (route === undefined && unsyncedRefs) {
@@ -428,21 +442,26 @@ async function syncFiles(
 ) {
   for (const file of list) {
     const target = file.target || file.source;
-    const sourceURL = `${rawBase}/${file.source}`;
+    const ref = refFor(file);
+    const sourceURL = `https://raw.githubusercontent.com/${owner}/${repo}/${ref}/src/docs/${file.source}`;
     const targetPath = resolveSyncTarget(docsRoot, target);
     const content = cache.get(file.source) ?? (await fetchText(sourceURL));
     cache.set(file.source, content);
     // Rewrite GitHub-relative links so they resolve on the docs site.
     const overlaid = applyLocalHiveOverlays(content, file.source);
+    // The drift check compares against the default branch's tree, so only
+    // pages synced from that branch feed it: a page pinned to another ref
+    // (e.g. v6) may link to pages that do not exist on the default branch.
     const rewritten = rewriteLinks(
       overlaid,
       `src/docs/${file.source}`,
-      unsyncedRefs
+      ref === branch ? unsyncedRefs : undefined,
+      ref
     );
     fs.mkdirSync(path.dirname(targetPath), { recursive: true });
     fs.writeFileSync(
       targetPath,
-      canonicalHeader(file.source) +
+      canonicalHeader(file.source, ref) +
         normalizeFences(scrubLegacyBranding(rewritten))
     );
     console.log(`synced ${file.source} -> docs/content/hive/${target}`);

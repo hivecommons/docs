@@ -500,6 +500,18 @@ export default function Footer() {
                   </a>
                 </li>
                 <li>
+                  <Link
+                    href="/docs/hive/skins/design-record"
+                    className={`text-xs sm:text-sm transition-colors duration-200 inline-block ${
+                      isDark
+                        ? 'text-ink-3 hover:text-ink'
+                        : 'text-ink-2 hover:text-ink'
+                    }`}
+                  >
+                    Skins
+                  </Link>
+                </li>
+                <li>
                   <a
                     href="https://github.com/hivecommons"
                     target="_blank"
