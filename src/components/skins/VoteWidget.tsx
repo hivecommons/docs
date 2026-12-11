@@ -102,9 +102,30 @@ export function VoteWidget({
     if (ok) setReportOpen(false);
   }
 
+  // Reviews are public data: they render whether or not the viewer is
+  // signed in; only voting, rating and reporting need the hub session.
+  const reviewsSection =
+    reviews.length > 0 ? (
+      <div>
+        <h3 className="text-sm font-medium mb-2">Reviews</h3>
+        <ul className="flex flex-col gap-2">
+          {reviews.map(review => (
+            <li
+              key={`${review.login}-${review.created_at}`}
+              className="text-sm border-t border-line pt-2"
+            >
+              <span className="text-honey">{"★".repeat(review.stars)}</span>{" "}
+              <span className="text-ink-2">{review.login}</span>
+              {review.text && <p className="text-ink-2">{review.text}</p>}
+            </li>
+          ))}
+        </ul>
+      </div>
+    ) : null;
+
   if (!session) {
     return (
-      <div className="border border-line rounded-lg bg-bg-2 p-4 text-sm text-ink-2">
+      <div className="border border-line rounded-lg bg-bg-2 p-4 text-sm text-ink-2 flex flex-col gap-3">
         <p>
           Votes and ratings need the hub's GitHub sign-in.{" "}
           <a
@@ -117,6 +138,7 @@ export function VoteWidget({
           </a>
           , then reload this page. ({voteCount} votes so far.)
         </p>
+        {reviewsSection}
       </div>
     );
   }
@@ -224,23 +246,7 @@ export function VoteWidget({
         </p>
       )}
 
-      {reviews.length > 0 && (
-        <div>
-          <h3 className="text-sm font-medium mb-2">Reviews</h3>
-          <ul className="flex flex-col gap-2">
-            {reviews.map(review => (
-              <li
-                key={`${review.login}-${review.created_at}`}
-                className="text-sm border-t border-line pt-2"
-              >
-                <span className="text-honey">{"★".repeat(review.stars)}</span>{" "}
-                <span className="text-ink-2">{review.login}</span>
-                {review.text && <p className="text-ink-2">{review.text}</p>}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      {reviewsSection}
     </div>
   );
 }

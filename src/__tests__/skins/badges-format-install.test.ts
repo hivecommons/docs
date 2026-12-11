@@ -126,7 +126,8 @@ describe("install helpers", () => {
     const digest = `sha256:${"ab".repeat(32)}`;
     expect(isDigestFormat(digest)).toBe(true);
     expect(isDigestFormat("sha256:abc")).toBe(false);
-    expect(shortDigest(digest)).toBe(`sha256:${"ab".repeat(8)}…`);
+    // "sha256:" plus the first 12 hex characters.
+    expect(shortDigest(digest)).toBe(`sha256:${"ab".repeat(12)}…`);
   });
 });
 

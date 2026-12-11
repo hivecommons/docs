@@ -67,7 +67,9 @@ import OpengraphImage, {
 } from "@/app/[locale]/skins/[owner]/[slug]/opengraph-image";
 import StudioPage from "@/app/[locale]/skins/studio/page";
 import SubmitPage from "@/app/[locale]/skins/submit/page";
-import CreatorProfilePage from "@/app/[locale]/skins/u/[login]/page";
+import CreatorProfilePage, {
+  generateMetadata as creatorMetadata,
+} from "@/app/[locale]/skins/u/[login]/page";
 import LeaderboardPage from "@/app/[locale]/skins/leaderboard/page";
 import SkinSchemaPage from "@/app/[locale]/skins/schema/page";
 import { schemaRows } from "@/components/skins/SkinSchemaReference";
@@ -392,6 +394,14 @@ describe("creator profile and leaderboard pages", () => {
       await CreatorProfilePage({ params: Promise.resolve({ login: "x" }) })
     );
     expect(html).toContain("Live the profile of x is unavailable");
+  });
+
+  it("builds profile metadata without a hub round-trip", async () => {
+    const metadata = await creatorMetadata({
+      params: Promise.resolve({ login: "greg" }),
+    });
+    expect(metadata.title).toBe("greg's skins");
+    expect(metadata.alternates?.canonical).toBe("/skins/u/greg");
   });
 
   it("renders the leaderboard", async () => {

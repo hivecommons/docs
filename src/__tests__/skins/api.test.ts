@@ -94,6 +94,9 @@ describe("hub reads", () => {
       ok: true,
       data: leaderboard,
     });
+    expect(fetchMock.mock.calls[1][0]).toBe(
+      "https://hive.hivecommons.dev/api/marketplace/skins/a/b/reviews"
+    );
     expect(fetchMock.mock.calls[2][0]).toBe(
       "https://hive.hivecommons.dev/api/marketplace/skins/u/greg"
     );

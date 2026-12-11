@@ -34,7 +34,13 @@ const LISTING_SORTS: readonly ListingSort[] = [
 /** The listing query string for a set of gallery filters. */
 export function buildListingQuery(query: ListingQuery): string {
   const params = new URLSearchParams();
-  if (query.sort && LISTING_SORTS.includes(query.sort as ListingSort)) {
+  // The default sort ("featured", like page 1) is left off so canonical
+  // gallery URLs stay clean; unknown sorts fall back to it server-side.
+  if (
+    query.sort &&
+    query.sort !== "featured" &&
+    LISTING_SORTS.includes(query.sort as ListingSort)
+  ) {
     params.set("sort", query.sort);
   }
   if (query.surface) params.set("surface", query.surface);
