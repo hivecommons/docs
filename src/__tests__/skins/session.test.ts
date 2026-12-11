@@ -1,0 +1,143 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import {
+  fetchHubSession,
+  publishSkin,
+  rateSkin,
+  reportSkin,
+  voteSkin,
+} from "@/lib/skins/session";
+import { validSkinDoc } from "./fixtures";
+
+let fetchMock: ReturnType<typeof vi.fn>;
+const originalFetch = globalThis.fetch;
+
+beforeEach(() => {
+  fetchMock = vi.fn();
+  globalThis.fetch = fetchMock as unknown as typeof globalThis.fetch;
+});
+
+afterEach(() => {
+  globalThis.fetch = originalFetch;
+});
+
+function ok(body: unknown) {
+  return { ok: true, status: 200, json: async () => body };
+}
+
+describe("fetchHubSession", () => {
+  it("returns the session with credentials included", async () => {
+    fetchMock.mockResolvedValue(
+      ok({ login: "greg", csrf_token: "tok", votes: {}, ratings: {} })
+    );
+    await expect(fetchHubSession()).resolves.toEqual({
+      login: "greg",
+      csrf_token: "tok",
+      votes: {},
+      ratings: {},
+    });
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      "https://hive.hivecommons.dev/api/marketplace/skins/session"
+    );
+    expect(fetchMock.mock.calls[0][1].credentials).toBe("include");
+  });
+
+  it("returns null when the hub refuses or is unreachable", async () => {
+    fetchMock.mockResolvedValueOnce({ ok: false, status: 401 });
+    await expect(fetchHubSession()).resolves.toBeNull();
+    fetchMock.mockRejectedValueOnce(new Error("down"));
+    await expect(fetchHubSession()).resolves.toBeNull();
+  });
+});
+
+describe("mutations", () => {
+  it("votes with PUT and the CSRF header", async () => {
+    fetchMock.mockResolvedValue(ok({}));
+    await expect(voteSkin("a/b", 1, "tok")).resolves.toBe(true);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe(
+      "https://hive.hivecommons.dev/api/marketplace/skins/a/b/vote"
+    );
+    expect(init.method).toBe("PUT");
+    expect(init.headers["X-CSRF-Token"]).toBe("tok");
+    expect(init.body).toBe(JSON.stringify({ direction: 1 }));
+  });
+
+  it("retracts a vote with DELETE", async () => {
+    fetchMock.mockResolvedValue(ok({}));
+    await expect(voteSkin("a/b", 0, "tok")).resolves.toBe(true);
+    expect(fetchMock.mock.calls[0][1].method).toBe("DELETE");
+  });
+
+  it("rates with stars and review text", async () => {
+    fetchMock.mockResolvedValue(ok({}));
+    await expect(rateSkin("a/b", 5, "great", "tok")).resolves.toBe(true);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe(
+      "https://hive.hivecommons.dev/api/marketplace/skins/a/b/rating"
+    );
+    expect(JSON.parse(init.body)).toEqual({ stars: 5, text: "great" });
+  });
+
+  it("reports to the moderation queue", async () => {
+    fetchMock.mockResolvedValue(ok({}));
+    await expect(reportSkin("a/b", "trademark", "tok")).resolves.toBe(true);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe(
+      "https://hive.hivecommons.dev/api/marketplace/skins/a/b/report"
+    );
+    expect(init.method).toBe("POST");
+  });
+
+  it("returns false when a mutation fails", async () => {
+    fetchMock.mockResolvedValueOnce({ ok: false, status: 403 });
+    await expect(voteSkin("a/b", 1, "tok")).resolves.toBe(false);
+    fetchMock.mockRejectedValueOnce(new Error("down"));
+    await expect(rateSkin("a/b", 5, "", "tok")).resolves.toBe(false);
+  });
+});
+
+describe("publishSkin", () => {
+  it("posts the document with the session CSRF token", async () => {
+    fetchMock.mockResolvedValue(ok({ id: "greg/skin" }));
+    await expect(publishSkin(validSkinDoc, "tok")).resolves.toEqual({
+      ok: true,
+    });
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("https://hive.hivecommons.dev/api/marketplace/skins");
+    expect(init.method).toBe("POST");
+    expect(init.headers["Content-Type"]).toBe("application/json");
+    expect(JSON.parse(init.body)).toEqual(validSkinDoc);
+  });
+
+  it("surfaces the hub's refusal reason", async () => {
+    fetchMock.mockResolvedValue({
+      ok: false,
+      status: 409,
+      json: async () => ({ error: "id prefix must equal your login" }),
+    });
+    await expect(publishSkin(validSkinDoc, "tok")).resolves.toEqual({
+      ok: false,
+      error: "id prefix must equal your login",
+    });
+  });
+
+  it("falls back to the status code and to unreachable", async () => {
+    fetchMock.mockResolvedValueOnce({
+      ok: false,
+      status: 500,
+      json: async () => {
+        throw new Error("no body");
+      },
+    });
+    await expect(publishSkin(validSkinDoc, "tok")).resolves.toEqual({
+      ok: false,
+      error: "the hub answered 500",
+    });
+    fetchMock.mockRejectedValueOnce(new Error("down"));
+    await expect(publishSkin(validSkinDoc, "tok")).resolves.toEqual({
+      ok: false,
+      error: "the hub could not be reached",
+    });
+  });
+});
