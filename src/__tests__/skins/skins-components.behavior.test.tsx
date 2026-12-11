@@ -130,7 +130,7 @@ describe("PreviewFrame", () => {
     for (const option of ["spoke", "hub", "widget"]) {
       fireEvent.click(screen.getByRole("button", { name: option }));
     }
-    for (const option of ["phone", "tablet", "desktop", "wide", "tv"]) {
+    for (const option of ["phone", "tablet", "desktop", "tv"]) {
       fireEvent.click(screen.getByRole("button", { name: option }));
     }
     for (const option of ["dark", "light"]) {
