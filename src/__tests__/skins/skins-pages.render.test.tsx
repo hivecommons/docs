@@ -198,7 +198,7 @@ describe("skin detail page", () => {
         params: Promise.resolve({ owner: "a", slug: "b" }),
       })
     );
-    expect(html).toContain("Live details for a/b unavailable");
+    expect(html).toContain("Live details for a/b are unavailable");
   });
 
   it("renders the notice when the hub returns no versions", async () => {
@@ -212,7 +212,7 @@ describe("skin detail page", () => {
         params: Promise.resolve({ owner: "a", slug: "b" }),
       })
     );
-    expect(html).toContain("Live versions of a/b unavailable");
+    expect(html).toContain("Live versions of a/b are unavailable");
   });
 
   it("builds metadata from the hub record", async () => {
@@ -356,7 +356,7 @@ describe("studio, submit and schema pages", () => {
     expect(html).toContain("apiVersion");
     expect(html).toContain("metadata.remix_of");
     expect(html).toContain("1 MiB");
-    expect(html).toContain("v6.142.2");
+    expect(html).toContain("v6.143.0");
   });
 });
 
@@ -369,8 +369,21 @@ describe("creator profile and leaderboard pages", () => {
       })
     );
     expect(html).toContain("clubanderson");
-    expect(html).toContain("Skin of the Week");
+    expect(html).toContain("Featured author");
     expect(html).toContain("Honey Amp");
+  });
+
+  it("renders Skin of the Week while the creator holds it", async () => {
+    api.getCreatorProfile.mockResolvedValue({
+      ok: true,
+      data: { ...profile, skin_of_the_week: "clubanderson/honey-amp" },
+    });
+    const html = await render(
+      await CreatorProfilePage({
+        params: Promise.resolve({ login: "clubanderson" }),
+      })
+    );
+    expect(html).toContain("Skin of the Week");
   });
 
   it("renders the notice for a profile the hub cannot serve", async () => {
@@ -383,19 +396,19 @@ describe("creator profile and leaderboard pages", () => {
 
   it("renders the leaderboard", async () => {
     api.getLeaderboard.mockResolvedValue({ ok: true, data: leaderboard });
-    const html = await render(createElement(LeaderboardPage));
+    const html = await render(await LeaderboardPage());
     expect(html).toContain("Creator leaderboard");
     expect(html).toContain("greg");
   });
 
   it("renders the leaderboard notice and the empty state", async () => {
     api.getLeaderboard.mockResolvedValue(UNAVAILABLE);
-    expect(renderToStaticMarkup(createElement(LeaderboardPage))).toContain(
+    expect(renderToStaticMarkup(await LeaderboardPage())).toContain(
       "Live the leaderboard is unavailable"
     );
 
     api.getLeaderboard.mockResolvedValue({ ok: true, data: [] });
-    expect(renderToStaticMarkup(createElement(LeaderboardPage))).toContain(
+    expect(renderToStaticMarkup(await LeaderboardPage())).toContain(
       "No creators ranked yet"
     );
   });

@@ -71,7 +71,9 @@ async function runScript(): Promise<void> {
 }
 
 function logs(): string {
-  return logSpy.mock.calls.map(call => call.map(String).join(" ")).join("\n");
+  return logSpy.mock.calls
+    .map((call: unknown[]) => call.map(String).join(" "))
+    .join("\n");
 }
 
 beforeEach(() => {
@@ -95,7 +97,11 @@ afterEach(() => {
   exitSpy.mockRestore();
   logSpy.mockRestore();
   errSpy.mockRestore();
-  process.argv[1] = origArgv1;
+  if (origArgv1 === undefined) {
+    delete (process.argv as unknown as Record<number, string>)[1];
+  } else {
+    process.argv[1] = origArgv1;
+  }
   if (origEnvRef === undefined) delete process.env.HIVE_SKIN_REF;
   else process.env.HIVE_SKIN_REF = origEnvRef;
   globalThis.fetch = origFetch;
@@ -107,7 +113,7 @@ describe("sync-skin-schema main()", () => {
     stubFetch();
     await runScript();
     expect(requestedUrls).toEqual([
-      "https://raw.githubusercontent.com/hivecommons/hive/v6.142.2/src/pkg/dashboard/skin/skin.schema.json",
+      "https://raw.githubusercontent.com/hivecommons/hive/v6.143.0/src/pkg/dashboard/skin/skin.schema.json",
     ]);
     expect(
       fs.readFileSync(

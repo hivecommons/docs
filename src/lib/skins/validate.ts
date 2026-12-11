@@ -139,7 +139,7 @@ function checkNode(
           path: path ? `${path}.${key}` : key,
           message: `${path ? `${path}.` : ""}${key} is not a known field; remove it or fix its spelling.`,
         });
-      } else if (extra) {
+      } else if (typeof extra === "object") {
         checkNode(record[key], extra, path ? `${path}.${key}` : key, issues);
       }
     }

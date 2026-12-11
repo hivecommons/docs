@@ -5,4 +5,4 @@
 // skin.schema.json from this pin; bump it in the same PR that needs a newer
 // schema, like every other sync pin in this repo.
 
-export const HIVE_SKIN_PINNED_REF = "v6.142.2";
+export const HIVE_SKIN_PINNED_REF = "v6.143.0";

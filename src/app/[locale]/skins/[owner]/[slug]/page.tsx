@@ -43,8 +43,11 @@ export default async function SkinDetailPage({
     getSkinDetail(owner, slug),
     getSkinReviews(owner, slug),
   ]);
-  if (!detail.ok || detail.data.versions.length === 0) {
+  if (!detail.ok) {
     return <UnavailableNotice subject={`details for ${owner}/${slug} are`} />;
+  }
+  if (detail.data.versions.length === 0) {
+    return <UnavailableNotice subject={`versions of ${owner}/${slug} are`} />;
   }
 
   return (

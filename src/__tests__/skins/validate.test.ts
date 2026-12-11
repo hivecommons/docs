@@ -49,7 +49,7 @@ describe("validateSkin", () => {
   it("reports a missing required field with its path", () => {
     const issues = validateSkin({
       ...validSkinDoc,
-      metadata: { id: "a/b", version: "1.0.0" },
+      metadata: { id: "clubanderson/honey-amp", version: "1.0.0" },
     });
     expect(issues).toHaveLength(1);
     expect(issues[0].code).toBe("SKIN-SCHEMA-006");
@@ -209,7 +209,7 @@ describe("formatIssue", () => {
   it("renders code, path and message on one line", () => {
     const [issue] = validateSkin({
       ...validSkinDoc,
-      metadata: { id: "a/b", version: "1.0.0" },
+      metadata: { id: "clubanderson/honey-amp", version: "1.0.0" },
     });
     expect(formatIssue(issue)).toBe(
       `SKIN-SCHEMA-006 metadata.name: metadata.name is required.`
