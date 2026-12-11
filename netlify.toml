@@ -20,6 +20,11 @@
 [functions]
   directory = "netlify/functions"
 
+# Content-Security-Policy is not set here: next.config.ts headers() owns it,
+# including the /skins/* override that adds frame-src https://hive.hivecommons.dev
+# for the skins storefront's hub preview iframe (hivecommons/docs#833). A second
+# CSP header from this file would be enforced alongside that one (the browser
+# intersects them), so the frame-src allowance would be lost.
 [[headers]]
   for = "/docs/*"
   [headers.values]

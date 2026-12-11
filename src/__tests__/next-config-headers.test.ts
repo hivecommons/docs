@@ -55,9 +55,11 @@ beforeAll(async () => {
 });
 
 describe("next.config.ts site-wide security headers", () => {
-  it("applies exactly one header rule, scoped to every route", () => {
-    expect(headerRules).toHaveLength(1);
-    expect(headerRules[0].source).toBe("/(.*)");
+  it("applies the site-wide rule first, then only the /skins/* CSP override", () => {
+    expect(headerRules.map(r => r.source)).toEqual([
+      "/(.*)",
+      "/skins/:path*",
+    ]);
     // No header key is listed twice; a duplicate would make the effective
     // value browser-dependent.
     const keys = headerRules[0].headers.map(h => h.key);
@@ -185,5 +187,43 @@ describe("next.config.ts routing", () => {
     for (const ext of ["js", "jsx", "ts", "tsx", "md", "mdx"]) {
       expect(pageExtensions, ext).toContain(ext);
     }
+  });
+});
+
+describe("next.config.ts /skins/* Content-Security-Policy (#833)", () => {
+  function parse(value: string): Map<string, string[]> {
+    const out = new Map<string, string[]>();
+    for (const directive of value.split(";")) {
+      const [name, ...sources] = directive.trim().split(/\s+/);
+      out.set(name, sources);
+    }
+    return out;
+  }
+
+  it("overrides only the CSP header, and only under /skins", () => {
+    const skins = headerRules.find(r => r.source === "/skins/:path*");
+    expect(skins).toBeDefined();
+    expect(skins!.headers.map(h => h.key)).toEqual([
+      "Content-Security-Policy",
+    ]);
+  });
+
+  it("is the site-wide policy plus the hub host in frame-src", () => {
+    const skins = headerRules.find(r => r.source === "/skins/:path*")!;
+    const skinsCsp = parse(skins.headers[0].value);
+    expect(skinsCsp.get("frame-src")).toEqual([
+      ...csp.get("frame-src")!,
+      "https://hive.hivecommons.dev",
+    ]);
+    // Every other directive is unchanged from the site-wide policy.
+    expect([...skinsCsp.keys()]).toEqual([...csp.keys()]);
+    for (const [name, sources] of csp) {
+      if (name === "frame-src") continue;
+      expect(skinsCsp.get(name), name).toEqual(sources);
+    }
+  });
+
+  it("leaves the site-wide frame-src without the hub host", () => {
+    expect(csp.get("frame-src")).not.toContain("https://hive.hivecommons.dev");
   });
 });

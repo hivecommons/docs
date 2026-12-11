@@ -682,5 +682,10 @@
   },
   {
     "source": "adr/0029-one-volume-per-claim.md"
+  },
+  {
+    "source": "adr/0102-dashboard-skins-layers-marketplace.md",
+    "ref": "v6",
+    "comment": "Hive Skins are v6-only (hivecommons/hive#22969, hivecommons/docs#833), so skins pages sync from v6 via `ref`. The skins*.md guides (format reference, first-skin tutorial, agents guide, layers guide, review policy) are listed here with `\"ref\": \"v6\"` once they land on hive v6."
   }
 ]
