@@ -20,6 +20,8 @@ const HOMEPAGE_PRIORITY = 1.0;
 const DOCS_ROOT_PRIORITY = 0.9;
 /** Priority for individual docs pages */
 const DOCS_PAGE_PRIORITY = 0.7;
+/** Priority for the skins marketplace storefront (docs#837-#840) */
+const SKINS_PRIORITY = 0.8;
 
 /**
  * `/`, `/en`, `/docs` and `/docs/<project>` only redirect, so the canonical
@@ -73,6 +75,25 @@ function isMirrorOfUpstream(contentPath: string, file: string): boolean {
 export default function sitemap(): MetadataRoute.Sitemap {
   const entries: MetadataRoute.Sitemap = [];
   const seen = new Set<string>();
+
+  // --- Skins marketplace storefront ---
+  // Served at the bare /skins URL via the proxy rewrite to the default
+  // locale; subpages (skins, studio, submit, leaderboard, schema, creator
+  // profiles) are all reachable from these entries. Static literals, so
+  // they cannot duplicate each other or a docs route.
+  for (const url of [
+    `${SITE_URL}/skins`,
+    `${SITE_URL}/skins/studio`,
+    `${SITE_URL}/skins/submit`,
+    `${SITE_URL}/skins/leaderboard`,
+    `${SITE_URL}/skins/schema`,
+  ]) {
+    entries.push({
+      url,
+      changeFrequency: DOCS_CHANGE_FREQ,
+      priority: SKINS_PRIORITY,
+    });
+  }
 
   // --- Project-specific docs ---
   const projectIds = Object.keys(PROJECTS) as ProjectId[];

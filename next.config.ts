@@ -5,8 +5,10 @@ import createNextIntlPlugin from "next-intl/plugin";
 
 import { KAPA_CSP_SOURCES, getKapaWebsiteId } from "./src/lib/kapa";
 
-// The hub host whose skin preview the /skins/* storefront embeds in an iframe.
-const SKINS_PREVIEW_FRAME_SRC = "https://hive.hivecommons.dev";
+// The hub host the /skins/* storefront embeds (skin preview iframe) and
+// calls (marketplace session and mutations) — the hub's own CSP allows this
+// origin with credentials for those routes.
+const SKINS_HUB_ORIGIN = "https://hive.hivecommons.dev";
 
 const withNextra = nextra({
   latex: true,
@@ -48,22 +50,28 @@ const nextConfig: NextConfig = {
     // - The Kapa "Ask AI" widget hosts (script-src, connect-src, frame-src)
     //   are appended only when NEXT_PUBLIC_KAPA_WEBSITE_ID is set at build
     //   time; without it the policy is unchanged. See src/lib/kapa.ts.
-    // - Under /skins/* only, frame-src also allows https://hive.hivecommons.dev
-    //   so the skins storefront can embed the hub's read-only skin preview
-    //   (hivecommons/hive#22969, hivecommons/docs#833). Every other directive
-    //   is the site-wide policy; the rule below overrides the CSP header for
-    //   those paths only (Next.js applies the last matching header per key).
+    // - Under /skins/* only, frame-src and connect-src also allow
+    //   https://hive.hivecommons.dev so the skins storefront can embed the
+    //   hub's read-only skin preview in an iframe and call the marketplace
+    //   API from the browser (session, votes, ratings, publish — RFC
+    //   hivecommons/hive#22969 §10, hivecommons/docs#833, #836-#840). Every
+    //   other directive is the site-wide policy; the rule below overrides
+    //   the CSP header for those paths only (Next.js applies the last
+    //   matching header per key).
     const kapa = getKapaWebsiteId() ? KAPA_CSP_SOURCES : undefined;
     const extra = (directive: keyof typeof KAPA_CSP_SOURCES) =>
       kapa ? ` ${kapa[directive].join(" ")}` : "";
-    const buildCsp = (frameSrcExtra: string[] = []) =>
+    const buildCsp = (
+      frameSrcExtra: string[] = [],
+      connectSrcExtra: string[] = []
+    ) =>
       [
         "default-src 'self'",
         `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://www.googletagmanager.com https://www.google-analytics.com${extra("script-src")}`,
         "style-src 'self' 'unsafe-inline'",
         "img-src 'self' data: blob: https:",
         "font-src 'self' data:",
-        `connect-src 'self' https://api.github.com https://img.shields.io https://docs.hivecommons.dev https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com${extra("connect-src")}`,
+        `connect-src 'self' https://api.github.com https://img.shields.io https://docs.hivecommons.dev https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com${extra("connect-src")}${connectSrcExtra.map(src => ` ${src}`).join("")}`,
         "worker-src blob:",
         `frame-src https://www.youtube-nocookie.com${extra("frame-src")}${frameSrcExtra.map(src => ` ${src}`).join("")}`,
         "frame-ancestors 'none'",
@@ -71,7 +79,7 @@ const nextConfig: NextConfig = {
         "form-action 'self'",
       ].join("; ");
     const csp = buildCsp();
-    const skinsCsp = buildCsp([SKINS_PREVIEW_FRAME_SRC]);
+    const skinsCsp = buildCsp([SKINS_HUB_ORIGIN], [SKINS_HUB_ORIGIN]);
 
     return [
       {

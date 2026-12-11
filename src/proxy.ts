@@ -32,6 +32,21 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(url, 307); // Use 307 to avoid aggressive caching
   }
 
+  // The skins storefront lives in the [locale] tree (like every localized
+  // page) but keeps its canonical bare URL: hive.hivecommons.dev/skins
+  // redirects here (RFC hivecommons/hive#22969 §10), so rewrite /skins[...]
+  // to the default locale instead of bouncing the visitor to /en/skins.
+  // Locale-prefixed paths (/de/skins) flow through the i18n middleware
+  // untouched.
+  if (
+    request.nextUrl.pathname === "/skins" ||
+    request.nextUrl.pathname.startsWith("/skins/")
+  ) {
+    const url = request.nextUrl.clone();
+    url.pathname = `/en${request.nextUrl.pathname}`;
+    return NextResponse.rewrite(url);
+  }
+
   // Run the i18n middleware for everything else
   return intlMiddleware(request);
 }
