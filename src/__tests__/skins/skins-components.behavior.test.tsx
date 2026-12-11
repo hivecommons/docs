@@ -300,6 +300,8 @@ describe("VoteWidget", () => {
       ratings: {},
     });
     session.voteSkin.mockResolvedValue(false);
+    session.rateSkin.mockResolvedValue(false);
+    session.reportSkin.mockResolvedValue(false);
     render(<VoteWidget id="a/b" votes={0} reviews={[]} />);
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Save rating" })).toBeTruthy()
@@ -312,6 +314,27 @@ describe("VoteWidget", () => {
     expect(
       await screen.findByText(/Vote failed — the hub did not answer/)
     ).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("radio", { name: "2 stars" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save rating" }));
+    expect(
+      await screen.findByText(/Rating failed — the hub did not answer/)
+    ).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Report this skin" }));
+    fireEvent.click(screen.getByRole("button", { name: "Send report" }));
+    expect(
+      await screen.findByText(/Report failed — the hub did not answer/)
+    ).toBeTruthy();
+  });
+
+  it("stays on the sign-in prompt when the hub reports no session", async () => {
+    session.fetchHubSession.mockResolvedValue(null);
+    render(<VoteWidget id="a/b" votes={3} reviews={[]} />);
+    // Let the null session resolve: the prompt must remain.
+    await waitFor(() => expect(session.fetchHubSession).toHaveBeenCalled());
+    expect(screen.getByText(/Sign in at hive\.hivecommons\.dev/)).toBeTruthy();
+    expect(screen.getByText(/3 votes so far/)).toBeTruthy();
   });
 });
 
@@ -386,6 +409,22 @@ describe("StudioEditor", () => {
     expect(createObjectURL).toHaveBeenCalled();
     expect(revokeObjectURL).toHaveBeenCalledWith("blob:skin");
   });
+
+  it("exports an invalid work-in-progress with a fallback filename", () => {
+    // A parseable but not-yet-valid skin still exports; with no usable id
+    // the file falls back to the generic name.
+    const createObjectURL = vi.fn(() => "blob:wip");
+    const revokeObjectURL = vi.fn();
+    Object.assign(URL, { createObjectURL, revokeObjectURL });
+    render(<StudioEditor login="greg" />);
+    fireEvent.change(screen.getByLabelText("Skin JSON"), {
+      target: { value: '{"metadata":{}}' },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: "Export .hiveskin.json" })
+    );
+    expect(createObjectURL).toHaveBeenCalled();
+  });
 });
 
 describe("SubmitFlow", () => {
@@ -431,6 +470,47 @@ describe("SubmitFlow", () => {
     await waitFor(() =>
       expect(screen.getByText(/Valid against the shared schema/)).toBeTruthy()
     );
+  });
+
+  it("lists the problems in an invalid draft before publish", () => {
+    window.sessionStorage.setItem(
+      "hive.skins.draft",
+      JSON.stringify({
+        ...validSkinDoc,
+        metadata: { id: "greg/my-first-skin", name: "My first skin" },
+      })
+    );
+    render(<SubmitFlow />);
+    expect(screen.getByText(/SKIN-SCHEMA-006 metadata\.version/)).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Fix 1 problem first" })
+    ).toHaveProperty("disabled", true);
+  });
+
+  it("reports a hub outage at publish time", async () => {
+    window.sessionStorage.setItem(
+      "hive.skins.draft",
+      JSON.stringify(validSkinDoc, null, 2)
+    );
+    session.fetchHubSession
+      .mockResolvedValueOnce({
+        login: "greg",
+        csrf_token: "tok",
+        votes: {},
+        ratings: {},
+      })
+      .mockResolvedValueOnce(null);
+    render(<SubmitFlow />);
+    fireEvent.click(
+      screen.getByRole("button", { name: "Validate and continue" })
+    );
+    await waitFor(() =>
+      expect(screen.getByText(/Signed in as greg/)).toBeTruthy()
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: "Publish to the marketplace" })
+    );
+    expect(await screen.findByText(/The hub did not answer/)).toBeTruthy();
   });
 
   it("publishes with the hub session", async () => {

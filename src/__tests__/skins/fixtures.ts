@@ -97,6 +97,23 @@ export const leaderboard: LeaderboardEntry[] = [
   { login: "greg", active: 100, installs: 300, skins: 2, rating: 4.1 },
 ];
 
+/** A creator with no skins and no badges yet. */
+export const emptyProfile: CreatorProfile = {
+  login: "new",
+  skins: [],
+  totals: {
+    skins: 0,
+    installs: 0,
+    active: 0,
+    downloads: 0,
+    votes: 0,
+    rating: 0,
+    rating_count: 0,
+    remixes: 0,
+    featured: 0,
+  },
+};
+
 export const validSkinDoc = {
   apiVersion: "skins.hivecommons.dev/v1",
   kind: "Skin",

@@ -41,6 +41,16 @@ describe("buildListingQuery", () => {
   });
 
   it("keeps known sorts and non-default filters", () => {
+    expect(
+      buildListingQuery({
+        sort: "top",
+        surface: "hub",
+        ff: "tv",
+        tag: "retro",
+        q: "amp",
+        page: 2,
+      })
+    ).toBe("?sort=top&surface=hub&ff=tv&tag=retro&q=amp&page=2");
     expect(buildListingQuery({ sort: "top", surface: "hub", page: 2 })).toBe(
       "?sort=top&surface=hub&page=2"
     );

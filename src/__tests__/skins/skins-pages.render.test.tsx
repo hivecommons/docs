@@ -73,7 +73,18 @@ import CreatorProfilePage, {
 import LeaderboardPage from "@/app/[locale]/skins/leaderboard/page";
 import SkinSchemaPage from "@/app/[locale]/skins/schema/page";
 import { schemaRows } from "@/components/skins/SkinSchemaReference";
-import { detail, leaderboard, profile, reviews, summary } from "./fixtures";
+import { RatingStars } from "@/components/skins/RatingStars";
+import { SkinCard } from "@/components/skins/SkinCard";
+import { VersionTable } from "@/components/skins/VersionTable";
+import type { ReleaseChannel } from "@/lib/skins/types";
+import {
+  detail,
+  emptyProfile,
+  leaderboard,
+  profile,
+  reviews,
+  summary,
+} from "./fixtures";
 
 const UNAVAILABLE = { ok: false, reason: "unavailable" } as const;
 
@@ -150,6 +161,32 @@ describe("gallery page", () => {
     });
   });
 
+  it("accepts array-valued query parameters and plural counts", async () => {
+    api.listSkins.mockResolvedValue({
+      ok: true,
+      data: {
+        items: [summary, { ...summary, id: "greg/amp-two" }],
+        total: 2,
+        page: 1,
+      },
+    });
+    const html = await render(
+      await GalleryPage({
+        // Repeat parameters arrive as arrays; an empty array has no first
+        // value and falls back to the empty string.
+        searchParams: Promise.resolve({ sort: ["new"], surface: [] }),
+      })
+    );
+    expect(api.listSkins).toHaveBeenCalledWith({
+      sort: "new",
+      surface: "",
+      ff: "",
+      tag: "",
+      q: "",
+    });
+    expect(html).toContain("2 skins");
+  });
+
   it("falls back to the featured sort for unknown sorts", async () => {
     api.listSkins.mockResolvedValue({
       ok: true,
@@ -218,6 +255,37 @@ describe("skin detail page", () => {
       })
     );
     expect(html).toContain("Live versions of a/b are unavailable");
+  });
+
+  it("renders without reviews when only the review route is down", async () => {
+    api.getSkinDetail.mockResolvedValue({ ok: true, data: detail });
+    api.getSkinReviews.mockResolvedValue(UNAVAILABLE);
+    const html = await render(
+      await SkinDetailPage({
+        params: Promise.resolve({ owner: "clubanderson", slug: "honey-amp" }),
+      })
+    );
+    expect(html).toContain("Honey Amp");
+    expect(html).not.toContain("The EQ bar is perfect.");
+  });
+
+  it("renders a skin with no remix lineage", async () => {
+    api.getSkinDetail.mockResolvedValue({
+      ok: true,
+      data: {
+        ...detail,
+        remix_of: undefined,
+        remix: { parent: null, children: [] },
+      },
+    });
+    api.getSkinReviews.mockResolvedValue({ ok: true, data: [] });
+    const html = await render(
+      await SkinDetailPage({
+        params: Promise.resolve({ owner: "clubanderson", slug: "honey-amp" }),
+      })
+    );
+    expect(html).toContain("No remixes yet");
+    expect(html).not.toContain("remix of hive/cyberpunk@1.0.0");
   });
 
   it("builds metadata from the hub record", async () => {
@@ -310,8 +378,19 @@ describe("pinned version page", () => {
     ).rejects.toThrow("notFound");
   });
 
-  it("builds pinned metadata", async () => {
-    api.getSkinDetail.mockResolvedValue({ ok: true, data: detail });
+  it("renders the notice when the hub is down", async () => {
+    api.getSkinDetail.mockResolvedValue(UNAVAILABLE);
+    api.getSkinReviews.mockResolvedValue(UNAVAILABLE);
+    const html = await render(
+      await SkinVersionPage({
+        params: Promise.resolve({ owner: "a", slug: "b", version: "1.0.0" }),
+      })
+    );
+    expect(html).toContain("Live details for a/b are unavailable");
+  });
+
+  it("builds unavailable metadata", async () => {
+    api.getSkinDetail.mockResolvedValue(UNAVAILABLE);
     const metadata = await versionMetadata({
       params: Promise.resolve({
         owner: "clubanderson",
@@ -319,7 +398,7 @@ describe("pinned version page", () => {
         version: "1.1.0",
       }),
     });
-    expect(metadata.title).toBe("Honey Amp 1.1.0");
+    expect(metadata.title).toBe("Skin unavailable");
   });
 });
 
@@ -339,6 +418,17 @@ describe("opengraph image", () => {
     expect(ogAlt).toBe("Hive skin");
     expect(ogContentType).toBe("image/png");
     expect(ogSize).toEqual({ width: 1200, height: 630 });
+  });
+
+  it("falls back to placeholder text when the hub is down", async () => {
+    api.getSkinDetail.mockResolvedValue(UNAVAILABLE);
+    const image = (await OpengraphImage({
+      params: Promise.resolve({ owner: "a", slug: "b" }),
+    })) as unknown as { element: unknown };
+    const text = JSON.stringify(image.element);
+    expect(text).toContain("Hive skin");
+    expect(text).toContain("a/b");
+    expect(text).not.toContain("★");
   });
 });
 
@@ -389,6 +479,17 @@ describe("creator profile and leaderboard pages", () => {
       })
     );
     expect(html).toContain("Skin of the Week");
+  });
+
+  it("renders a brand-new creator with no skins and no badges", async () => {
+    api.getCreatorProfile.mockResolvedValue({ ok: true, data: emptyProfile });
+    const html = await render(
+      await CreatorProfilePage({
+        params: Promise.resolve({ login: "new" }),
+      })
+    );
+    expect(html).toContain("No published skins yet");
+    expect(html).not.toContain("Creator badges");
   });
 
   it("renders the notice for a profile the hub cannot serve", async () => {
@@ -451,5 +552,52 @@ describe("schemaRows", () => {
         constraints: "min 0.85 · max 1.4",
       },
     ]);
+  });
+
+  it("types a node without an explicit type as any", () => {
+    expect(schemaRows({ anything: {} })).toEqual([
+      { path: "anything", type: "any", constraints: "" },
+    ]);
+  });
+});
+
+describe("display components", () => {
+  it("renders a singular rating count", () => {
+    expect(
+      renderToStaticMarkup(createElement(RatingStars, { rating: 5, count: 1 }))
+    ).toContain("(1 rating)");
+  });
+
+  it("renders a featured skin with no tags, remix or hive requirement", () => {
+    const html = renderToStaticMarkup(
+      createElement(SkinCard, {
+        skin: {
+          ...summary,
+          tier: "featured",
+          tags: [],
+          remix_of: undefined,
+          requires_hive: undefined,
+        },
+      })
+    );
+    expect(html).toContain("Featured");
+    expect(html).not.toContain("remix of");
+    expect(html).not.toContain('aria-label="Tags"');
+  });
+
+  it("renders an unknown channel verbatim in the version table", () => {
+    const html = renderToStaticMarkup(
+      createElement(VersionTable, {
+        id: "a/b",
+        versions: [
+          {
+            ...detail.versions[0],
+            channel: "beta" as ReleaseChannel,
+          },
+        ],
+        current: "1.2.0",
+      })
+    );
+    expect(html).toContain("beta");
   });
 });

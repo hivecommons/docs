@@ -53,9 +53,13 @@ export function voteSkin(
   csrfToken: string
 ): Promise<boolean> {
   const method = direction === 0 ? "DELETE" : "PUT";
-  return mutate(`${marketplaceApiBase()}/${id}/vote`, method, csrfToken, {
-    direction,
-  });
+  // A retract carries no body; the vote itself records the direction.
+  return mutate(
+    `${marketplaceApiBase()}/${id}/vote`,
+    method,
+    csrfToken,
+    direction === 0 ? undefined : { direction }
+  );
 }
 
 /** Rate a skin 1-5 stars with an optional 280-character review. */

@@ -79,7 +79,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
   // --- Skins marketplace storefront ---
   // Served at the bare /skins URL via the proxy rewrite to the default
   // locale; subpages (skins, studio, submit, leaderboard, schema, creator
-  // profiles) are all reachable from these entries.
+  // profiles) are all reachable from these entries. Static literals, so
+  // they cannot duplicate each other or a docs route.
   for (const url of [
     `${SITE_URL}/skins`,
     `${SITE_URL}/skins/studio`,
@@ -87,8 +88,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     `${SITE_URL}/skins/leaderboard`,
     `${SITE_URL}/skins/schema`,
   ]) {
-    if (seen.has(url)) continue;
-    seen.add(url);
     entries.push({
       url,
       changeFrequency: DOCS_CHANGE_FREQ,

@@ -62,46 +62,6 @@ export function VoteWidget({
     };
   }, [id]);
 
-  async function vote(direction: 1 | -1) {
-    if (!session) return;
-    // Clicking the active vote retracts it (the hub counts one vote per
-    // account; the DELETE retract keeps the tally honest).
-    const next: VoteState = myVote === direction ? 0 : direction;
-    const ok = await voteSkin(id, next === 0 ? 0 : next, session.csrf_token);
-    if (!ok) {
-      setStatus("Vote failed — the hub did not answer. Try again.");
-      return;
-    }
-    setVoteCount(count => count - myVote + next);
-    setMyVote(next);
-    setStatus(next === 0 ? "Vote retracted." : "Vote recorded.");
-  }
-
-  async function submitRating() {
-    if (!session || stars < 1 || stars > 5) {
-      setStatus("Pick 1 to 5 stars first.");
-      return;
-    }
-    const ok = await rateSkin(id, stars, reviewText, session.csrf_token);
-    setStatus(
-      ok
-        ? "Rating saved. Thank you!"
-        : "Rating failed — the hub did not answer. Try again."
-    );
-    if (ok) setReviewText("");
-  }
-
-  async function submitReport() {
-    if (!session) return;
-    const ok = await reportSkin(id, reportReason, session.csrf_token);
-    setStatus(
-      ok
-        ? "Report sent to the moderation queue. Thank you."
-        : "Report failed — the hub did not answer. Try again."
-    );
-    if (ok) setReportOpen(false);
-  }
-
   // Reviews are public data: they render whether or not the viewer is
   // signed in; only voting, rating and reporting need the hub session.
   const reviewsSection =
@@ -141,6 +101,47 @@ export function VoteWidget({
         {reviewsSection}
       </div>
     );
+  }
+
+  // Signed in from here on: every mutation carries the session's CSRF token.
+  const csrfToken = session.csrf_token;
+
+  async function vote(direction: 1 | -1) {
+    // Clicking the active vote retracts it (the hub counts one vote per
+    // account; the DELETE retract keeps the tally honest).
+    const next: VoteState = myVote === direction ? 0 : direction;
+    const ok = await voteSkin(id, next === 0 ? 0 : next, csrfToken);
+    if (!ok) {
+      setStatus("Vote failed — the hub did not answer. Try again.");
+      return;
+    }
+    setVoteCount(count => count - myVote + next);
+    setMyVote(next);
+    setStatus(next === 0 ? "Vote retracted." : "Vote recorded.");
+  }
+
+  async function submitRating() {
+    if (stars < 1 || stars > 5) {
+      setStatus("Pick 1 to 5 stars first.");
+      return;
+    }
+    const ok = await rateSkin(id, stars, reviewText, csrfToken);
+    setStatus(
+      ok
+        ? "Rating saved. Thank you!"
+        : "Rating failed — the hub did not answer. Try again."
+    );
+    if (ok) setReviewText("");
+  }
+
+  async function submitReport() {
+    const ok = await reportSkin(id, reportReason, csrfToken);
+    setStatus(
+      ok
+        ? "Report sent to the moderation queue. Thank you."
+        : "Report failed — the hub did not answer. Try again."
+    );
+    if (ok) setReportOpen(false);
   }
 
   return (

@@ -23,13 +23,15 @@ export interface ValidationIssue {
 }
 
 // The subset of JSON Schema draft 2020-12 the generated skin schema uses.
+// additionalProperties appears only as `false` or a nested schema in the
+// generated file, never as `true`.
 interface SchemaNode {
   type?: string;
   enum?: unknown[];
   pattern?: string;
   required?: string[];
   properties?: Record<string, SchemaNode>;
-  additionalProperties?: boolean | SchemaNode;
+  additionalProperties?: false | SchemaNode;
   items?: SchemaNode;
   propertyNames?: SchemaNode;
   minimum?: number;
@@ -139,7 +141,7 @@ function checkNode(
           path: path ? `${path}.${key}` : key,
           message: `${path ? `${path}.` : ""}${key} is not a known field; remove it or fix its spelling.`,
         });
-      } else if (typeof extra === "object") {
+      } else if (extra) {
         checkNode(record[key], extra, path ? `${path}.${key}` : key, issues);
       }
     }

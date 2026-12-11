@@ -64,11 +64,10 @@ export function StudioEditor({ login }: { login: string | null }) {
   }, [text]);
   const issues = parsed ? validateSkin(parsed) : [];
 
-  function exportDraft() {
-    if (!parsed) return;
-    const metadata = parsed.metadata as { id?: unknown } | undefined;
+  function exportDraft(doc: Record<string, unknown>) {
+    const metadata = doc.metadata as { id?: unknown } | undefined;
     const id = typeof metadata?.id === "string" ? metadata.id : "skin";
-    const blob = new Blob([JSON.stringify(parsed, null, 2)], {
+    const blob = new Blob([JSON.stringify(doc, null, 2)], {
       type: "application/json",
     });
     const url = URL.createObjectURL(blob);
@@ -118,7 +117,7 @@ export function StudioEditor({ login }: { login: string | null }) {
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={exportDraft}
+            onClick={() => parsed && exportDraft(parsed)}
             disabled={!parsed}
             className="border border-line rounded px-3 py-1.5 text-sm text-ink-2 hover:text-ink transition-colors disabled:opacity-50"
           >
