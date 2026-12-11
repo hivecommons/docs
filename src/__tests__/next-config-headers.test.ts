@@ -56,10 +56,7 @@ beforeAll(async () => {
 
 describe("next.config.ts site-wide security headers", () => {
   it("applies the site-wide rule first, then only the /skins/* CSP override", () => {
-    expect(headerRules.map(r => r.source)).toEqual([
-      "/(.*)",
-      "/skins/:path*",
-    ]);
+    expect(headerRules.map(r => r.source)).toEqual(["/(.*)", "/skins/:path*"]);
     // No header key is listed twice; a duplicate would make the effective
     // value browser-dependent.
     const keys = headerRules[0].headers.map(h => h.key);
@@ -203,9 +200,7 @@ describe("next.config.ts /skins/* Content-Security-Policy (#833)", () => {
   it("overrides only the CSP header, and only under /skins", () => {
     const skins = headerRules.find(r => r.source === "/skins/:path*");
     expect(skins).toBeDefined();
-    expect(skins!.headers.map(h => h.key)).toEqual([
-      "Content-Security-Policy",
-    ]);
+    expect(skins!.headers.map(h => h.key)).toEqual(["Content-Security-Policy"]);
   });
 
   it("is the site-wide policy plus the hub host in frame-src", () => {

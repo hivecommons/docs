@@ -213,7 +213,8 @@ describe("sync-hive-docs.ts — sync-root prefix drift guard", () => {
     // If this fails, the sync root moved. Fix the Case-2 fixtures above
     // (all four `src/docs/…` / `src/deploy/…` strings) to match, then
     // update the expectation here.
-    expect(SOURCE).toMatch(/branch\}\/src\/docs/);
+    // The base ref is `${branch}`, or a page's own `${ref}` (see refFor).
+    expect(SOURCE).toMatch(/(?:branch|ref)\}\/src\/docs/);
     expect(SOURCE).toMatch(/`src\/docs\/\$\{f\.source\}`/);
   });
 
