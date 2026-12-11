@@ -84,3 +84,4 @@ sequencing; ADR-0019/0025 give their current action/mode contract first.
 - [ADR-0026: Sandbox runtime selection](/docs/hive/adr/0026-sandbox-runtime-selection) (Accepted — phase 1 implemented, runtime opt-in)
 - [ADR-0027: Hybrid wire and transcript cost accounting](/docs/hive/adr/0027-hybrid-wire-and-transcript-cost-accounting) — **Proposed**, design only; no phase is started.
 - [ADR-0028: Position on interoperable context](/docs/hive/adr/0028-interoperable-context-position) — **Proposed**, documentation and vocabulary only; no format ships until a normative external schema exists.
+- [ADR-0029: One volume entry per claim in generated pod specs](/docs/hive/adr/0029-one-volume-per-claim)
