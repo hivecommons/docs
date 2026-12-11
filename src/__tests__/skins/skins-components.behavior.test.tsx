@@ -88,8 +88,8 @@ describe("SkinFilters", () => {
 
   it("fires every filter control", () => {
     render(<SkinFilters initial={EMPTY_FILTERS} />);
-    // Every select and input pushes or stages a filter change; the last
-    // push wins, so assert only that each control accepted input.
+    // Filter state accumulates across controls, so each push carries the
+    // filters chosen so far.
     fireEvent.change(screen.getByLabelText("Surface"), {
       target: { value: "hub" },
     });
@@ -97,12 +97,14 @@ describe("SkinFilters", () => {
     fireEvent.change(screen.getByLabelText("Form factor"), {
       target: { value: "tv" },
     });
-    expect(router.push).toHaveBeenLastCalledWith("/skins?ff=tv");
+    expect(router.push).toHaveBeenLastCalledWith("/skins?surface=hub&ff=tv");
     fireEvent.change(screen.getByLabelText("Tag"), {
       target: { value: "retro" },
     });
     fireEvent.submit(screen.getByLabelText("Filter skins"));
-    expect(router.push).toHaveBeenLastCalledWith("/skins?tag=retro");
+    expect(router.push).toHaveBeenLastCalledWith(
+      "/skins?surface=hub&ff=tv&tag=retro"
+    );
   });
 });
 
