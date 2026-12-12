@@ -1,0 +1,1 @@
+- Fixed the /skins gallery 500 and the reviews/leaderboard pages by adapting the storefront client to the hub's shipped marketplace API shape (skins array, flat stats, wrapped reviews, leaderboard derived from the installs-sorted catalogue).
