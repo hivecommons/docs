@@ -9,6 +9,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { HIVE_SKIN_PINNED_REF } from "../src/lib/skins/source-ref";
+
 const repoRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   ".."
@@ -113,7 +115,7 @@ describe("sync-skin-schema main()", () => {
     stubFetch();
     await runScript();
     expect(requestedUrls).toEqual([
-      "https://raw.githubusercontent.com/hivecommons/hive/v6.143.0/src/pkg/dashboard/skin/skin.schema.json",
+      `https://raw.githubusercontent.com/hivecommons/hive/${HIVE_SKIN_PINNED_REF}/src/pkg/dashboard/skin/skin.schema.json`,
     ]);
     expect(
       fs.readFileSync(

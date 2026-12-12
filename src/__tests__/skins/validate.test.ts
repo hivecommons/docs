@@ -46,6 +46,29 @@ describe("validateSkin", () => {
     expect(validateSkin(doc)).toEqual([]);
   });
 
+  it("accepts spec.charts fields hive accepts (hivecommons/docs#850)", () => {
+    const doc = {
+      ...validSkinDoc,
+      spec: {
+        charts: {
+          curve: "monotone",
+          gridlines: "subtle",
+          palette: ["--chart-1", "--chart-2"],
+          defaults: { "pr-throughput": "area" },
+        },
+      },
+    };
+    expect(validateSkin(doc)).toEqual([]);
+  });
+
+  it("reports a bad spec.charts value", () => {
+    const doc = {
+      ...validSkinDoc,
+      spec: { charts: { curve: "wavy", palette: ["red"] } },
+    };
+    expect(issuesFor(doc)).toEqual(["SKIN-SCHEMA-002", "SKIN-SCHEMA-003"]);
+  });
+
   it("reports a missing required field with its path", () => {
     const issues = validateSkin({
       ...validSkinDoc,
