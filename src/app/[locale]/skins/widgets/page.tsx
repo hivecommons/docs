@@ -2,65 +2,38 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
 
+import { HIVE_WIDGET_PINNED_REF } from "@/lib/skins/source-ref";
+
 export const metadata: Metadata = {
   title: "Hive desktop widgets",
   description:
-    "Five Übersicht widgets for macOS: activity, cost, governor, contributors and customers. Each widget reads live data from your hive via a widget token.",
+    "An Übersicht widget for macOS that shows live hive status. The widget reads live data from your hive via a widget token.",
   alternates: { canonical: "/skins/widgets" },
 };
 
 const WIDGETS = [
   {
-    id: "activity",
-    name: "Activity",
+    id: "hive-status",
+    name: "Hive status",
     description:
-      "A compact feed of recent runs, merges and deployments across your fleet.",
-    preview: "/skins/widgets/activity.svg",
-  },
-  {
-    id: "cost",
-    name: "Cost",
-    description:
-      "Current and projected cloud spend with a sparkline trend and budget gauge.",
-    preview: "/skins/widgets/cost.svg",
-  },
-  {
-    id: "governor",
-    name: "Governor",
-    description:
-      "Policy compliance at a glance — drift, secrets, admission and guardrail status.",
-    preview: "/skins/widgets/governor.svg",
-  },
-  {
-    id: "contributors",
-    name: "Contributors",
-    description:
-      "Top committers and reviewers across your repos with avatar stacks and counts.",
-    preview: "/skins/widgets/contributors.svg",
-  },
-  {
-    id: "customers",
-    name: "Customers",
-    description:
-      "Aggregate customer health: active seats, utilization, renewal risk — derived only, no identifiers.",
-    preview: "/skins/widgets/customers.svg",
+      "Live hive status on your desktop: fleet health and recent activity at a glance.",
+    preview: "/skins/widgets/hive-status.svg",
   },
 ] as const;
 
 export default function WidgetsGalleryPage() {
-  const base =
-    "https://github.com/hivecommons/hive/tree/v6/dashboard/ubersicht";
+  const base = `https://github.com/hivecommons/hive/blob/${HIVE_WIDGET_PINNED_REF}/dashboard/ubersicht`;
 
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-2">
         <h1 className="text-2xl font-semibold">Desktop widgets</h1>
         <p className="text-sm text-ink-2 max-w-2xl">
-          Five Übersicht widgets for macOS that surface live hive data on your
-          desktop. Each widget authenticates with a widget token exported from
+          An Übersicht widget for macOS that surfaces live hive data on your
+          desktop. The widget authenticates with a widget token exported from
           your hive (Settings → Widgets → Export token). The server side is
-          required — widgets fetch JSON from your hive's widget API and render
-          locally via Übersicht's JavaScriptCore engine.
+          required — the widget fetches JSON from your hive's widget API and
+          render locally via Übersicht's JavaScriptCore engine.
         </p>
       </header>
 

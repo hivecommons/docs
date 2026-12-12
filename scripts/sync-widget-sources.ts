@@ -3,34 +3,28 @@
  * downloads on the /skins/widgets gallery (hivecommons/docs#841 follow-up).
  *
  * The widget files live in hivecommons/hive at dashboard/ubersicht/*.widget.jsx.
- * This script copies them at the SAME pinned v6 ref used by
- * src/lib/skins/source-ref.ts (HIVE_SKIN_PINNED_REF) into
+ * This script copies them at the pinned v6 ref in
+ * src/lib/skins/source-ref.ts (HIVE_WIDGET_PINNED_REF) into
  * public/widgets/download/<name>.widget.jsx, mirroring the skin schema sync
  * pattern (scripts/sync-skin-schema.ts).
  *
  * Runs as a prebuild step via scripts/run-sync-step.ts: a failed fetch fails
  * the build (CI and Netlify) unless DOCS_SYNC_OPTIONAL=1 keeps the committed
- * copy for offline local work. The strict check activates only when the files
- * exist at the pinned tag — until the hive widgets PR merges, the sync is
- * tolerant in dev (logs a warning) but strict in CI once the files are present.
+ * copy for offline local work. A widget the gallery links to that is missing
+ * at the pinned ref (404) is an error, never a warning (hivecommons/docs#844).
  */
 import fs from "node:fs";
 import path from "node:path";
 
 import { fetchTextWithTimeout } from "./fetch-with-timeout";
-import { HIVE_SKIN_PINNED_REF } from "../src/lib/skins/source-ref";
+import { HIVE_WIDGET_PINNED_REF } from "../src/lib/skins/source-ref";
 
 /** Hive ref the widget sources are copied from. Same pin as the skin schema. */
 export const HIVE_WIDGET_REF =
-  process.env.HIVE_WIDGET_REF || HIVE_SKIN_PINNED_REF;
+  process.env.HIVE_WIDGET_REF || HIVE_WIDGET_PINNED_REF;
 
-const WIDGET_NAMES = [
-  "activity",
-  "cost",
-  "governor",
-  "contributors",
-  "customers",
-] as const;
+/** Widgets the gallery links to; every one must exist at the pinned ref. */
+const WIDGET_NAMES = ["hive-status"] as const;
 
 const BASE_SOURCE =
   "https://raw.githubusercontent.com/hivecommons/hive/" +
@@ -57,8 +51,7 @@ function ensureTargetDir(): void {
 async function main(): Promise<void> {
   ensureTargetDir();
 
-  let anyMissing = false;
-  let anyFetched = false;
+  const missing: string[] = [];
 
   for (const name of WIDGET_NAMES) {
     const targetPath = path.join(TARGET_DIR, `${name}.widget.jsx`);
@@ -66,15 +59,12 @@ async function main(): Promise<void> {
     const response = await fetchWidget(name);
     if (!response.ok) {
       if (response.status === 404) {
-        anyMissing = true;
-        console.warn(
-          `widget ${name}.widget.jsx not found at hivecommons/hive@${HIVE_WIDGET_REF} (404) — will skip`
-        );
-        // Remove any stale file so we don't serve outdated content
+        // Do not serve a stale copy of a file that no longer exists upstream
         if (fs.existsSync(targetPath)) {
           fs.unlinkSync(targetPath);
           console.log(`removed stale ${targetPath}`);
         }
+        missing.push(name);
       } else {
         throw new Error(
           `failed to fetch ${BASE_SOURCE}${name}.widget.jsx: ${response.status} ${response.statusText}`
@@ -83,7 +73,6 @@ async function main(): Promise<void> {
       continue;
     }
 
-    anyFetched = true;
     const previous = fs.existsSync(targetPath)
       ? fs.readFileSync(targetPath, "utf8")
       : undefined;
@@ -99,23 +88,14 @@ async function main(): Promise<void> {
     }
   }
 
-  // Strictness logic:
-  // - If NO widgets were fetched (all 404), we're in pre-merge state: tolerate in
-  //   dev (DOCS_SYNC_OPTIONAL=1 keeps old files) but the run-sync-step wrapper
-  //   will still fail the build unless optional. This mirrors the schema sync.
-  // - If SOME widgets were fetched but others 404, that's an inconsistency —
-  //   fail loudly so we don't ship a partial set.
-  // - If all fetched, success.
-  if (anyMissing && anyFetched) {
+  // The gallery links to every name in WIDGET_NAMES, so any missing file would
+  // ship a 404 download. Fail instead of warning.
+  if (missing.length > 0) {
     throw new Error(
-      `partial widget sync: some widgets found at hivecommons/hive@${HIVE_WIDGET_REF} but others missing. ` +
-        `All ${WIDGET_NAMES.length} widgets must be present at the pinned tag.`
+      `widget sources missing at hivecommons/hive@${HIVE_WIDGET_REF} (404): ${missing
+        .map(name => `${name}.widget.jsx`)
+        .join(", ")}. The widgets gallery links to them.`
     );
-  }
-
-  if (!anyFetched && !anyMissing) {
-    // This shouldn't happen but guard anyway
-    console.log("no widgets processed");
   }
 }
 
