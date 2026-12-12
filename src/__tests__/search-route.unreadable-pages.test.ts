@@ -17,10 +17,9 @@ const { mockFiles, mockRouteMaps, errorCalls } = vi.hoisted(() => {
   const shared = {
     "community/what-is-hive-commons": "community/what-is-hive-commons.md",
   };
-  const mockRouteMaps: Record<string, Record<string, string>> = {
-    hive: { ...shared },
-    pluk: { roadmap: "roadmap.md", ...shared },
-  };
+  const mockRouteMaps: Record<string, Record<string, string>> = {};
+  mockRouteMaps.hive = { ...shared };
+  mockRouteMaps.pluk = { roadmap: "roadmap.md", ...shared };
   const errorCalls: Array<[string, Record<string, unknown>]> = [];
   return { mockFiles, mockRouteMaps, errorCalls };
 });
