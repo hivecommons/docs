@@ -3,12 +3,20 @@ import nextra from "nextra";
 
 import createNextIntlPlugin from "next-intl/plugin";
 
+import { locales } from "./src/i18n/settings";
 import { KAPA_CSP_SOURCES, getKapaWebsiteId } from "./src/lib/kapa";
 
 // The hub host the /skins/* storefront embeds (skin preview iframe) and
 // calls (marketplace session and mutations) — the hub's own CSP allows this
 // origin with credentials for those routes.
 const SKINS_HUB_ORIGIN = "https://hive.hivecommons.dev";
+
+// The storefront is served both at bare /skins/* (src/proxy.ts rewrites it to
+// /en/skins/*) and at every locale-prefixed /<locale>/skins/*, which the proxy
+// passes through untouched (localePrefix "always"). The CSP override must
+// cover both forms, so the locale segment is optional and limited to the
+// configured locales.
+const SKINS_SOURCE = `/:locale(${locales.join("|")})?/skins/:path*`;
 
 const withNextra = nextra({
   latex: true,
@@ -50,10 +58,10 @@ const nextConfig: NextConfig = {
     // - The Kapa "Ask AI" widget hosts (script-src, connect-src, frame-src)
     //   are appended only when NEXT_PUBLIC_KAPA_WEBSITE_ID is set at build
     //   time; without it the policy is unchanged. See src/lib/kapa.ts.
-    // - Under /skins/* only, frame-src and connect-src also allow
-    //   https://hive.hivecommons.dev so the skins storefront can embed the
-    //   hub's read-only skin preview in an iframe and call the marketplace
-    //   API from the browser (session, votes, ratings, publish — RFC
+    // - Under /skins/* and /<locale>/skins/* only, frame-src and connect-src
+    //   also allow https://hive.hivecommons.dev so the skins storefront can
+    //   embed the hub's read-only skin preview in an iframe and call the
+    //   marketplace API from the browser (session, votes, ratings, publish — RFC
     //   hivecommons/hive#22969 §10, hivecommons/docs#833, #836-#840). Every
     //   other directive is the site-wide policy; the rule below overrides
     //   the CSP header for those paths only (Next.js applies the last
@@ -100,7 +108,7 @@ const nextConfig: NextConfig = {
         ],
       },
       {
-        source: "/skins/:path*",
+        source: SKINS_SOURCE,
         headers: [{ key: "Content-Security-Policy", value: skinsCsp }],
       },
     ];

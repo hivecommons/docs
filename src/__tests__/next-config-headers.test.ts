@@ -10,7 +10,10 @@
 // frameworks add to it.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { getPathMatch } from "next/dist/shared/lib/router/utils/path-match";
 import { beforeAll, describe, expect, it, vi } from "vitest";
+
+import { locales } from "../i18n/settings";
 
 vi.mock("nextra", () => ({
   default: () => (config: unknown) => config,
@@ -20,6 +23,7 @@ vi.mock("next-intl/plugin", () => ({
 }));
 
 const REPO_ROOT = join(__dirname, "..", "..");
+const SKINS_SOURCE = `/:locale(${locales.join("|")})?/skins/:path*`;
 
 type HeaderRule = { source: string; headers: { key: string; value: string }[] };
 type Rewrite = { source: string; destination: string };
@@ -56,7 +60,7 @@ beforeAll(async () => {
 
 describe("next.config.ts site-wide security headers", () => {
   it("applies the site-wide rule first, then only the /skins/* CSP override", () => {
-    expect(headerRules.map(r => r.source)).toEqual(["/(.*)", "/skins/:path*"]);
+    expect(headerRules.map(r => r.source)).toEqual(["/(.*)", SKINS_SOURCE]);
     // No header key is listed twice; a duplicate would make the effective
     // value browser-dependent.
     const keys = headerRules[0].headers.map(h => h.key);
@@ -198,13 +202,36 @@ describe("next.config.ts /skins/* Content-Security-Policy (#833)", () => {
   }
 
   it("overrides only the CSP header, and only under /skins", () => {
-    const skins = headerRules.find(r => r.source === "/skins/:path*");
+    const skins = headerRules.find(r => r.source === SKINS_SOURCE);
     expect(skins).toBeDefined();
     expect(skins!.headers.map(h => h.key)).toEqual(["Content-Security-Policy"]);
   });
 
+  // Matched with Next's own header-source matcher, so the assertion is about
+  // the URLs the override actually reaches (#857: locale-prefixed storefront
+  // URLs fell back to the site-wide CSP).
+  it("covers bare and every locale-prefixed storefront path, nothing else", () => {
+    const matches = getPathMatch(SKINS_SOURCE);
+    const covered = [
+      "/skins",
+      "/skins/owner/slug",
+      ...locales.flatMap(l => [`/${l}/skins`, `/${l}/skins/owner/slug`]),
+    ];
+    for (const path of covered) expect(matches(path), path).not.toBe(false);
+    for (const path of [
+      "/",
+      "/en",
+      "/en/docs/skins",
+      "/xx/skins",
+      "/skinsfoo",
+      "/en/skinsfoo",
+    ]) {
+      expect(matches(path), path).toBe(false);
+    }
+  });
+
   it("is the site-wide policy plus the hub host in frame-src and connect-src", () => {
-    const skins = headerRules.find(r => r.source === "/skins/:path*")!;
+    const skins = headerRules.find(r => r.source === SKINS_SOURCE)!;
     const skinsCsp = parse(skins.headers[0].value);
     // The storefront embeds the hub's skin preview iframe and calls the
     // marketplace API from the browser (session, votes, ratings, publish —
