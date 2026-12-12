@@ -185,6 +185,118 @@ describe("hub reads", () => {
     });
   });
 
+  it("passes the unavailable result through for reviews and listings", async () => {
+    fetchMock.mockResolvedValue(respond({ error: "nope" }, 503));
+    await expect(getSkinReviews("a", "b")).resolves.toEqual({
+      ok: false,
+      reason: "unavailable",
+    });
+    await expect(listSkins({})).resolves.toEqual({
+      ok: false,
+      reason: "unavailable",
+    });
+  });
+
+  it("adapts sparse hub entries with defaults", async () => {
+    // Every optional field absent: the adapter must still produce a valid
+    // SkinSummary rather than throwing on undefined.
+    fetchMock.mockResolvedValue(
+      respond({
+        skins: [
+          {
+            id: "someone/spare",
+            owner: "someone",
+            slug: "spare",
+            version: "0.1.0",
+            name: "Spare",
+            dark: false,
+            tier: "community",
+            digest: "sha256:def",
+            downloads: 0,
+            installs: 0,
+            rating: 0,
+            trending: 0,
+          },
+        ],
+        total: 1,
+        page: 0,
+        pages: 1,
+      })
+    );
+    const result = await listSkins({});
+    expect(result).toEqual({
+      ok: true,
+      data: {
+        items: [
+          {
+            id: "someone/spare",
+            name: "Spare",
+            author: "",
+            description: "",
+            tags: [],
+            surfaces: [],
+            license: "",
+            tier: "community",
+            dark: false,
+            version: "0.1.0",
+            channel: "stable",
+            stats: {
+              downloads: 0,
+              installs: 0,
+              active: 0,
+              votes: 0,
+              rating: 0,
+              rating_count: 0,
+              remixes: 0,
+            },
+          },
+        ],
+        total: 1,
+        page: 0,
+      },
+    });
+  });
+
+  it("defaults an empty listing envelope", async () => {
+    fetchMock.mockResolvedValue(respond({}));
+    await expect(listSkins({})).resolves.toEqual({
+      ok: true,
+      data: { items: [], total: 0, page: 0 },
+    });
+  });
+
+  it("aggregates the leaderboard per creator, ranked by active installs", async () => {
+    const second = {
+      ...hubEntry,
+      id: "someone/spare",
+      owner: "someone",
+      slug: "spare",
+      installs: 40,
+      rating: 3.1,
+    };
+    fetchMock.mockResolvedValue(
+      respond({ skins: [hubEntry, second], total: 2, page: 0, pages: 1 })
+    );
+    await expect(getLeaderboard()).resolves.toEqual({
+      ok: true,
+      data: [
+        {
+          login: "clubanderson",
+          active: 567,
+          installs: 567,
+          skins: 1,
+          rating: 4.6,
+        },
+        { login: "someone", active: 40, installs: 40, skins: 1, rating: 3.1 },
+      ],
+    });
+  });
+
+  it("defaults an empty leaderboard", async () => {
+    fetchMock.mockResolvedValue(respond({ skins: [] }));
+    await expect(getLeaderboard()).resolves.toEqual({ ok: true, data: [] });
+  });
+
   it("reports unavailable when the hub cannot be reached", async () => {
     fetchMock.mockRejectedValue(new Error("network down"));
     await expect(listSkins({})).resolves.toEqual({
