@@ -214,6 +214,16 @@ describe("sync-widget-sources main()", () => {
     expect(output).toContain("hive-status.widget.jsx");
   });
 
+
+  it("no-ops when argv has no script entry", async () => {
+    stubFetch();
+    delete (process.argv as unknown as Record<number, string>)[1];
+    vi.resetModules();
+    await import(scriptPath);
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(exitSpy).not.toHaveBeenCalled();
+  });
+
   it("does nothing when imported outside a direct run", async () => {
     stubFetch();
     process.argv[1] = path.join(repoRoot, "scripts", "someone-else.ts");
