@@ -22,8 +22,7 @@ const WIDGETS = [
 ] as const;
 
 export default function WidgetsGalleryPage() {
-  const base =
-    `https://github.com/hivecommons/hive/blob/${HIVE_WIDGET_PINNED_REF}/dashboard/ubersicht`;
+  const base = `https://github.com/hivecommons/hive/blob/${HIVE_WIDGET_PINNED_REF}/dashboard/ubersicht`;
 
   return (
     <div className="flex flex-col gap-6">
@@ -33,8 +32,8 @@ export default function WidgetsGalleryPage() {
           An Übersicht widget for macOS that surfaces live hive data on your
           desktop. The widget authenticates with a widget token exported from
           your hive (Settings → Widgets → Export token). The server side is
-          required — the widget fetches JSON from your hive's widget API and render
-          locally via Übersicht's JavaScriptCore engine.
+          required — the widget fetches JSON from your hive's widget API and
+          render locally via Übersicht's JavaScriptCore engine.
         </p>
       </header>
 
