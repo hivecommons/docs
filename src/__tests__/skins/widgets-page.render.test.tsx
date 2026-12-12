@@ -43,22 +43,24 @@ async function render(element: ReactNode): Promise<string> {
 }
 
 describe("widgets gallery page", () => {
-  it("lists only the widget hive ships", async () => {
+  it("lists every focused widget the hive ships", async () => {
     const html = await render(await WidgetsGalleryPage());
     expect(html).toContain("Desktop widgets");
     expect(html).toContain("Hive status");
     expect(html).toContain("widget token");
     expect(html).toContain("Settings → Widgets → Export token");
-    for (const gone of [
+    for (const name of [
+      "hive-status",
       "activity",
       "cost",
       "governor",
       "contributors",
       "customers",
+      "activity-detail",
     ]) {
-      expect(html).not.toContain(`${gone}.widget.jsx`);
+      expect(html).toContain(`/widgets/download/${name}.widget.jsx`);
     }
-    expect(html.match(/<article/g)).toHaveLength(1);
+    expect(html.match(/<article/g)).toHaveLength(7);
   });
 
   it("renders the preview image with src and alt text", async () => {
@@ -97,6 +99,6 @@ describe("widgets gallery page", () => {
     const badgeMatches = html.match(
       /inline-block rounded px-1\.5 py-0\.5 text-xs font-medium border border-line text-ink-2[^>]*>Übersicht</g
     );
-    expect(badgeMatches).toHaveLength(1);
+    expect(badgeMatches).toHaveLength(7);
   });
 });
