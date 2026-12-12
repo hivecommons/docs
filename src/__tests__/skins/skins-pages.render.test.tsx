@@ -7,6 +7,8 @@ import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { HIVE_SKIN_PINNED_REF } from "@/lib/skins/source-ref";
+
 const api = vi.hoisted(() => ({
   listSkins: vi.fn(),
   getSkinDetail: vi.fn(),
@@ -453,7 +455,7 @@ describe("studio, submit and schema pages", () => {
     expect(html).toContain("apiVersion");
     expect(html).toContain("metadata.remix_of");
     expect(html).toContain("1 MiB");
-    expect(html).toContain("v6.164.5");
+    expect(html).toContain(HIVE_SKIN_PINNED_REF);
   });
 });
 

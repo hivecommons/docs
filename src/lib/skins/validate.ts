@@ -22,9 +22,6 @@ export interface ValidationIssue {
   message: string;
 }
 
-// The subset of JSON Schema draft 2020-12 the generated skin schema uses.
-// additionalProperties appears only as `false` or a nested schema in the
-// generated file, never as `true`.
 /**
  * Every schema keyword checkNode enforces. The schema keyword guard test
  * (src/__tests__/skins/schema-keywords.test.ts) fails when schema.json uses a
@@ -44,6 +41,9 @@ export const SUPPORTED_SCHEMA_KEYWORDS: readonly string[] = [
   "propertyNames",
 ];
 
+// The subset of JSON Schema draft 2020-12 the generated skin schema uses.
+// additionalProperties appears only as `false` or a nested schema in the
+// generated file, never as `true`.
 interface SchemaNode {
   type?: string;
   enum?: unknown[];

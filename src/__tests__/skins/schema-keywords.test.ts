@@ -8,7 +8,10 @@ const ANNOTATIONS = ["$schema", "title", "description"];
 // Keywords whose value is a map of name -> subschema.
 const SCHEMA_MAPS = ["properties"];
 // Keywords whose value is a single subschema.
-const SCHEMA_VALUES = ["items", "additionalProperties", "propertyNames"];
+const SCHEMA_VALUES = ["items", "additionalProperties"];
+// checkNode enforces only propertyNames.enum, so a propertyNames subschema
+// may use nothing else (hivecommons/docs#850).
+const PROPERTY_NAMES_KEYWORDS = ["enum"];
 
 /** Collects every keyword used by a schema node and its subschemas. */
 function collectKeywords(node: unknown, found: Set<string>): void {
@@ -22,6 +25,12 @@ function collectKeywords(node: unknown, found: Set<string>): void {
       }
     } else if (SCHEMA_VALUES.includes(keyword)) {
       collectKeywords(value, found);
+    } else if (keyword === "propertyNames") {
+      for (const inner of Object.keys(value as Record<string, unknown>)) {
+        if (!PROPERTY_NAMES_KEYWORDS.includes(inner)) {
+          found.add(`propertyNames.${inner}`);
+        }
+      }
     }
   }
 }
@@ -44,5 +53,15 @@ describe("skin schema keyword guard", () => {
       found
     );
     expect(found.has("minItems")).toBe(true);
+  });
+
+  it("flags propertyNames keywords other than enum", () => {
+    const found = new Set<string>();
+    collectKeywords(
+      { propertyNames: { enum: ["a"], pattern: "^a$" }, type: "object" },
+      found
+    );
+    expect(found.has("propertyNames.pattern")).toBe(true);
+    expect(found.has("pattern")).toBe(false);
   });
 });
