@@ -366,6 +366,7 @@ const NAV_STRUCTURE_HIVE: Array<{ title: string; items: NavItem[] }> = [
       { 'Fork PR automation': 'fork-pr-automation.md' },
       { 'Workflow applier: landing an approved `.github/workflows/` change': 'workflow-applier.md' },
       { 'ADR-0029: One volume entry per claim in generated pod specs': 'adr/0029-one-volume-per-claim.md' },
+      { 'Working alongside a hive: guidance for non-Hive agents': 'working-alongside-hive.md' },
     ]
   }
 ]
