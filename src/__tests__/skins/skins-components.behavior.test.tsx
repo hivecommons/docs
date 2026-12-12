@@ -29,6 +29,11 @@ vi.mock("@/i18n/navigation", () => ({
   useRouter: () => router,
 }));
 
+const searchParams = vi.hoisted(() => new URLSearchParams());
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => searchParams,
+}));
+
 import {
   EMPTY_FILTERS,
   galleryUrl,
@@ -51,6 +56,8 @@ beforeEach(() => {
   session.rateSkin.mockReset();
   session.reportSkin.mockReset();
   session.publishSkin.mockReset();
+  searchParams.toString(); // ensure it's initialized
+  searchParams.delete("type"); // reset query param
   window.localStorage.clear();
   window.sessionStorage.clear();
 });
@@ -859,9 +866,13 @@ describe("SubmitFlow — widget submission", () => {
   });
 
   it("query param ?type=widget preselects widget type", () => {
-    // We can't easily test useSearchParams in this setup, but we can verify
-    // the component reads from it by checking the initial state logic is correct.
-    // This is tested at the unit level in widget-validate.test.ts for the URL builder.
-    expect(true).toBe(true); // Placeholder - the actual test is in the component integration
+    searchParams.set("type", "widget");
+    render(<SubmitFlow />);
+    expect(
+      screen.getByRole("radio", { name: /Übersicht widget/ })
+    ).toHaveProperty("checked", true);
+    expect(
+      screen.getByRole("radio", { name: /Skin \(JSON\)/ })
+    ).not.toHaveProperty("checked", true);
   });
 });

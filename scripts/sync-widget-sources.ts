@@ -31,6 +31,7 @@ const WIDGET_NAMES = [
   "governor",
   "contributors",
   "customers",
+  "activity-detail",
 ] as const;
 
 const BASE_SOURCE =

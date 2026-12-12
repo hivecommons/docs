@@ -48,6 +48,13 @@ const WIDGETS = [
     preview: "/skins/widgets/contributors.svg",
   },
   {
+    id: "activity-detail",
+    name: "Activity detail",
+    description:
+      "The full activity monitor on your desktop: every item's lane with a chevron progression and lane age, and a needs-you count up front.",
+    preview: "/skins/widgets/activity-detail.svg",
+  },
+  {
     id: "customers",
     name: "Customers",
     description:

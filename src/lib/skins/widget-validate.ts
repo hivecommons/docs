@@ -13,8 +13,6 @@
 //   6. No dangerouslySetInnerHTML.
 //   7. No eval / new Function.
 
-import type { ValidationIssue } from "./validate";
-
 export interface WidgetValidationIssue {
   code: string;
   /** 1-based line number where the issue was found, or 0 if unknown. */
@@ -407,12 +405,10 @@ export function buildWidgetIssueUrl(params: {
   // If body is too long, we'll truncate and add a note.
   const maxBodyLength = 6000;
   let body = params.body;
-  let truncated = false;
   if (body.length > maxBodyLength) {
     body =
       body.slice(0, maxBodyLength) +
       "\n\n---\n\n**[Source too long for URL — please attach the full .widget.jsx file in the issue after opening.]**";
-    truncated = true;
   }
   searchParams.set("body", body);
   return `${base}?${searchParams.toString()}`;

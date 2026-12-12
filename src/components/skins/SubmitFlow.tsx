@@ -27,22 +27,15 @@ type SkinStep = "collect" | "publish";
 type WidgetStep = "collect" | "preview" | "submit";
 
 function getInitialSubmissionType(
-  searchParams: URLSearchParams | null
+  searchParams: URLSearchParams
 ): SubmissionType {
-  if (!searchParams) return "skin";
   const type = searchParams.get("type");
   if (type === "widget") return "widget";
   return "skin";
 }
 
 export function SubmitFlow() {
-  let searchParams: URLSearchParams | null = null;
-  try {
-    searchParams = useSearchParams();
-  } catch {
-    // useSearchParams not available (e.g., in tests or non-Next.js environments)
-    searchParams = null;
-  }
+  const searchParams = useSearchParams();
   const [submissionType, setSubmissionType] = useState<SubmissionType>(() =>
     getInitialSubmissionType(searchParams)
   );
