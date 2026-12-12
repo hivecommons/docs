@@ -123,7 +123,9 @@ describe("sync-skin-schema main()", () => {
         "utf8"
       )
     ).toBe(NORMALIZED);
-    expect(logs()).toContain("synced skin schema from hivecommons/hive@v6");
+    expect(logs()).toContain(
+      `synced skin schema from hivecommons/hive@${HIVE_SKIN_PINNED_REF}`
+    );
   });
 
   it("keeps an unchanged schema without rewriting it", async () => {
@@ -136,7 +138,9 @@ describe("sync-skin-schema main()", () => {
       NORMALIZED
     );
     await runScript();
-    expect(logs()).toContain("already current at hivecommons/hive@v6");
+    expect(logs()).toContain(
+      `already current at hivecommons/hive@${HIVE_SKIN_PINNED_REF}`
+    );
   });
 
   it("honours the HIVE_SKIN_REF override", async () => {

@@ -13,8 +13,7 @@ const repoRoot = path.resolve(
 const scriptPath = path.join(repoRoot, "scripts", "sync-builtin-skins.ts");
 const workRoot = path.join(repoRoot, ".test-work", "sync-builtin-skins");
 
-export const BUILTIN_REF =
-  "3c5485cc4400f9485cd1cff27db623134df4a795";
+export const BUILTIN_REF = "v6.165.0";
 
 const INDEX = {
   skins: [
