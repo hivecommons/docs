@@ -453,7 +453,7 @@ describe("studio, submit and schema pages", () => {
     expect(html).toContain("apiVersion");
     expect(html).toContain("metadata.remix_of");
     expect(html).toContain("1 MiB");
-    expect(html).toContain("v6.143.0");
+    expect(html).toContain("v6.164.5");
   });
 });
 

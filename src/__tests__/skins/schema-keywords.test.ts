@@ -39,7 +39,10 @@ describe("skin schema keyword guard", () => {
 
   it("detects an unsupported keyword", () => {
     const found = new Set<string>();
-    collectKeywords({ properties: { a: { minItems: 1, type: "array" } } }, found);
+    collectKeywords(
+      { properties: { a: { minItems: 1, type: "array" } } },
+      found
+    );
     expect(found.has("minItems")).toBe(true);
   });
 });

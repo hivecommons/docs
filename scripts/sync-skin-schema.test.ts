@@ -113,7 +113,7 @@ describe("sync-skin-schema main()", () => {
     stubFetch();
     await runScript();
     expect(requestedUrls).toEqual([
-      "https://raw.githubusercontent.com/hivecommons/hive/v6.143.0/src/pkg/dashboard/skin/skin.schema.json",
+      "https://raw.githubusercontent.com/hivecommons/hive/v6.164.5/src/pkg/dashboard/skin/skin.schema.json",
     ]);
     expect(
       fs.readFileSync(
