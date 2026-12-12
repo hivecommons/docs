@@ -25,6 +25,25 @@ export interface ValidationIssue {
 // The subset of JSON Schema draft 2020-12 the generated skin schema uses.
 // additionalProperties appears only as `false` or a nested schema in the
 // generated file, never as `true`.
+/**
+ * Every schema keyword checkNode enforces. The schema keyword guard test
+ * (src/__tests__/skins/schema-keywords.test.ts) fails when schema.json uses a
+ * keyword outside this list (plus annotations), so a pin bump cannot silently
+ * weaken validation (hivecommons/docs#850).
+ */
+export const SUPPORTED_SCHEMA_KEYWORDS: readonly string[] = [
+  "type",
+  "enum",
+  "pattern",
+  "minimum",
+  "maximum",
+  "required",
+  "properties",
+  "additionalProperties",
+  "items",
+  "propertyNames",
+];
+
 interface SchemaNode {
   type?: string;
   enum?: unknown[];
