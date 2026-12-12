@@ -43,6 +43,11 @@ Hive, hotshot, pluk, rationguard, promptargs, dibs, Crux, and Spektacular docs a
   v6-only, so the default `v5` docs sync branch would 404. The pinned ref lives in `src/lib/skins/source-ref.ts`;
   override a run with `HIVE_SKIN_REF`. The storefront at [`/skins`](https://docs.hivecommons.dev/skins) uses the copy for
   browser-side validation (hivecommons/hive#22969).
+- `scripts/sync-widget-sources.ts` copies the Hive Übersicht widget sources (`dashboard/ubersicht/<name>.widget.jsx` in
+  the hive repo) into `public/widgets/download/` for the download links on
+  [`/skins/widgets`](https://docs.hivecommons.dev/skins/widgets). It uses the same pinned ref as the skin schema
+  (`src/lib/skins/source-ref.ts`); override a run with `HIVE_WIDGET_REF`. If every widget is missing at that ref, it
+  logs a warning, removes any stale copies and does not fail; if only some are missing, it fails the sync.
 
 Edit the canonical source in the project repository — not the synced copies under
 `docs/content/`. If a sync source is unreachable at build time, the build fails so
