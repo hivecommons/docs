@@ -106,6 +106,8 @@ describe("skins layout", () => {
       createElement(SkinsLayout, null, createElement("p", null, "content"))
     );
     expect(html).toContain("Hive Skins");
+    expect(html).toContain('href="/skins"');
+    expect(html).toContain('href="/skins/widgets"');
     expect(html).toContain('href="/skins/studio"');
     expect(html).toContain('href="/skins/leaderboard"');
     expect(html).toContain("hive.hivecommons.dev");
