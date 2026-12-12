@@ -8,6 +8,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { HIVE_WIDGET_PINNED_REF } from "../src/lib/skins/source-ref";
+
 const repoRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   ".."
@@ -15,11 +17,25 @@ const repoRoot = path.resolve(
 const scriptPath = path.join(repoRoot, "scripts", "sync-widget-sources.ts");
 const workRoot = path.join(repoRoot, ".test-work", "sync-widget-sources");
 
-const WIDGET_NAMES = ["hive-status"] as const;
+const WIDGET_NAMES = [
+  "hive-status",
+  "activity",
+  "cost",
+  "governor",
+  "contributors",
+  "customers",
+  "activity-detail",
+] as const;
 
-const WIDGET_BODIES: Record<string, string> = {
-  "hive-status": "// hive-status.widget.jsx\nconsole.log('hive-status');\n",
-};
+const WIDGET_BODIES: Record<string, string> = Object.fromEntries(
+  WIDGET_NAMES.map(name => [
+    name,
+    `// ${name}.widget.jsx\nconsole.log('${name}');\n`,
+  ])
+);
+
+// The pinned ref comes from source-ref.ts so the tests track the real pin.
+const EXPECTED_PIN = HIVE_WIDGET_PINNED_REF;
 
 let caseDir: string;
 let cwdSpy: ReturnType<typeof vi.spyOn>;
@@ -85,7 +101,7 @@ beforeEach(() => {
   origArgv1 = process.argv[1];
   origEnvRef = process.env.HIVE_WIDGET_REF;
   origFetch = globalThis.fetch;
-  statusForWidget = { "hive-status": 200 };
+  statusForWidget = Object.fromEntries(WIDGET_NAMES.map(name => [name, 200]));
   delete process.env.HIVE_WIDGET_REF;
 });
 
@@ -110,9 +126,12 @@ describe("sync-widget-sources main()", () => {
   it("writes the widget file fetched at the pinned v6 tag", async () => {
     stubFetch();
     await runScript();
-    expect(requestedUrls).toEqual([
-      "https://raw.githubusercontent.com/hivecommons/hive/v6.157.0/dashboard/ubersicht/hive-status.widget.jsx",
-    ]);
+    expect(requestedUrls).toEqual(
+      WIDGET_NAMES.map(
+        name =>
+          `https://raw.githubusercontent.com/hivecommons/hive/${EXPECTED_PIN}/dashboard/ubersicht/${name}.widget.jsx`
+      )
+    );
     const targetPath = path.join(
       caseDir,
       "public",
@@ -124,7 +143,7 @@ describe("sync-widget-sources main()", () => {
       WIDGET_BODIES["hive-status"]
     );
     expect(logs()).toContain(
-      "synced hive-status.widget.jsx from hivecommons/hive@v6.157.0"
+      `synced hive-status.widget.jsx from hivecommons/hive@${EXPECTED_PIN}`
     );
   });
 
@@ -145,7 +164,7 @@ describe("sync-widget-sources main()", () => {
     );
     await runScript();
     expect(logs()).toContain(
-      "hive-status.widget.jsx already current at hivecommons/hive@v6.157.0"
+      `hive-status.widget.jsx already current at hivecommons/hive@${EXPECTED_PIN}`
     );
   });
 
@@ -153,13 +172,20 @@ describe("sync-widget-sources main()", () => {
     stubFetch();
     process.env.HIVE_WIDGET_REF = "v6.999.0";
     await runScript();
-    expect(requestedUrls).toEqual([
-      "https://raw.githubusercontent.com/hivecommons/hive/v6.999.0/dashboard/ubersicht/hive-status.widget.jsx",
-    ]);
+    expect(requestedUrls).toEqual(
+      WIDGET_NAMES.map(
+        name =>
+          `https://raw.githubusercontent.com/hivecommons/hive/v6.999.0/dashboard/ubersicht/${name}.widget.jsx`
+      )
+    );
   });
 
   it("exits non-zero and removes the stale file when a linked widget 404s", async () => {
     statusForWidget = { "hive-status": 404 };
+    // The remaining widgets still resolve so the failure is scoped to one.
+    for (const name of WIDGET_NAMES) {
+      if (name !== "hive-status") statusForWidget[name] = 200;
+    }
     stubFetch();
     const dir = path.join(caseDir, "public", "widgets", "download");
     fs.mkdirSync(dir, { recursive: true });
@@ -176,6 +202,9 @@ describe("sync-widget-sources main()", () => {
 
   it("exits non-zero when fetch fails with non-404 error", async () => {
     statusForWidget = { "hive-status": 500 };
+    for (const name of WIDGET_NAMES) {
+      if (name !== "hive-status") statusForWidget[name] = 200;
+    }
     stubFetch();
     await runScript();
     expect(exitSpy).toHaveBeenCalledWith(1);

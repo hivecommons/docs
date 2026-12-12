@@ -4,10 +4,9 @@
 // branch of the docs sync would 404. scripts/sync-skin-schema.ts copies
 // skin.schema.json from this pin; bump it in the same PR that needs a newer
 // schema, like every other sync pin in this repo.
-
-export const HIVE_SKIN_PINNED_REF = "v6.164.5";
+export const HIVE_SKIN_PINNED_REF = "v6.165.0";
 
 // The hive ref the Übersicht widget sources are synced from
 // (hivecommons/docs#844). hive-status.widget.jsx first shipped in v6.157.0
 // (hivecommons/hive#23140); earlier tags have no dashboard/ubersicht widgets.
-export const HIVE_WIDGET_PINNED_REF = "v6.157.0";
+export const HIVE_WIDGET_PINNED_REF = "v6.165.0";

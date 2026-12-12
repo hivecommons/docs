@@ -24,7 +24,15 @@ export const HIVE_WIDGET_REF =
   process.env.HIVE_WIDGET_REF || HIVE_WIDGET_PINNED_REF;
 
 /** Widgets the gallery links to; every one must exist at the pinned ref. */
-const WIDGET_NAMES = ["hive-status"] as const;
+const WIDGET_NAMES = [
+  "hive-status",
+  "activity",
+  "cost",
+  "governor",
+  "contributors",
+  "customers",
+  "activity-detail",
+] as const;
 
 const BASE_SOURCE =
   "https://raw.githubusercontent.com/hivecommons/hive/" +

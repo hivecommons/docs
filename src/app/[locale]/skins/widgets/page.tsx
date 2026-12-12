@@ -19,6 +19,48 @@ const WIDGETS = [
       "Live hive status on your desktop: fleet health and recent activity at a glance.",
     preview: "/skins/widgets/hive-status.svg",
   },
+  {
+    id: "activity",
+    name: "Activity",
+    description:
+      "Focused panel: recent runs, PRs and issues the hive opened, and the merges it landed, with a compact merge sparkline.",
+    preview: "/skins/widgets/activity.svg",
+  },
+  {
+    id: "cost",
+    name: "Cost",
+    description:
+      "Current spend and projected monthly cost from your hive's governor, with a trend sparkline.",
+    preview: "/skins/widgets/cost.svg",
+  },
+  {
+    id: "governor",
+    name: "Governor",
+    description:
+      "Governor status: current mode, budget remaining, and recent scaling decisions.",
+    preview: "/skins/widgets/governor.svg",
+  },
+  {
+    id: "contributors",
+    name: "Contributors",
+    description:
+      "Top contributors this week with avatar, merge count and a sparkline.",
+    preview: "/skins/widgets/contributors.svg",
+  },
+  {
+    id: "activity-detail",
+    name: "Activity detail",
+    description:
+      "The full activity monitor on your desktop: every item's lane with a chevron progression and lane age, and a needs-you count up front.",
+    preview: "/skins/widgets/activity-detail.svg",
+  },
+  {
+    id: "customers",
+    name: "Customers",
+    description:
+      "Customer-facing metrics: active spokes, recent deployments, and SLO status.",
+    preview: "/skins/widgets/customers.svg",
+  },
 ] as const;
 
 export default function WidgetsGalleryPage() {
@@ -33,9 +75,29 @@ export default function WidgetsGalleryPage() {
           desktop. The widget authenticates with a widget token exported from
           your hive (Settings → Widgets → Export token). The server side is
           required — the widget fetches JSON from your hive's widget API and
-          render locally via Übersicht's JavaScriptCore engine.
+          renders locally via Übersicht's JavaScriptCore engine.
         </p>
       </header>
+
+      {/* Submit widget CTA */}
+      <div className="border border-line rounded-lg bg-bg-2 p-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 className="font-medium">Have a widget to share?</h2>
+            <p className="text-sm text-ink-2 mt-1">
+              Submit your Übersicht widget for inclusion in the gallery. It will
+              be reviewed by maintainers and, if accepted, landed via the synced
+              gallery pipeline.
+            </p>
+          </div>
+          <Link
+            href="/skins/submit?type=widget"
+            className="self-start sm:self-auto bg-honey text-honey-ink rounded px-3 py-1.5 text-sm font-medium hover:bg-honey-deep transition-colors text-center whitespace-nowrap"
+          >
+            Submit your widget
+          </Link>
+        </div>
+      </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {WIDGETS.map(widget => (
