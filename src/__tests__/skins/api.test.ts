@@ -297,6 +297,44 @@ describe("hub reads", () => {
     await expect(getLeaderboard()).resolves.toEqual({ ok: true, data: [] });
   });
 
+  it("defaults a leaderboard envelope with no skins key", async () => {
+    fetchMock.mockResolvedValue(respond({}));
+    await expect(getLeaderboard()).resolves.toEqual({ ok: true, data: [] });
+  });
+
+  it("defaults missing installs and rating in leaderboard entries", async () => {
+    fetchMock.mockResolvedValue(
+      respond({
+        skins: [
+          {
+            id: "bare/entry",
+            owner: "bare",
+            slug: "entry",
+            version: "1.0.0",
+            name: "Bare",
+            dark: true,
+            tier: "community",
+            digest: "sha256:x",
+            downloads: 0,
+            trending: 0,
+          },
+        ],
+      })
+    );
+    await expect(getLeaderboard()).resolves.toEqual({
+      ok: true,
+      data: [{ login: "bare", active: 0, installs: 0, skins: 1, rating: 0 }],
+    });
+  });
+
+  it("defaults an empty reviews envelope", async () => {
+    fetchMock.mockResolvedValue(respond({}));
+    await expect(getSkinReviews("a", "b")).resolves.toEqual({
+      ok: true,
+      data: [],
+    });
+  });
+
   it("reports unavailable when the hub cannot be reached", async () => {
     fetchMock.mockRejectedValue(new Error("network down"));
     await expect(listSkins({})).resolves.toEqual({
