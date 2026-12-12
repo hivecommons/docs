@@ -35,6 +35,7 @@ vi.mock("@/i18n/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
 }));
 
+import { HIVE_WIDGET_PINNED_REF } from "@/lib/skins/source-ref";
 import WidgetsGalleryPage from "@/app/[locale]/skins/widgets/page";
 
 async function render(element: ReactNode): Promise<string> {
@@ -42,71 +43,45 @@ async function render(element: ReactNode): Promise<string> {
 }
 
 describe("widgets gallery page", () => {
-  it("renders all five widget cards with names, descriptions and previews", async () => {
+  it("lists only the widget hive ships", async () => {
     const html = await render(await WidgetsGalleryPage());
     expect(html).toContain("Desktop widgets");
-    expect(html).toContain("Five Übersicht widgets for macOS");
+    expect(html).toContain("Hive status");
     expect(html).toContain("widget token");
     expect(html).toContain("Settings → Widgets → Export token");
-
-    // All five widgets
-    expect(html).toContain("Activity");
-    expect(html).toContain("compact feed of recent runs");
-    expect(html).toContain("Cost");
-    expect(html).toContain("Current and projected cloud spend");
-    expect(html).toContain("Governor");
-    expect(html).toContain("Policy compliance at a glance");
-    expect(html).toContain("Contributors");
-    expect(html).toContain("Top committers and reviewers");
-    expect(html).toContain("Customers");
-    expect(html).toContain("Aggregate customer health");
+    for (const gone of [
+      "activity",
+      "cost",
+      "governor",
+      "contributors",
+      "customers",
+    ]) {
+      expect(html).not.toContain(`${gone}.widget.jsx`);
+    }
+    expect(html.match(/<article/g)).toHaveLength(1);
   });
 
-  it("renders preview images with correct src and alt text", async () => {
+  it("renders the preview image with src and alt text", async () => {
     const html = await render(await WidgetsGalleryPage());
-    expect(html).toContain('src="/skins/widgets/activity.svg"');
+    expect(html).toContain('src="/skins/widgets/hive-status.svg"');
     expect(html).toContain(
-      'alt="Preview of the Activity widget showing fictional placeholder data"'
-    );
-    expect(html).toContain('src="/skins/widgets/cost.svg"');
-    expect(html).toContain(
-      'alt="Preview of the Cost widget showing fictional placeholder data"'
-    );
-    expect(html).toContain('src="/skins/widgets/governor.svg"');
-    expect(html).toContain(
-      'alt="Preview of the Governor widget showing fictional placeholder data"'
-    );
-    expect(html).toContain('src="/skins/widgets/contributors.svg"');
-    expect(html).toContain(
-      'alt="Preview of the Contributors widget showing fictional placeholder data"'
-    );
-    expect(html).toContain('src="/skins/widgets/customers.svg"');
-    expect(html).toContain(
-      'alt="Preview of the Customers widget showing fictional placeholder data"'
+      'alt="Preview of the Hive status widget showing fictional placeholder data"'
     );
   });
 
-  it("renders GitHub source links pointing at the pinned v6 ref", async () => {
+  it("renders a GitHub source link at the pinned tag", async () => {
     const html = await render(await WidgetsGalleryPage());
-    const base =
-      "https://github.com/hivecommons/hive/tree/v6/dashboard/ubersicht";
-    expect(html).toContain(`href="${base}/activity.widget.jsx"`);
-    expect(html).toContain(`href="${base}/cost.widget.jsx"`);
-    expect(html).toContain(`href="${base}/governor.widget.jsx"`);
-    expect(html).toContain(`href="${base}/contributors.widget.jsx"`);
-    expect(html).toContain(`href="${base}/customers.widget.jsx"`);
+    expect(html).toContain(
+      `href="https://github.com/hivecommons/hive/blob/${HIVE_WIDGET_PINNED_REF}/dashboard/ubersicht/hive-status.widget.jsx"`
+    );
     expect(html).toContain("Source on GitHub");
     expect(html).toContain('target="_blank"');
     expect(html).toContain('rel="noopener noreferrer"');
   });
 
-  it("renders download links pointing at the site-hosted widget files", async () => {
+  it("renders a download link to the site-hosted widget file", async () => {
     const html = await render(await WidgetsGalleryPage());
-    expect(html).toContain('href="/widgets/download/activity.widget.jsx"');
-    expect(html).toContain('href="/widgets/download/cost.widget.jsx"');
-    expect(html).toContain('href="/widgets/download/governor.widget.jsx"');
-    expect(html).toContain('href="/widgets/download/contributors.widget.jsx"');
-    expect(html).toContain('href="/widgets/download/customers.widget.jsx"');
+    expect(html).toContain('href="/widgets/download/hive-status.widget.jsx"');
     expect(html).toContain("Download .widget.jsx");
   });
 
@@ -115,15 +90,13 @@ describe("widgets gallery page", () => {
     expect(html).toContain("Install:");
     expect(html).toContain("~/Library/Application Support/Übersicht/widgets/");
     expect(html).toContain("Export token");
-    expect(html).toContain("Settings → Widgets → Export token");
   });
 
-  it("renders the Übersicht badge on each card", async () => {
+  it("renders the Übersicht badge on the card", async () => {
     const html = await render(await WidgetsGalleryPage());
-    // Badge has specific class structure; appears 5 times (once per widget)
     const badgeMatches = html.match(
       /inline-block rounded px-1\.5 py-0\.5 text-xs font-medium border border-line text-ink-2[^>]*>Übersicht</g
     );
-    expect(badgeMatches).toHaveLength(5);
+    expect(badgeMatches).toHaveLength(1);
   });
 });

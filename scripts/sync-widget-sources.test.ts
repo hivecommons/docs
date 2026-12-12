@@ -15,20 +15,10 @@ const repoRoot = path.resolve(
 const scriptPath = path.join(repoRoot, "scripts", "sync-widget-sources.ts");
 const workRoot = path.join(repoRoot, ".test-work", "sync-widget-sources");
 
-const WIDGET_NAMES = [
-  "activity",
-  "cost",
-  "governor",
-  "contributors",
-  "customers",
-] as const;
+const WIDGET_NAMES = ["hive-status"] as const;
 
 const WIDGET_BODIES: Record<string, string> = {
-  activity: "// activity.widget.jsx\nconsole.log('activity');\n",
-  cost: "// cost.widget.jsx\nconsole.log('cost');\n",
-  governor: "// governor.widget.jsx\nconsole.log('governor');\n",
-  contributors: "// contributors.widget.jsx\nconsole.log('contributors');\n",
-  customers: "// customers.widget.jsx\nconsole.log('customers');\n",
+  "hive-status": "// hive-status.widget.jsx\nconsole.log('hive-status');\n",
 };
 
 let caseDir: string;
@@ -82,12 +72,6 @@ function logs(): string {
     .join("\n");
 }
 
-function warns(): string {
-  return warnSpy.mock.calls
-    .map((call: unknown[]) => call.map(String).join(" "))
-    .join("\n");
-}
-
 beforeEach(() => {
   fs.mkdirSync(workRoot, { recursive: true });
   caseDir = fs.mkdtempSync(path.join(workRoot, "case-"));
@@ -101,13 +85,7 @@ beforeEach(() => {
   origArgv1 = process.argv[1];
   origEnvRef = process.env.HIVE_WIDGET_REF;
   origFetch = globalThis.fetch;
-  statusForWidget = {
-    activity: 200,
-    cost: 200,
-    governor: 200,
-    contributors: 200,
-    customers: 200,
-  };
+  statusForWidget = { "hive-status": 200 };
   delete process.env.HIVE_WIDGET_REF;
 });
 
@@ -129,163 +107,77 @@ afterEach(() => {
 });
 
 describe("sync-widget-sources main()", () => {
-  it("writes all five widget files fetched at the pinned v6 ref", async () => {
+  it("writes the widget file fetched at the pinned v6 tag", async () => {
     stubFetch();
     await runScript();
-    expect(requestedUrls).toEqual(
-      WIDGET_NAMES.map(
-        name =>
-          `https://raw.githubusercontent.com/hivecommons/hive/v6.143.0/dashboard/ubersicht/${name}.widget.jsx`
-      )
+    expect(requestedUrls).toEqual([
+      "https://raw.githubusercontent.com/hivecommons/hive/v6.157.0/dashboard/ubersicht/hive-status.widget.jsx",
+    ]);
+    const targetPath = path.join(
+      caseDir,
+      "public",
+      "widgets",
+      "download",
+      "hive-status.widget.jsx"
     );
-    for (const name of WIDGET_NAMES) {
-      const targetPath = path.join(
+    expect(fs.readFileSync(targetPath, "utf8")).toBe(
+      WIDGET_BODIES["hive-status"]
+    );
+    expect(logs()).toContain(
+      "synced hive-status.widget.jsx from hivecommons/hive@v6.157.0"
+    );
+  });
+
+  it("keeps an unchanged widget file without rewriting it", async () => {
+    stubFetch();
+    fs.mkdirSync(path.join(caseDir, "public", "widgets", "download"), {
+      recursive: true,
+    });
+    fs.writeFileSync(
+      path.join(
         caseDir,
         "public",
         "widgets",
         "download",
-        `${name}.widget.jsx`
-      );
-      expect(fs.readFileSync(targetPath, "utf8")).toBe(WIDGET_BODIES[name]);
-    }
-    expect(logs()).toContain(
-      "synced activity.widget.jsx from hivecommons/hive@v6"
+        "hive-status.widget.jsx"
+      ),
+      WIDGET_BODIES["hive-status"]
     );
-    expect(logs()).toContain("synced cost.widget.jsx from hivecommons/hive@v6");
-    expect(logs()).toContain(
-      "synced governor.widget.jsx from hivecommons/hive@v6"
-    );
-    expect(logs()).toContain(
-      "synced contributors.widget.jsx from hivecommons/hive@v6"
-    );
-    expect(logs()).toContain(
-      "synced customers.widget.jsx from hivecommons/hive@v6"
-    );
-  });
-
-  it("keeps unchanged widget files without rewriting them", async () => {
-    stubFetch();
-    // Pre-create all widget files with the expected content
-    for (const name of WIDGET_NAMES) {
-      fs.mkdirSync(path.join(caseDir, "public", "widgets", "download"), {
-        recursive: true,
-      });
-      fs.writeFileSync(
-        path.join(
-          caseDir,
-          "public",
-          "widgets",
-          "download",
-          `${name}.widget.jsx`
-        ),
-        WIDGET_BODIES[name]
-      );
-    }
     await runScript();
-    for (const name of WIDGET_NAMES) {
-      expect(logs()).toContain(
-        `${name}.widget.jsx already current at hivecommons/hive@v6`
-      );
-    }
+    expect(logs()).toContain(
+      "hive-status.widget.jsx already current at hivecommons/hive@v6.157.0"
+    );
   });
 
   it("honours the HIVE_WIDGET_REF override", async () => {
     stubFetch();
     process.env.HIVE_WIDGET_REF = "v6.999.0";
     await runScript();
-    expect(requestedUrls).toEqual(
-      WIDGET_NAMES.map(
-        name =>
-          `https://raw.githubusercontent.com/hivecommons/hive/v6.999.0/dashboard/ubersicht/${name}.widget.jsx`
-      )
-    );
+    expect(requestedUrls).toEqual([
+      "https://raw.githubusercontent.com/hivecommons/hive/v6.999.0/dashboard/ubersicht/hive-status.widget.jsx",
+    ]);
   });
 
-  it("warns and removes stale files when a widget 404s (pre-merge tolerance)", async () => {
-    // Only activity exists; others 404
-    statusForWidget = {
-      activity: 200,
-      cost: 404,
-      governor: 404,
-      contributors: 404,
-      customers: 404,
-    };
+  it("exits non-zero and removes the stale file when a linked widget 404s", async () => {
+    statusForWidget = { "hive-status": 404 };
     stubFetch();
-    // Pre-create all files so we can verify stale removal
-    for (const name of WIDGET_NAMES) {
-      fs.mkdirSync(path.join(caseDir, "public", "widgets", "download"), {
-        recursive: true,
-      });
-      fs.writeFileSync(
-        path.join(
-          caseDir,
-          "public",
-          "widgets",
-          "download",
-          `${name}.widget.jsx`
-        ),
-        `// stale ${name}\n`
-      );
-    }
-    await runScript();
-    // Only activity should remain
-    expect(
-      fs.existsSync(
-        path.join(
-          caseDir,
-          "public",
-          "widgets",
-          "download",
-          "activity.widget.jsx"
-        )
-      )
-    ).toBe(true);
-    for (const name of ["cost", "governor", "contributors", "customers"]) {
-      expect(
-        fs.existsSync(
-          path.join(
-            caseDir,
-            "public",
-            "widgets",
-            "download",
-            `${name}.widget.jsx`
-          )
-        )
-      ).toBe(false);
-    }
-    expect(warns()).toContain("not found at hivecommons/hive@v6.143.0 (404)");
-    expect(logs()).toContain("removed stale");
-  });
-
-  it("exits non-zero when fetch fails with non-404 error (strict CI behaviour)", async () => {
-    statusForWidget = {
-      activity: 500,
-      cost: 200,
-      governor: 200,
-      contributors: 200,
-      customers: 200,
-    };
-    stubFetch();
+    const dir = path.join(caseDir, "public", "widgets", "download");
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "hive-status.widget.jsx"), "// stale\n");
     await runScript();
     expect(exitSpy).toHaveBeenCalledWith(1);
-  });
-
-  it("exits non-zero on partial sync (some widgets found, others missing)", async () => {
-    // activity and cost exist; others 404
-    statusForWidget = {
-      activity: 200,
-      cost: 200,
-      governor: 404,
-      contributors: 404,
-      customers: 404,
-    };
-    stubFetch();
-    await runScript();
-    expect(exitSpy).toHaveBeenCalledWith(1);
-    expect(errSpy).toHaveBeenCalled();
     const errOutput = errSpy.mock.calls
       .map((call: unknown[]) => call.map(String).join(" "))
       .join("\n");
-    expect(errOutput).toContain("partial widget sync");
+    expect(errOutput).toContain("widget sources missing");
+    expect(errOutput).toContain("hive-status.widget.jsx");
+    expect(fs.existsSync(path.join(dir, "hive-status.widget.jsx"))).toBe(false);
+  });
+
+  it("exits non-zero when fetch fails with non-404 error", async () => {
+    statusForWidget = { "hive-status": 500 };
+    stubFetch();
+    await runScript();
+    expect(exitSpy).toHaveBeenCalledWith(1);
   });
 });

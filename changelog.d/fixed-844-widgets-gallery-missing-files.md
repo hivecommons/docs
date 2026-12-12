@@ -1,0 +1,1 @@
+- Fixed the `/skins/widgets` gallery linking to five widget files that hive does not ship: it now lists only `hive-status.widget.jsx`, pinned to hive v6.157.0 (`HIVE_WIDGET_PINNED_REF`), and `scripts/sync-widget-sources.ts` now fails when a linked widget is missing at the pinned ref instead of warning
