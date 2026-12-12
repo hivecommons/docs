@@ -33,9 +33,8 @@ const WIDGET_BODIES: Record<string, string> = Object.fromEntries(
 );
 
 // Import the pinned ref from source-ref.ts to keep tests in sync with the actual pin.
-const { HIVE_WIDGET_PINNED_REF } = await import(
-  "../../src/lib/skins/source-ref.ts"
-);
+const { HIVE_WIDGET_PINNED_REF } =
+  await import("../../src/lib/skins/source-ref.ts");
 const EXPECTED_PIN = HIVE_WIDGET_PINNED_REF;
 
 let caseDir: string;
