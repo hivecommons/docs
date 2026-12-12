@@ -12,6 +12,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
+import { locales } from "../i18n/settings";
+
 vi.mock("nextra", () => ({
   default: () => (config: unknown) => config,
 }));
@@ -56,7 +58,11 @@ beforeAll(async () => {
 
 describe("next.config.ts site-wide security headers", () => {
   it("applies the site-wide rule first, then only the /skins/* CSP override", () => {
-    expect(headerRules.map(r => r.source)).toEqual(["/(.*)", "/skins/:path*"]);
+    expect(headerRules.map(r => r.source)).toEqual([
+      "/(.*)",
+      "/skins/:path*",
+      `/:locale(${locales.join("|")})/skins/:path*`,
+    ]);
     // No header key is listed twice; a duplicate would make the effective
     // value browser-dependent.
     const keys = headerRules[0].headers.map(h => h.key);
@@ -201,6 +207,17 @@ describe("next.config.ts /skins/* Content-Security-Policy (#833)", () => {
     const skins = headerRules.find(r => r.source === "/skins/:path*");
     expect(skins).toBeDefined();
     expect(skins!.headers.map(h => h.key)).toEqual(["Content-Security-Policy"]);
+  });
+
+  it("applies the same CSP to locale-prefixed skins URLs (#857)", () => {
+    const bare = headerRules.find(r => r.source === "/skins/:path*")!;
+    const localized = headerRules.find(
+      r => r.source === `/:locale(${locales.join("|")})/skins/:path*`
+    );
+    expect(localized).toBeDefined();
+    expect(localized!.headers).toEqual(bare.headers);
+    // Listed after the site-wide rule, so it wins the CSP key.
+    expect(headerRules.indexOf(localized!)).toBeGreaterThan(0);
   });
 
   it("is the site-wide policy plus the hub host in frame-src and connect-src", () => {

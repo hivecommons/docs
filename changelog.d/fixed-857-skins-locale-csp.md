@@ -1,0 +1,1 @@
+- Locale-prefixed storefront URLs (`/en/skins`, `/de/skins`) now get the same hub-enabled CSP as `/skins` (hivecommons/docs#857), so the skin preview iframe and marketplace calls no longer break there.

@@ -3,6 +3,7 @@ import nextra from "nextra";
 
 import createNextIntlPlugin from "next-intl/plugin";
 
+import { locales } from "./src/i18n/settings";
 import { KAPA_CSP_SOURCES, getKapaWebsiteId } from "./src/lib/kapa";
 
 // The hub host the /skins/* storefront embeds (skin preview iframe) and
@@ -99,10 +100,15 @@ const nextConfig: NextConfig = {
           },
         ],
       },
-      {
-        source: "/skins/:path*",
-        headers: [{ key: "Content-Security-Policy", value: skinsCsp }],
-      },
+      // The bare URL and every locale-prefixed one (/en/skins, /de/skins)
+      // serve the storefront; the locale is constrained to the configured
+      // list so unrelated first segments never match.
+      ...["/skins/:path*", `/:locale(${locales.join("|")})/skins/:path*`].map(
+        source => ({
+          source,
+          headers: [{ key: "Content-Security-Policy", value: skinsCsp }],
+        })
+      ),
     ];
   },
   async rewrites() {
