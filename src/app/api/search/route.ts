@@ -126,6 +126,15 @@ function readLocalFile(projectId: string, filePath: string): LocalFile | null {
   return own !== null ? { content: own, project: projectId } : null;
 }
 
+// Never throws: the skip count must not be able to fail the index build.
+function sharedPageExists(filePath: string): boolean {
+  try {
+    return fs.existsSync(path.join(docsContentPath, filePath));
+  } catch {
+    return false;
+  }
+}
+
 interface IndexedDoc {
   title: string;
   url: string;
@@ -138,8 +147,14 @@ interface IndexedDoc {
 // Content is immutable at build time, so build the index once per process.
 let searchIndex: IndexedDoc[] | null = null;
 
+/** Logged once per index build when nav pages had no readable source file. */
+const SKIPPED_PAGES_LOG_MESSAGE = "search index skipped unreadable pages";
+
 function buildSearchIndex(): IndexedDoc[] {
   const docs: IndexedDoc[] = [];
+  // Distinct nav files no project could read: they are missing from search
+  // for the life of the process while the route still answers 200.
+  const unreadable = new Set<string>();
   for (const projectId of Object.keys(PROJECTS) as ProjectId[]) {
     const { routeMap } = buildPageMap(projectId);
     // routeMap lists nav routes first, then flat fallback aliases for the same
@@ -149,7 +164,13 @@ function buildSearchIndex(): IndexedDoc[] {
       [string, string]
     >) {
       const file = readLocalFile(projectId, filePath);
-      if (!file) continue;
+      if (!file) {
+        // Sibling projects list shared general-section pages that are indexed
+        // under hive from the shared root; those are not missing.
+        if (!sharedPageExists(filePath))
+          unreadable.add(`${projectId}/${filePath}`);
+        continue;
+      }
       const { content: raw, project } = file;
       if (seenFiles.has(filePath)) continue;
       seenFiles.add(filePath);
@@ -179,6 +200,12 @@ function buildSearchIndex(): IndexedDoc[] {
         titleLower: title.toLowerCase(),
       });
     }
+  }
+  if (unreadable.size > 0) {
+    logger.error(SKIPPED_PAGES_LOG_MESSAGE, {
+      route: "search",
+      count: unreadable.size,
+    });
   }
   return docs;
 }
