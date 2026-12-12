@@ -32,6 +32,12 @@ const WIDGET_BODIES: Record<string, string> = Object.fromEntries(
   ])
 );
 
+// Import the pinned ref from source-ref.ts to keep tests in sync with the actual pin.
+const { HIVE_WIDGET_PINNED_REF } = await import(
+  "../../src/lib/skins/source-ref.ts"
+);
+const EXPECTED_PIN = HIVE_WIDGET_PINNED_REF;
+
 let caseDir: string;
 let cwdSpy: ReturnType<typeof vi.spyOn>;
 let exitSpy: ReturnType<typeof vi.spyOn>;
@@ -124,7 +130,7 @@ describe("sync-widget-sources main()", () => {
     expect(requestedUrls).toEqual(
       WIDGET_NAMES.map(
         name =>
-          `https://raw.githubusercontent.com/hivecommons/hive/3c5485cc4400f9485cd1cff27db623134df4a795/dashboard/ubersicht/${name}.widget.jsx`
+          `https://raw.githubusercontent.com/hivecommons/hive/${EXPECTED_PIN}/dashboard/ubersicht/${name}.widget.jsx`
       )
     );
     const targetPath = path.join(
@@ -138,7 +144,7 @@ describe("sync-widget-sources main()", () => {
       WIDGET_BODIES["hive-status"]
     );
     expect(logs()).toContain(
-      "synced hive-status.widget.jsx from hivecommons/hive@3c5485cc4400f9485cd1cff27db623134df4a795"
+      `synced hive-status.widget.jsx from hivecommons/hive@${EXPECTED_PIN}`
     );
   });
 
@@ -159,7 +165,7 @@ describe("sync-widget-sources main()", () => {
     );
     await runScript();
     expect(logs()).toContain(
-      "hive-status.widget.jsx already current at hivecommons/hive@3c5485cc4400f9485cd1cff27db623134df4a795"
+      `hive-status.widget.jsx already current at hivecommons/hive@${EXPECTED_PIN}`
     );
   });
 

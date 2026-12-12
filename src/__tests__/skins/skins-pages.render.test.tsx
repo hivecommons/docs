@@ -42,6 +42,7 @@ vi.mock("next/navigation", () => ({
   notFound: vi.fn(() => {
     throw new Error("notFound");
   }),
+  useSearchParams: vi.fn(() => new URLSearchParams()),
 }));
 vi.mock("next/og", () => ({
   ImageResponse: class {

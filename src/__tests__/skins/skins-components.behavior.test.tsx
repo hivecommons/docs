@@ -30,9 +30,13 @@ vi.mock("@/i18n/navigation", () => ({
 }));
 
 const searchParams = vi.hoisted(() => new URLSearchParams());
-vi.mock("next/navigation", () => ({
-  useSearchParams: () => searchParams,
-}));
+vi.mock("next/navigation", async () => {
+  const actual = await vi.importActual("next/navigation");
+  return {
+    ...actual,
+    useSearchParams: () => searchParams,
+  };
+});
 
 import {
   EMPTY_FILTERS,
