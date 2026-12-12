@@ -17,6 +17,12 @@ or missing synced content, or broken navigation. The site is built by Netlify
    falls back to committed data. `DOCS_SYNC_OPTIONAL=1` keeps committed
    content but is local/offline only; CI and Netlify always use the strict
    behavior.
+4. Search the function logs for `search index skipped unreadable pages`
+   (route `search`). Its `count` is how many distinct nav source files could
+   not be read when the search index was built; those pages render as not
+   found and are missing from `/api/search`, which still answers 200. A nav
+   entry whose file was renamed or not synced is the usual cause; fix it in
+   the source repo (section 4).
 
 ## 2. Mitigate: restore the last good deploy
 
