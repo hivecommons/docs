@@ -20,6 +20,7 @@ export const metadata: Metadata = {
 
 const NAV_LINKS = [
   { href: "/skins", label: "Gallery" },
+  { href: "/skins/widgets", label: "Widgets" },
   { href: "/skins/studio", label: "Studio" },
   { href: "/skins/submit", label: "Submit" },
   { href: "/skins/leaderboard", label: "Leaderboard" },

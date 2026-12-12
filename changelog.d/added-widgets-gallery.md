@@ -1,0 +1,1 @@
+- Added Übersicht desktop widgets gallery at `/skins/widgets` showcasing five widgets (activity, cost, governor, contributors, customers) with SVG previews, GitHub source links and site-hosted download links; sync script `scripts/sync-widget-sources.ts` copies widget sources from hivecommons/hive at the pinned skin-schema ref into `public/widgets/download/` wired into prebuild
