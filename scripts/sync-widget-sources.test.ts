@@ -200,6 +200,29 @@ describe("sync-widget-sources main()", () => {
     expect(fs.existsSync(path.join(dir, "hive-status.widget.jsx"))).toBe(false);
   });
 
+  it("removes nothing when a 404 has no stale file", async () => {
+    statusForWidget = { "hive-status": 404 };
+    for (const name of WIDGET_NAMES) {
+      if (name !== "hive-status") statusForWidget[name] = 200;
+    }
+    stubFetch();
+    await runScript();
+    expect(exitSpy).toHaveBeenCalledWith(1);
+    const output = errSpy.mock.calls
+      .map((call: unknown[]) => call.map(String).join(" "))
+      .join("\n");
+    expect(output).toContain("hive-status.widget.jsx");
+  });
+
+  it("does nothing when imported outside a direct run", async () => {
+    stubFetch();
+    process.argv[1] = path.join(repoRoot, "scripts", "someone-else.ts");
+    vi.resetModules();
+    await import(scriptPath);
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(exitSpy).not.toHaveBeenCalled();
+  });
+
   it("exits non-zero when fetch fails with non-404 error", async () => {
     statusForWidget = { "hive-status": 500 };
     for (const name of WIDGET_NAMES) {

@@ -150,6 +150,11 @@ describe("sync-builtin-skins helpers", () => {
     expect(mod.extractSwatch("no tokens here")).toEqual([]);
   });
 
+  it("displayName tolerates empty segments", async () => {
+    const mod = await import(scriptPath);
+    expect(mod.displayName("hive/a--b")).toBe("A  B");
+  });
+
   it("extractFontUi returns the stack or empty", async () => {
     const mod = await import(scriptPath);
     expect(mod.extractFontUi(SIDECARS["hive__basic-view.css"])).toContain(
@@ -193,6 +198,47 @@ describe("sync-builtin-skins main()", () => {
     await runScript();
     expect(exitSpy).toHaveBeenCalledWith(1);
     expect(errOutput()).toContain("built-in skin index missing");
+  });
+
+  it("treats a helper result with no body as missing", async () => {
+    vi.doMock("./fetch-with-timeout", () => ({
+      fetchTextWithTimeout: async () => ({ ok: true, status: 200 }),
+    }));
+    try {
+      process.argv[1] = scriptPath;
+      vi.resetModules();
+      await import(scriptPath);
+      await vi.waitFor(
+        () => {
+          const done =
+            exitSpy.mock.calls.length > 0 || logSpy.mock.calls.length > 0;
+          if (!done) throw new Error("sync still running");
+        },
+        { timeout: 5_000, interval: 5 }
+      );
+      expect(exitSpy).toHaveBeenCalledWith(1);
+      expect(errOutput()).toContain("built-in skin index missing");
+    } finally {
+      vi.doUnmock("./fetch-with-timeout");
+    }
+  });
+
+  it("writes an empty manifest when the index carries no skins key", async () => {
+    globalThis.fetch = (async () =>
+      new Response("{}", { status: 200 })) as typeof globalThis.fetch;
+    await runScript();
+    const written = JSON.parse(fs.readFileSync(generatedPath(), "utf8"));
+    expect(written.skins).toEqual([]);
+  });
+
+  it("does nothing when imported outside a direct run", async () => {
+    stubFetch();
+    process.argv[1] = path.join(repoRoot, "scripts", "someone-else.ts");
+    vi.resetModules();
+    await import(scriptPath);
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(exitSpy).not.toHaveBeenCalled();
+    expect(logSpy).not.toHaveBeenCalled();
   });
 
   it("exits non-zero when a sidecar is missing at the pin", async () => {
