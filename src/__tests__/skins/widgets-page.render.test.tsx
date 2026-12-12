@@ -121,7 +121,9 @@ describe("widgets gallery page", () => {
   it("renders the Übersicht badge on each card", async () => {
     const html = await render(await WidgetsGalleryPage());
     // Badge has specific class structure; appears 5 times (once per widget)
-    const badgeMatches = html.match(/inline-block rounded px-1\.5 py-0\.5 text-xs font-medium border border-line text-ink-2[^>]*>Übersicht</g);
+    const badgeMatches = html.match(
+      /inline-block rounded px-1\.5 py-0\.5 text-xs font-medium border border-line text-ink-2[^>]*>Übersicht</g
+    );
     expect(badgeMatches).toHaveLength(5);
   });
 });
