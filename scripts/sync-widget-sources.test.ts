@@ -8,6 +8,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { HIVE_WIDGET_PINNED_REF } from "../src/lib/skins/source-ref";
+
 const repoRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   ".."
@@ -32,9 +34,7 @@ const WIDGET_BODIES: Record<string, string> = Object.fromEntries(
   ])
 );
 
-// Import the pinned ref from source-ref.ts to keep tests in sync with the actual pin.
-const { HIVE_WIDGET_PINNED_REF } =
-  await import("../../src/lib/skins/source-ref.ts");
+// The pinned ref comes from source-ref.ts so the tests track the real pin.
 const EXPECTED_PIN = HIVE_WIDGET_PINNED_REF;
 
 let caseDir: string;
