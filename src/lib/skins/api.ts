@@ -111,12 +111,14 @@ function adaptListEntry(entry: HubListEntry): import("./types").SkinSummary {
     author: entry.author ?? "",
     description: entry.description ?? "",
     tags: entry.tags ?? [],
-    surfaces: (entry.surfaces ?? []) as import("./types").SkinSummary["surfaces"],
+    surfaces: (entry.surfaces ??
+      []) as import("./types").SkinSummary["surfaces"],
     license: entry.license ?? "",
     tier: entry.tier as import("./types").SkinSummary["tier"],
     dark: entry.dark,
     version: entry.version,
-    channel: (entry.channels?.[0] ?? "stable") as import("./types").SkinSummary["channel"],
+    channel: (entry.channels?.[0] ??
+      "stable") as import("./types").SkinSummary["channel"],
     stats: {
       downloads: entry.downloads,
       installs: entry.installs,
@@ -199,9 +201,13 @@ export async function getLeaderboard(): Promise<HubResult<LeaderboardEntry[]>> {
   const byCreator = new Map<string, LeaderboardEntry>();
   for (const entry of result.data.skins ?? []) {
     const login = entry.owner;
-    const current =
-      byCreator.get(login) ??
-      { login, active: 0, installs: 0, skins: 0, rating: 0 };
+    const current = byCreator.get(login) ?? {
+      login,
+      active: 0,
+      installs: 0,
+      skins: 0,
+      rating: 0,
+    };
     current.skins += 1;
     current.installs += entry.installs ?? 0;
     current.active += entry.installs ?? 0;
