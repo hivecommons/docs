@@ -335,7 +335,10 @@ describe("buildWidgetIssueUrl", () => {
   it("closes a fence that is cut mid-line and one cut after a newline", () => {
     for (const filler of ["x", "\n"]) {
       const body = "```jsx\n" + filler.repeat(9000);
-      const { url, truncated } = buildWidgetIssueUrlResult({ title: "T", body });
+      const { url, truncated } = buildWidgetIssueUrlResult({
+        title: "T",
+        body,
+      });
       expect(truncated).toBe(true);
       expect(url.length).toBeLessThanOrEqual(7900);
       const decoded = new URLSearchParams(url.split("?")[1]).get("body") ?? "";

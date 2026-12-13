@@ -863,7 +863,9 @@ describe("SubmitFlow — widget submission", () => {
       screen.getByRole("button", { name: /Prepare GitHub issue/ })
     );
     const href = (
-      screen.getByRole("link", { name: /Open GitHub issue/ }) as HTMLAnchorElement
+      screen.getByRole("link", {
+        name: /Open GitHub issue/,
+      }) as HTMLAnchorElement
     ).href;
     const params = new URL(href).searchParams;
     expect(params.get("title")).toBe("Widget submission: Untitled widget");
