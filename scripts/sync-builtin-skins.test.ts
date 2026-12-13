@@ -231,7 +231,6 @@ describe("sync-builtin-skins main()", () => {
     expect(written.skins).toEqual([]);
   });
 
-
   it("no-ops when argv has no script entry", async () => {
     stubFetch();
     delete (process.argv as unknown as Record<number, string>)[1];

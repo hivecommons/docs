@@ -214,7 +214,6 @@ describe("sync-widget-sources main()", () => {
     expect(output).toContain("hive-status.widget.jsx");
   });
 
-
   it("no-ops when argv has no script entry", async () => {
     stubFetch();
     delete (process.argv as unknown as Record<number, string>)[1];
