@@ -46,8 +46,8 @@ Hive, hotshot, pluk, rationguard, promptargs, dibs, Crux, and Spektacular docs a
 - `scripts/sync-widget-sources.ts` copies the Hive Übersicht widget sources (`dashboard/ubersicht/<name>.widget.jsx` in
   the hive repo) into `public/widgets/download/` for the download links on
   [`/skins/widgets`](https://docs.hivecommons.dev/skins/widgets). It uses the same pinned ref as the skin schema
-  (`src/lib/skins/source-ref.ts`); override a run with `HIVE_WIDGET_REF`. If every widget is missing at that ref, it
-  logs a warning, removes any stale copies and does not fail; if only some are missing, it fails the sync.
+  (`src/lib/skins/source-ref.ts`); override a run with `HIVE_WIDGET_REF`. Any widget missing (404) at that ref has its
+  stale copy removed and fails the sync, because the gallery links to every widget. A non-404 fetch error also fails it, and as with the other sync steps `DOCS_SYNC_OPTIONAL=1` keeps the committed copies for offline local work.
 
 Edit the canonical source in the project repository — not the synced copies under
 `docs/content/`. If a sync source is unreachable at build time, the build fails so
