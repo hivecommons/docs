@@ -4,6 +4,7 @@ import {
   validateWidgetSource,
   formatWidgetIssue,
   buildWidgetIssueUrl,
+  buildWidgetIssueUrlResult,
   type WidgetValidationResult,
 } from "@/lib/skins/widget-validate";
 
@@ -292,19 +293,19 @@ describe("formatWidgetIssue", () => {
 });
 
 describe("buildWidgetIssueUrl", () => {
-  it("builds a correct GitHub issue URL with template", () => {
+  it("builds a correct GitHub issue URL without a template", () => {
     const url = buildWidgetIssueUrl({
       title: "Widget submission: Test Widget",
       body: '## Widget Submission\n\n**Name:** Test Widget\n\n```jsx\nconst HIVE_URL = "";\n```',
     });
     expect(url).toContain("https://github.com/hivecommons/hive/issues/new");
-    expect(url).toContain("template=widget_submission.yml");
+    expect(url).not.toContain("template=");
     expect(url).toContain("title=Widget+submission%3A+Test+Widget");
     expect(url).toContain("body=");
   });
 
   it("truncates long body and adds attachment note", () => {
-    const longBody = "x".repeat(7000);
+    const longBody = "x".repeat(9000);
     const url = buildWidgetIssueUrl({
       title: "Widget submission: Test",
       body: longBody,
@@ -312,5 +313,57 @@ describe("buildWidgetIssueUrl", () => {
     // The body is URL-encoded (spaces as +), so check for encoded version
     expect(url).toContain("Source+too+long+for+URL");
     expect(url).toContain("attach+the+full+.widget.jsx+file");
+  });
+
+  it("keeps a ~20KB source under 8000 chars and closes the code fence", () => {
+    const body =
+      "## Widget\n\n```jsx\n" +
+      "const a = <div>{x}</div>;\n".repeat(800) +
+      "```\n";
+    const { url, truncated } = buildWidgetIssueUrlResult({ title: "T", body });
+    expect(truncated).toBe(true);
+    expect(url.length).toBeLessThan(8000);
+    expect(url).not.toContain("template=");
+    const decoded = new URLSearchParams(url.split("?")[1]).get("body") ?? "";
+    const noteAt = decoded.indexOf("Source too long");
+    expect(noteAt).toBeGreaterThan(0);
+    const before = decoded.slice(0, noteAt);
+    const fences = before.split("\n").filter(l => l.startsWith("```")).length;
+    expect(fences % 2).toBe(0);
+  });
+
+  it("closes a fence that is cut mid-line and one cut after a newline", () => {
+    for (const filler of ["x", "\n"]) {
+      const body = "```jsx\n" + filler.repeat(9000);
+      const { url, truncated } = buildWidgetIssueUrlResult({
+        title: "T",
+        body,
+      });
+      expect(truncated).toBe(true);
+      expect(url.length).toBeLessThanOrEqual(7900);
+      const decoded = new URLSearchParams(url.split("?")[1]).get("body") ?? "";
+      const before = decoded.slice(0, decoded.indexOf("Source too long"));
+      expect(before).toContain("\n```\n");
+      const fences = before.split("\n").filter(l => l.startsWith("```")).length;
+      expect(fences % 2).toBe(0);
+    }
+  });
+
+  it("never splits a surrogate pair when truncating", () => {
+    const body = "\u{1F41D}".repeat(3000);
+    const { url, truncated } = buildWidgetIssueUrlResult({ title: "T", body });
+    expect(truncated).toBe(true);
+    expect(url.length).toBeLessThanOrEqual(7900);
+    const decoded = new URLSearchParams(url.split("?")[1]).get("body") ?? "";
+    expect(decoded).not.toContain("\uFFFD");
+    expect(decoded).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/);
+  });
+
+  it("does not report truncation for a short body", () => {
+    const { truncated } = buildWidgetIssueUrlResult({
+      title: "T",
+      body: "short",
+    });
+    expect(truncated).toBe(false);
   });
 });
