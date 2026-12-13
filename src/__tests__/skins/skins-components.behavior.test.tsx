@@ -841,10 +841,10 @@ describe("SubmitFlow — widget submission", () => {
       "href",
       expect.stringContaining("github.com/hivecommons/hive/issues/new")
     );
-    expect(link).toHaveProperty(
-      "href",
-      expect.stringContaining("template=widget_submission.yml")
-    );
+    // hivecommons/hive has no widget_submission.yml form, so the URL must not
+    // name a template (GitHub would drop the prefilled body for a missing one).
+    expect((link as HTMLAnchorElement).href).not.toContain("template=");
+    expect((link as HTMLAnchorElement).href).toContain("body=");
   });
 
   it("warns when source is too long for URL", () => {
