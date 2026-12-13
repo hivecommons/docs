@@ -189,17 +189,17 @@ export default function WidgetsGalleryPage() {
                 <Link
                   href={`/widgets/download/${widget.id}.widget.jsx`}
                   download
-                  className="bg-honey text-honey-ink rounded px-3 py-1.5 text-sm font-medium hover:bg-honey-deep transition-colors"
+                  className="border border-line rounded px-3 py-1.5 text-sm font-medium text-ink-2 hover:border-honey hover:text-honey transition-colors"
                 >
-                  Download .widget.jsx
+                  Download ↓
                 </Link>
                 <Link
                   href={`${base}/${widget.id}.widget.jsx`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="border border-line rounded px-3 py-1.5 text-sm font-medium text-ink-2 hover:border-honey hover:text-honey transition-colors"
+                  className="px-1 text-sm text-ink-3 hover:text-honey underline underline-offset-2 transition-colors"
                 >
-                  Source on GitHub ↗
+                  Source ↗
                 </Link>
               </div>
               <p className="text-xs text-ink-3">
