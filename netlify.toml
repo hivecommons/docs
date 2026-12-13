@@ -7,6 +7,11 @@
 
 [build.environment]
   NODE_VERSION = "22"
+  # Deploys must not depend on build-time network: the schema, widget sources
+  # and built-in skin manifest are committed and CI enforces their freshness
+  # with the strict sync path. Keep the committed artifacts when a fetch fails
+  # on the build worker (the prebuild syncs honour this flag).
+  DOCS_SYNC_OPTIONAL = "1"
 
 [[plugins]]
   package = "@netlify/plugin-nextjs"

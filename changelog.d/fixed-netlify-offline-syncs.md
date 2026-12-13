@@ -1,0 +1,1 @@
+- Netlify builds keep the committed schema, widget and built-in skin artifacts (DOCS_SYNC_OPTIONAL=1), so a deploy no longer depends on build-time network; CI still enforces freshness with the strict sync.
