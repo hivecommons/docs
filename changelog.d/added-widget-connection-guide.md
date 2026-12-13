@@ -1,0 +1,1 @@
+- The widgets gallery now explains exactly how to connect a widget to a hive — where to find the hive URL, how to export a read-only widget token (Settings → Widgets → Export token), and which two constants (HIVE_URL, WIDGET_TOKEN) to set in the downloaded file.
