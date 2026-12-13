@@ -417,6 +417,21 @@ describe("pinned version page", () => {
     expect(html).toContain("Live details for a/b are unavailable");
   });
 
+  it("builds metadata for an available skin", async () => {
+    api.getSkinDetail.mockResolvedValue({ ok: true, data: detail });
+    const metadata = await versionMetadata({
+      params: Promise.resolve({
+        owner: "clubanderson",
+        slug: "honey-amp",
+        version: "1.2.0",
+      }),
+    });
+    expect(metadata.title).toBe("Honey Amp 1.2.0");
+    expect(metadata.alternates?.canonical).toBe(
+      "/skins/clubanderson/honey-amp/v/1.2.0"
+    );
+  });
+
   it("builds unavailable metadata", async () => {
     api.getSkinDetail.mockResolvedValue(UNAVAILABLE);
     const metadata = await versionMetadata({

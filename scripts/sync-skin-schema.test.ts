@@ -151,6 +151,36 @@ describe("sync-skin-schema main()", () => {
     expect(exitSpy).not.toHaveBeenCalled();
   });
 
+  it("keeps the committed schema when the network fails", async () => {
+    const target = path.join(caseDir, "src", "lib", "skins", "schema.json");
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, '{"kept":true}\n');
+    globalThis.fetch = (async () => {
+      throw new Error("net down");
+    }) as typeof globalThis.fetch;
+    process.argv[1] = scriptPath;
+    vi.resetModules();
+    await import(scriptPath);
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(exitSpy).not.toHaveBeenCalled();
+    expect(fs.readFileSync(target, "utf8")).toBe('{"kept":true}\n');
+  });
+
+  it("keeps the committed schema when a non-Error value is thrown", async () => {
+    const target = path.join(caseDir, "src", "lib", "skins", "schema.json");
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, '{"kept":true}\n');
+    globalThis.fetch = (async () => {
+      // eslint-disable-next-line no-throw-literal
+      throw "net down";
+    }) as typeof globalThis.fetch;
+    process.argv[1] = scriptPath;
+    vi.resetModules();
+    await import(scriptPath);
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(exitSpy).not.toHaveBeenCalled();
+  });
+
   it("honours the HIVE_SKIN_REF override", async () => {
     stubFetch();
     process.env.HIVE_SKIN_REF = "v6.999.0";

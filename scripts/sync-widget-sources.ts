@@ -64,7 +64,22 @@ async function main(): Promise<void> {
   for (const name of WIDGET_NAMES) {
     const targetPath = path.join(TARGET_DIR, `${name}.widget.jsx`);
 
-    const response = await fetchWidget(name);
+    let response: FetchResult;
+    try {
+      response = await fetchWidget(name);
+    } catch (error) {
+      // Unreachable egress (a build environment without reliable network)
+      // must not fail a site build while the committed copy is present; the
+      // copy is current because CI runs the strict path. A missing local copy
+      // still fails the build.
+      if (fs.existsSync(targetPath)) {
+        console.warn(
+          `${name}.widget.jsx fetch failed (${error instanceof Error ? error.message : String(error)}); keeping the committed copy`
+        );
+        continue;
+      }
+      throw error;
+    }
     if (!response.ok) {
       if (response.status === 404) {
         // Do not serve a stale copy of a file that no longer exists upstream

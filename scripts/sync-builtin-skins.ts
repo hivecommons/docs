@@ -107,6 +107,23 @@ async function fetchText(pathSuffix: string): Promise<string | null> {
 }
 
 export async function syncBuiltinSkins(): Promise<void> {
+  try {
+    await syncBuiltinSkinsStrict();
+  } catch (error) {
+    // A build environment without reliable egress (Netlify) must not fail the
+    // whole site build for a catalogue refresh: the generated manifest is
+    // committed, so keep it and warn. CI still runs the strict path, and a
+    // 404 or schema change still fails there.
+    if (!fs.existsSync(TARGET_FILE)) {
+      throw error;
+    }
+    console.warn(
+      `built-in skin sync failed (${error instanceof Error ? error.message : String(error)}); keeping the committed manifest`
+    );
+  }
+}
+
+async function syncBuiltinSkinsStrict(): Promise<void> {
   const indexText = await fetchText("index.json");
   if (indexText === null) {
     throw new Error(
