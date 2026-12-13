@@ -106,6 +106,18 @@ describe("widget submission flow", () => {
     );
   });
 
+  it("switches between submission types and source modes", async () => {
+    render(createElement(SubmitFlow));
+    fireEvent.click(screen.getByLabelText(/skin \(json\)/i));
+    expect(await screen.findByLabelText("Skin file")).toBeTruthy();
+    fireEvent.click(screen.getByLabelText(/paste source/i));
+    expect(screen.getByLabelText("Skin JSON")).toBeTruthy();
+    fireEvent.click(screen.getByLabelText(/upload a file/i));
+    expect(screen.getByLabelText("Skin file")).toBeTruthy();
+    fireEvent.click(screen.getByLabelText(/übersicht widget/i));
+    expect(await screen.findByLabelText("Widget file")).toBeTruthy();
+  });
+
   it("refuses a source that bakes in a token", () => {
     const result = validateWidgetSource(
       VALID_SOURCE.replace(
