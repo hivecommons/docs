@@ -7,7 +7,7 @@
   },
   "scripts": {
     "dev": "next dev --turbopack",
-    "prebuild": "tsx scripts/run-sync-step.ts scripts/update-meeting-recordings.ts && tsx scripts/run-sync-step.ts scripts/sync-hive-docs.ts && tsx scripts/run-sync-step.ts scripts/sync-sibling-docs.ts && tsx scripts/run-sync-step.ts scripts/sync-skin-schema.ts && tsx scripts/run-sync-step.ts scripts/sync-widget-sources.ts && tsx scripts/generate-shared-config.ts",
+    "prebuild": "tsx scripts/run-sync-step.ts scripts/update-meeting-recordings.ts && tsx scripts/run-sync-step.ts scripts/sync-hive-docs.ts && tsx scripts/run-sync-step.ts scripts/sync-sibling-docs.ts && tsx scripts/run-sync-step.ts scripts/sync-skin-schema.ts && tsx scripts/run-sync-step.ts scripts/sync-widget-sources.ts && tsx scripts/run-sync-step.ts scripts/sync-builtin-skins.ts && tsx scripts/generate-shared-config.ts",
     "build": "next build",
     "start": "next start",
     "lint": "eslint src/ scripts/ netlify/",

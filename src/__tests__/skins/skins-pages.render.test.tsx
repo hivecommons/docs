@@ -42,6 +42,7 @@ vi.mock("next/navigation", () => ({
   notFound: vi.fn(() => {
     throw new Error("notFound");
   }),
+  useSearchParams: vi.fn(() => new URLSearchParams()),
 }));
 vi.mock("next/og", () => ({
   ImageResponse: class {
@@ -119,6 +120,29 @@ describe("skins layout", () => {
 });
 
 describe("gallery page", () => {
+  it("lists the built-in skins from the synced manifest", async () => {
+    api.listSkins.mockResolvedValue({
+      ok: true,
+      data: { items: [], total: 0, page: 0 },
+    });
+    const html = await render(
+      await GalleryPage({ searchParams: Promise.resolve({}) })
+    );
+    const manifest = await import("@/lib/skins/builtin.generated.json");
+    expect(html).toContain("Built-in skins");
+    expect(html).toContain("included in every hive");
+    // One card per synced built-in, named from the manifest id slug.
+    expect(html.match(/Built-in</g)?.length ?? 0).toBeGreaterThanOrEqual(
+      manifest.default.skins.length
+    );
+    for (const id of ["hive/basic-view", "hive/broadcast", "hive/first-time"]) {
+      expect(html).toContain(id);
+    }
+    expect(html).toContain(
+      `github.com/hivecommons/hive/tree/${manifest.default.ref}/src/pkg/dashboard/skin/launch`
+    );
+  });
+
   it("renders skins with ratings, votes and install counts", async () => {
     api.listSkins.mockResolvedValue({
       ok: true,
@@ -403,6 +427,35 @@ describe("pinned version page", () => {
       }),
     });
     expect(metadata.title).toBe("Skin unavailable");
+  });
+});
+
+describe("pinned version page", () => {
+  async function renderVersion(version: string): Promise<string> {
+    const VersionPage = (
+      await import("@/app/[locale]/skins/[owner]/[slug]/v/[version]/page")
+    ).default;
+    const element = await VersionPage({
+      params: Promise.resolve({
+        owner: "clubanderson",
+        slug: "honey-amp",
+        version,
+      }),
+    });
+    return renderToStaticMarkup(element);
+  }
+
+  it("renders the unavailable notice when the hub cannot be read", async () => {
+    api.getSkinDetail.mockResolvedValue(UNAVAILABLE);
+    api.getSkinReviews.mockResolvedValue({ ok: true, data: [] });
+    const html = await renderVersion("1.1.0");
+    expect(html).toContain("details for clubanderson/honey-amp are");
+  });
+
+  it("calls notFound for a version the skin does not publish", async () => {
+    api.getSkinDetail.mockResolvedValue({ ok: true, data: detail });
+    api.getSkinReviews.mockResolvedValue({ ok: true, data: [] });
+    await expect(renderVersion("9.9.9")).rejects.toThrow("notFound");
   });
 });
 
