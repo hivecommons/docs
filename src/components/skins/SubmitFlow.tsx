@@ -18,7 +18,7 @@ import { formatIssue, validateSkin } from "@/lib/skins/validate";
 import {
   validateWidgetSource,
   formatWidgetIssue,
-  buildWidgetIssueUrl,
+  buildWidgetIssueUrlResult,
   type WidgetValidationResult,
 } from "@/lib/skins/widget-validate";
 
@@ -183,13 +183,8 @@ export function SubmitFlow() {
   function submitWidget() {
     const title = `Widget submission: ${widgetName || "Untitled widget"}`;
     const body = buildWidgetIssueBody();
-    const url = buildWidgetIssueUrl({ title, body });
-
-    // Check if URL is too long (browser limit ~2MB, but GitHub may have lower limits)
-    // We'll be conservative and warn if body > 6000 chars
-    if (body.length > 6000) {
-      setSourceTooLong(true);
-    }
+    const { url, truncated } = buildWidgetIssueUrlResult({ title, body });
+    setSourceTooLong(truncated);
 
     setIssueUrl(url);
     setWidgetStep("submit");
@@ -220,8 +215,8 @@ export function SubmitFlow() {
         <p className="font-medium text-ink">Ready to submit</p>
         <p className="mt-2">
           Your widget passed validation. The next step opens a prefilled GitHub
-          issue on <code className="font-mono">hivecommons/hive</code> using the
-          widget submission template.
+          issue on <code className="font-mono">hivecommons/hive</code> with your
+          widget details filled in.
         </p>
         {sourceTooLong && (
           <p className="mt-2 text-honey text-sm">

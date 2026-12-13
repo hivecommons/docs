@@ -389,27 +389,63 @@ export function formatWidgetIssue(issue: WidgetValidationIssue): string {
   return `${issue.code} ${loc}: ${issue.message}${snippet}`;
 }
 
+const WIDGET_ISSUE_BASE = "https://github.com/hivecommons/hive/issues/new";
+const WIDGET_ISSUE_MAX_URL = 7900; // GitHub rejects URLs near 8000 chars
+const WIDGET_TRUNCATION_NOTE =
+  "---\n\n**[Source too long for URL, please attach the full .widget.jsx file in the issue after opening.]**";
+
+function hasOpenFence(text: string): boolean {
+  const fences = text.split("\n").filter(l => /^\s*```/.test(l)).length;
+  return fences % 2 === 1;
+}
+
+function composeWidgetIssueUrl(title: string, body: string): string {
+  const searchParams = new URLSearchParams();
+  searchParams.set("title", title);
+  searchParams.set("body", body);
+  return `${WIDGET_ISSUE_BASE}?${searchParams.toString()}`;
+}
+
 /**
- * Builds the GitHub new-issue URL for hivecommons/hive with the widget
- * submission template prefilled.
+ * Builds the GitHub new-issue URL for hivecommons/hive and reports whether
+ * the body was truncated to keep the whole encoded URL under GitHub's limit.
  */
+export function buildWidgetIssueUrlResult(params: {
+  title: string;
+  body: string;
+}): { url: string; truncated: boolean } {
+  const full = composeWidgetIssueUrl(params.title, params.body);
+  if (full.length <= WIDGET_ISSUE_MAX_URL) {
+    return { url: full, truncated: false };
+  }
+  const build = (len: number): string => {
+    let head = params.body.slice(0, len);
+    // Avoid splitting a surrogate pair
+    if (/[\uD800-\uDBFF]$/.test(head)) head = head.slice(0, -1);
+    const closer = hasOpenFence(head)
+      ? head.endsWith("\n")
+        ? "```"
+        : "\n```"
+      : "";
+    return composeWidgetIssueUrl(
+      params.title,
+      `${head}${closer}\n\n${WIDGET_TRUNCATION_NOTE}`
+    );
+  };
+  let lo = 0;
+  let hi = params.body.length;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    if (build(mid).length <= WIDGET_ISSUE_MAX_URL) lo = mid;
+    else hi = mid - 1;
+  }
+  return { url: build(lo), truncated: true };
+}
+
+/** Builds the GitHub new-issue URL for hivecommons/hive (no template). */
 export function buildWidgetIssueUrl(params: {
   title: string;
   body: string;
 }): string {
-  const base = "https://github.com/hivecommons/hive/issues/new";
-  const searchParams = new URLSearchParams();
-  searchParams.set("template", "widget_submission.yml");
-  searchParams.set("title", params.title);
-  // GitHub URL length limit is ~8000 chars for the whole URL.
-  // If body is too long, we'll truncate and add a note.
-  const maxBodyLength = 6000;
-  let body = params.body;
-  if (body.length > maxBodyLength) {
-    body =
-      body.slice(0, maxBodyLength) +
-      "\n\n---\n\n**[Source too long for URL — please attach the full .widget.jsx file in the issue after opening.]**";
-  }
-  searchParams.set("body", body);
-  return `${base}?${searchParams.toString()}`;
+  return buildWidgetIssueUrlResult(params).url;
 }
