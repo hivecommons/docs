@@ -11,12 +11,15 @@ or missing synced content, or broken navigation. The site is built by Netlify
 3. Decide whether the cause is site code in this repo or content synced at
    build time from a project repo (hive, hotshot, pluk, rationguard,
    promptargs, dibs, Crux, Spektacular). Every sync step in `prebuild` runs
-   through `scripts/run-sync-step.ts`, so a failed sync (an unreachable project
-   repo) **fails the build** — a red deploy may be caused by a broken sync
-   source, not only by site code. Only the meeting-recordings refresh always
-   falls back to committed data. `DOCS_SYNC_OPTIONAL=1` keeps committed
-   content but is local/offline only; CI and Netlify always use the strict
-   behavior.
+   through `scripts/run-sync-step.ts`. Netlify sets `DOCS_SYNC_OPTIONAL=1` in
+   `netlify.toml`, so on Netlify a failed sync (an unreachable project repo)
+   **does not fail the deploy**: the build keeps the committed copies and the
+   deploy goes green with that content. When the symptom is stale or missing
+   synced content, search the deploy log for
+   `DOCS_SYNC_OPTIONAL=1 so using committed content`, which names the sync
+   script that failed. CI's build (`.github/workflows/build.yml`) does not set
+   the flag, so there a failed sync fails the build. Only the
+   meeting-recordings refresh always falls back to committed data.
 4. Search the function logs for `search index skipped unreadable pages`
    (route `search`). Its `count` is how many distinct nav source files could
    not be read when the search index was built; those pages render as not

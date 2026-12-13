@@ -1,0 +1,1 @@
+- README, CONTRIBUTING and `runbooks/site-rollback.md` now say Netlify builds with `DOCS_SYNC_OPTIONAL=1` (a failed sync keeps the committed copies instead of failing the deploy), and the README lists `scripts/sync-builtin-skins.ts`.

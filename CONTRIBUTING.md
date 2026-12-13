@@ -81,7 +81,8 @@ User-visible changes also need a changelog fragment under `changelog.d/`
 `npm run build` fails if a doc-sync step in `prebuild` fails. When working
 offline, set `DOCS_SYNC_OPTIONAL=1` (for example
 `DOCS_SYNC_OPTIONAL=1 npm run build`) to keep the committed content instead.
-CI and Netlify always use the strict behavior.
+CI's build uses the strict behavior; Netlify sets `DOCS_SYNC_OPTIONAL=1` in
+`netlify.toml`, so production deploys keep the committed content when a fetch fails.
 Sync fetches time out after 30s by default; set `DOCS_SYNC_FETCH_TIMEOUT_MS`
 (milliseconds) to change that.
 
