@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 220" role="img" aria-label="Contributors widget preview">
+  <title>Contributors widget preview</title>
+  <rect width="320" height="220" rx="10" fill="#0f0f19"/>
+  <text x="14" y="24" fill="#8b949e" font-family="monospace" font-size="11" letter-spacing="1">CONTRIBUTORS</text>
+  <circle cx="252" cy="20" r="3" fill="#3fb950"/><text x="262" y="24" fill="#8b949e" font-family="monospace" font-size="10">live</text>
+  <g font-family="monospace">
+    <text x="14" y="56" fill="#e2e8f0" font-size="22" font-weight="bold">18</text><text x="14" y="70" fill="#8b949e" font-size="8">REG</text>
+    <text x="64" y="56" fill="#e2e8f0" font-size="22" font-weight="bold">5</text><text x="64" y="70" fill="#8b949e" font-size="8">ONLINE</text>
+    <text x="130" y="56" fill="#e2e8f0" font-size="22" font-weight="bold">1,127</text><text x="130" y="70" fill="#8b949e" font-size="8">PRS</text>
+    <line x1="14" y1="82" x2="306" y2="82" stroke="#242830"/>
+    <g font-size="9">
+      <text x="14" y="102" fill="#8b949e">contributor-a</text><rect x="150" y="95" width="120" height="6" rx="3" fill="#39d2c0"/><text x="280" y="102" fill="#e2e8f0">307</text>
+      <text x="14" y="122" fill="#8b949e">contributor-b</text><rect x="150" y="115" width="80" height="6" rx="3" fill="#39d2c0"/><text x="280" y="122" fill="#e2e8f0">201</text>
+      <text x="14" y="142" fill="#8b949e">contributor-c</text><rect x="150" y="135" width="66" height="6" rx="3" fill="#39d2c0"/><text x="280" y="142" fill="#e2e8f0">162</text>
+      <text x="14" y="162" fill="#8b949e">contributor-d</text><rect x="150" y="155" width="60" height="6" rx="3" fill="#39d2c0"/><text x="280" y="162" fill="#e2e8f0">153</text>
+      <text x="14" y="182" fill="#8b949e">contributor-e</text><rect x="150" y="175" width="35" height="6" rx="3" fill="#39d2c0"/><text x="280" y="182" fill="#e2e8f0">89</text>
+    </g>
+    <text x="14" y="205" fill="#8b949e" font-size="9">merges this week</text>
+  </g>
+</svg>

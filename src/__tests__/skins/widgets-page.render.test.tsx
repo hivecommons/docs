@@ -42,6 +42,46 @@ async function render(element: ReactNode): Promise<string> {
   return renderToStaticMarkup(element);
 }
 
+describe("widgets gallery assets", () => {
+  it("ships a preview file for every widget card", async () => {
+    const fs = await import("node:fs");
+    const path = await import("node:path");
+    const { fileURLToPath } = await import("node:url");
+    const root = path.resolve(
+      path.dirname(fileURLToPath(import.meta.url)),
+      "..",
+      "..",
+      ".."
+    );
+    for (const name of [
+      "hive-status",
+      "activity",
+      "cost",
+      "governor",
+      "contributors",
+      "customers",
+      "activity-detail",
+    ]) {
+      const preview = path.join(
+        root,
+        "public",
+        "skins",
+        "widgets",
+        `${name}.svg`
+      );
+      expect(fs.existsSync(preview)).toBe(true);
+      const source = path.join(
+        root,
+        "public",
+        "widgets",
+        "download",
+        `${name}.widget.jsx`
+      );
+      expect(fs.existsSync(source)).toBe(true);
+    }
+  });
+});
+
 describe("widgets gallery page", () => {
   it("lists every focused widget the hive ships", async () => {
     const html = await render(await WidgetsGalleryPage());
