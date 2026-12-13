@@ -332,6 +332,30 @@ describe("buildWidgetIssueUrl", () => {
     expect(fences % 2).toBe(0);
   });
 
+  it("closes a fence that is cut mid-line and one cut after a newline", () => {
+    for (const filler of ["x", "\n"]) {
+      const body = "```jsx\n" + filler.repeat(9000);
+      const { url, truncated } = buildWidgetIssueUrlResult({ title: "T", body });
+      expect(truncated).toBe(true);
+      expect(url.length).toBeLessThanOrEqual(7900);
+      const decoded = new URLSearchParams(url.split("?")[1]).get("body") ?? "";
+      const before = decoded.slice(0, decoded.indexOf("Source too long"));
+      expect(before).toContain("\n```\n");
+      const fences = before.split("\n").filter(l => l.startsWith("```")).length;
+      expect(fences % 2).toBe(0);
+    }
+  });
+
+  it("never splits a surrogate pair when truncating", () => {
+    const body = "\u{1F41D}".repeat(3000);
+    const { url, truncated } = buildWidgetIssueUrlResult({ title: "T", body });
+    expect(truncated).toBe(true);
+    expect(url.length).toBeLessThanOrEqual(7900);
+    const decoded = new URLSearchParams(url.split("?")[1]).get("body") ?? "";
+    expect(decoded).not.toContain("\uFFFD");
+    expect(decoded).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/);
+  });
+
   it("does not report truncation for a short body", () => {
     const { truncated } = buildWidgetIssueUrlResult({
       title: "T",
