@@ -847,6 +847,30 @@ describe("SubmitFlow — widget submission", () => {
     expect((link as HTMLAnchorElement).href).toContain("body=");
   });
 
+  it("falls back to placeholder title and body when name and description are blank", () => {
+    const textarea = setupWidgetPaste();
+    fireEvent.change(textarea, { target: { value: VALID_WIDGET_SOURCE } });
+    fireEvent.click(
+      screen.getByRole("button", { name: /Validate and continue to preview/ })
+    );
+    fireEvent.change(screen.getByLabelText("Widget name"), {
+      target: { value: "" },
+    });
+    fireEvent.change(screen.getByLabelText("Description"), {
+      target: { value: "" },
+    });
+    fireEvent.click(
+      screen.getByRole("button", { name: /Prepare GitHub issue/ })
+    );
+    const href = (
+      screen.getByRole("link", { name: /Open GitHub issue/ }) as HTMLAnchorElement
+    ).href;
+    const params = new URL(href).searchParams;
+    expect(params.get("title")).toBe("Widget submission: Untitled widget");
+    expect(params.get("body")).toContain("**Name:** (not provided)");
+    expect(params.get("body")).toContain("**Description:** (not provided)");
+  });
+
   it("warns when source is too long for URL", () => {
     const longSource = VALID_WIDGET_SOURCE + "\n" + "// x".repeat(2000);
     const textarea = setupWidgetPaste();
