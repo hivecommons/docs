@@ -1,0 +1,1 @@
+- Restored the five widget preview images the gallery links to, with a test that fails when any widget card's preview or download file is missing.
