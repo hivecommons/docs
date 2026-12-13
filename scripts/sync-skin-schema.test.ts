@@ -144,7 +144,7 @@ describe("sync-skin-schema main()", () => {
   });
 
   it("no-ops when argv has no script entry", async () => {
-    process.argv[1] = undefined;
+    delete (process.argv as unknown as Record<number, string>)[1];
     vi.resetModules();
     await import(scriptPath);
     await new Promise(resolve => setTimeout(resolve, 50));
