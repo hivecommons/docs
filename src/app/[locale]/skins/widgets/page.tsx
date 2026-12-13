@@ -185,20 +185,21 @@ export default function WidgetsGalleryPage() {
               <h3 className="text-xs font-medium text-ink-3 uppercase tracking-wider">
                 Get the widget
               </h3>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <Link
+                  href={`/widgets/download/${widget.id}.widget.jsx`}
+                  download
+                  className="bg-honey text-honey-ink rounded px-3 py-1.5 text-sm font-medium hover:bg-honey-deep transition-colors"
+                >
+                  Download .widget.jsx
+                </Link>
                 <Link
                   href={`${base}/${widget.id}.widget.jsx`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-sm text-honey hover:underline"
+                  className="border border-line rounded px-3 py-1.5 text-sm font-medium text-ink-2 hover:border-honey hover:text-honey transition-colors"
                 >
-                  Source on GitHub
-                </Link>
-                <Link
-                  href={`/widgets/download/${widget.id}.widget.jsx`}
-                  className="text-sm text-honey hover:underline"
-                >
-                  Download .widget.jsx
+                  Source on GitHub ↗
                 </Link>
               </div>
               <p className="text-xs text-ink-3">
