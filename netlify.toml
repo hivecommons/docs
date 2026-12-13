@@ -4,9 +4,9 @@
 [build]
   # Temporary: capture the failing stage's tail as the last output lines so the
 # deploy error message carries the real cause.
-command = "bash -c 'set -o pipefail; NEXT_PUBLIC_BRANCH=${BRANCH:-main} npm run build > /tmp/build.log 2>&1; rc=$?; if [ $rc -ne 0 ]; then echo "DIAG-BEGIN"; tail -n 30 /tmp/build.log; echo "DIAG-END"; exit $rc; fi' "
-  publish = ".next"
-
+command = '''
+bash -c 'set -o pipefail; NEXT_PUBLIC_BRANCH=${BRANCH:-main} npm run build > /tmp/build.log 2>&1; rc=$?; if [ $rc -ne 0 ]; then echo DIAG-BEGIN; tail -n 30 /tmp/build.log; echo DIAG-END; exit $rc; fi'
+'''
 [build.environment]
   NODE_VERSION = "22"
   # Deploys must not depend on build-time network: the schema, widget sources
@@ -69,9 +69,9 @@ command = "bash -c 'set -o pipefail; NEXT_PUBLIC_BRANCH=${BRANCH:-main} npm run 
 [context.branch-deploy]
   # Temporary: capture the failing stage's tail as the last output lines so the
 # deploy error message carries the real cause.
-command = "bash -c 'set -o pipefail; NEXT_PUBLIC_BRANCH=${BRANCH:-main} npm run build > /tmp/build.log 2>&1; rc=$?; if [ $rc -ne 0 ]; then echo "DIAG-BEGIN"; tail -n 30 /tmp/build.log; echo "DIAG-END"; exit $rc; fi' "
-
-# Redirect project root pages to their first content page
+command = '''
+bash -c 'set -o pipefail; NEXT_PUBLIC_BRANCH=${BRANCH:-main} npm run build > /tmp/build.log 2>&1; rc=$?; if [ $rc -ne 0 ]; then echo DIAG-BEGIN; tail -n 30 /tmp/build.log; echo DIAG-END; exit $rc; fi'
+'''
 [[redirects]]
   from = "/docs/hive/overview/intro"
   to = "/docs/hive/overview/introduction"
