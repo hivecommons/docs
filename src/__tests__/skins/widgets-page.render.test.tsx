@@ -116,7 +116,7 @@ describe("widgets gallery page", () => {
     expect(html).toContain(
       `href="https://github.com/hivecommons/hive/blob/${HIVE_WIDGET_PINNED_REF}/dashboard/ubersicht/hive-status.widget.jsx"`
     );
-    expect(html).toContain("Source on GitHub");
+    expect(html).toContain("Source ↗");
     expect(html).toContain('target="_blank"');
     expect(html).toContain('rel="noopener noreferrer"');
   });
@@ -124,7 +124,7 @@ describe("widgets gallery page", () => {
   it("renders a download link to the site-hosted widget file", async () => {
     const html = await render(await WidgetsGalleryPage());
     expect(html).toContain('href="/widgets/download/hive-status.widget.jsx"');
-    expect(html).toContain("Download .widget.jsx");
+    expect(html).toContain("Download ↓");
   });
 
   it("talks the reader through connecting a widget to their hive", async () => {

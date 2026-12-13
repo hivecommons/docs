@@ -1,0 +1,1 @@
+- Toned down the widget card call to action: download is a quiet outlined button and the source is a plain link, rather than a bright filled button.
