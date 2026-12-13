@@ -167,83 +167,90 @@ describe("sync-hive-docs main()", () => {
     expect(fs.existsSync(path.join(caseDir, "docs"))).toBe(false);
   });
 
-  it("writes every synced page under docs/content/hive with the canonical header", async () => {
-    stubFetch(url => `# ${sourceOf(url)}\n`);
+  // The rename assertions distinguish README.md from readme.md, which a
+  // case-insensitive filesystem (the macOS default) cannot represent.
+  it.skipIf(process.platform === "darwin")(
+    "writes every synced page under docs/content/hive with the canonical header",
+    async () => {
+      stubFetch(url => `# ${sourceOf(url)}\n`);
 
-    const { out, err } = await runSync();
+      const { out, err } = await runSync();
 
-    expect(err).toBe("");
-    expect(exitSpy).not.toHaveBeenCalled();
+      expect(err).toBe("");
+      expect(exitSpy).not.toHaveBeenCalled();
 
-    // Every fetch targets the default owner/repo under src/docs, on the
-    // default branch unless the entry pins its own `ref`.
-    expect(fetched.length).toBeGreaterThan(30);
-    const refs = new Map<string, string>(
-      (filesData as Array<{ source: string; ref?: string }>).map(f => [
-        f.source,
-        f.ref ?? "v5",
-      ])
-    );
-    for (const u of fetched) {
-      expect(u).toBe(
-        `https://raw.githubusercontent.com/hivecommons/hive/${refs.get(sourceOf(u))}/src/docs/${sourceOf(u)}`
+      // Every fetch targets the default owner/repo under src/docs, on the
+      // default branch unless the entry pins its own `ref`.
+      expect(fetched.length).toBeGreaterThan(30);
+      const refs = new Map<string, string>(
+        (filesData as Array<{ source: string; ref?: string }>).map(f => [
+          f.source,
+          f.ref ?? "v5",
+        ])
       );
+      for (const u of fetched) {
+        expect(u).toBe(
+          `https://raw.githubusercontent.com/hivecommons/hive/${refs.get(sourceOf(u))}/src/docs/${sourceOf(u)}`
+        );
+      }
+      expect(new Set(fetched).size).toBe(fetched.length);
+
+      // Explicit `target` renames and nested directories are honoured.
+      expect(fs.existsSync(outPath("readme.md"))).toBe(true);
+      expect(fs.existsSync(outPath("README.md"))).toBe(false);
+      expect(fs.existsSync(outPath("backup-dr.md"))).toBe(true);
+      expect(fs.existsSync(outPath("backup-restore.md"))).toBe(false);
+      expect(fs.existsSync(outPath("adr/readme.md"))).toBe(true);
+      expect(
+        fs.existsSync(outPath("integrations/work-source-providers.md"))
+      ).toBe(true);
+      for (const sub of [
+        "dashboard-sections/overview-and-metrics.md",
+        "dashboard-sections/workflow-and-agents.md",
+        "dashboard-sections/activity-monitor.md",
+        "labels-and-control-signals/reference.md",
+        "labels-and-control-signals/stage-labels.md",
+        "labels-and-control-signals/glossary-and-operations.md",
+      ]) {
+        expect(fs.existsSync(outPath(sub))).toBe(true);
+      }
+
+      // One output file per fetched source.
+      const written = fs
+        .readdirSync(outPath(""), { recursive: true, withFileTypes: true })
+        .filter(d => d.isFile()).length;
+      expect(written).toBe(fetched.length);
+
+      const readme = readOut("readme.md");
+      expect(
+        readme.startsWith(
+          "> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/README.md) during the docs build."
+        )
+      ).toBe(true);
+      expect(readme).toContain(
+        "Edit the canonical source in the Hive repository.\n\n# README.md\n"
+      );
+
+      const securityGuide = readOut("securing-your-hive.md");
+      expect(securityGuide).toContain(
+        "/blob/v5/src/docs/securing-your-hive.md)"
+      );
+      expect(securityGuide).toContain("# securing-your-hive.md\n");
+
+      const backup = readOut("backup-dr.md");
+      expect(backup).toContain("/blob/v5/src/docs/backup-restore.md)");
+      expect(backup).toContain("# backup-restore.md\n");
+
+      expect(out).toContain("synced README.md -> docs/content/hive/readme.md");
+      expect(out).toContain(
+        "synced backup-restore.md -> docs/content/hive/backup-dr.md"
+      );
+      expect(out).toContain(
+        "synced adr/README.md -> docs/content/hive/adr/readme.md"
+      );
+      expect(out.match(/^synced /gm)?.length).toBe(fetched.length);
     }
-    expect(new Set(fetched).size).toBe(fetched.length);
-
-    // Explicit `target` renames and nested directories are honoured.
-    expect(fs.existsSync(outPath("readme.md"))).toBe(true);
-    expect(fs.existsSync(outPath("README.md"))).toBe(false);
-    expect(fs.existsSync(outPath("backup-dr.md"))).toBe(true);
-    expect(fs.existsSync(outPath("backup-restore.md"))).toBe(false);
-    expect(fs.existsSync(outPath("adr/readme.md"))).toBe(true);
-    expect(
-      fs.existsSync(outPath("integrations/work-source-providers.md"))
-    ).toBe(true);
-    for (const sub of [
-      "dashboard-sections/overview-and-metrics.md",
-      "dashboard-sections/workflow-and-agents.md",
-      "dashboard-sections/activity-monitor.md",
-      "labels-and-control-signals/reference.md",
-      "labels-and-control-signals/stage-labels.md",
-      "labels-and-control-signals/glossary-and-operations.md",
-    ]) {
-      expect(fs.existsSync(outPath(sub))).toBe(true);
-    }
-
-    // One output file per fetched source.
-    const written = fs
-      .readdirSync(outPath(""), { recursive: true, withFileTypes: true })
-      .filter(d => d.isFile()).length;
-    expect(written).toBe(fetched.length);
-
-    const readme = readOut("readme.md");
-    expect(
-      readme.startsWith(
-        "> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/README.md) during the docs build."
-      )
-    ).toBe(true);
-    expect(readme).toContain(
-      "Edit the canonical source in the Hive repository.\n\n# README.md\n"
-    );
-
-    const securityGuide = readOut("securing-your-hive.md");
-    expect(securityGuide).toContain("/blob/v5/src/docs/securing-your-hive.md)");
-    expect(securityGuide).toContain("# securing-your-hive.md\n");
-
-    const backup = readOut("backup-dr.md");
-    expect(backup).toContain("/blob/v5/src/docs/backup-restore.md)");
-    expect(backup).toContain("# backup-restore.md\n");
-
-    expect(out).toContain("synced README.md -> docs/content/hive/readme.md");
-    expect(out).toContain(
-      "synced backup-restore.md -> docs/content/hive/backup-dr.md"
-    );
-    expect(out).toContain(
-      "synced adr/README.md -> docs/content/hive/adr/readme.md"
-    );
-    expect(out.match(/^synced /gm)?.length).toBe(fetched.length);
-  });
+  );
 
   it("rewrites GitHub-relative links, scrubs legacy branding and normalises fences", async () => {
     stubFetch(url => {

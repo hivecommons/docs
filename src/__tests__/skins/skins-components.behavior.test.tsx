@@ -70,6 +70,20 @@ afterEach(() => {
   cleanup();
 });
 
+describe("TierBadge", () => {
+  it("falls back to the raw tier label for an unknown tier", async () => {
+    const { TierBadge } = await import("@/components/skins/SkinCard");
+    render(<TierBadge tier="experimental" />);
+    expect(screen.getByText("experimental")).toBeTruthy();
+  });
+
+  it("uses the featured styling for built-in tiers", async () => {
+    const { TierBadge } = await import("@/components/skins/SkinCard");
+    render(<TierBadge tier="built-in" />);
+    expect(screen.getByText(/built-in/i).className).toContain("bg-honey");
+  });
+});
+
 describe("galleryUrl", () => {
   it("drops defaults and keeps real filters", () => {
     expect(galleryUrl(EMPTY_FILTERS)).toBe("/skins");

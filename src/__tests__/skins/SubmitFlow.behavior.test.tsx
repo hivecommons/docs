@@ -108,14 +108,16 @@ describe("widget submission flow", () => {
 
   it("switches between submission types and source modes", async () => {
     render(createElement(SubmitFlow));
+    // Skin is the default; switch away and back so both radios' change
+    // handlers fire (clicking the already-checked radio emits nothing).
+    fireEvent.click(screen.getByLabelText(/übersicht widget/i));
+    expect(await screen.findByLabelText("Widget file")).toBeTruthy();
     fireEvent.click(screen.getByLabelText(/skin \(json\)/i));
     expect(await screen.findByLabelText("Skin file")).toBeTruthy();
     fireEvent.click(screen.getByLabelText(/paste source/i));
     expect(screen.getByLabelText("Skin JSON")).toBeTruthy();
     fireEvent.click(screen.getByLabelText(/upload a file/i));
     expect(screen.getByLabelText("Skin file")).toBeTruthy();
-    fireEvent.click(screen.getByLabelText(/übersicht widget/i));
-    expect(await screen.findByLabelText("Widget file")).toBeTruthy();
   });
 
   it("refuses a source that bakes in a token", () => {

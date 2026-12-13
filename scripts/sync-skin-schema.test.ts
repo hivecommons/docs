@@ -143,6 +143,14 @@ describe("sync-skin-schema main()", () => {
     );
   });
 
+  it("no-ops when argv has no script entry", async () => {
+    process.argv[1] = undefined;
+    vi.resetModules();
+    await import(scriptPath);
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(exitSpy).not.toHaveBeenCalled();
+  });
+
   it("honours the HIVE_SKIN_REF override", async () => {
     stubFetch();
     process.env.HIVE_SKIN_REF = "v6.999.0";

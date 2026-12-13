@@ -430,6 +430,35 @@ describe("pinned version page", () => {
   });
 });
 
+describe("pinned version page", () => {
+  async function renderVersion(version: string): Promise<string> {
+    const VersionPage = (
+      await import("@/app/[locale]/skins/[owner]/[slug]/v/[version]/page")
+    ).default;
+    const element = await VersionPage({
+      params: Promise.resolve({
+        owner: "clubanderson",
+        slug: "honey-amp",
+        version,
+      }),
+    });
+    return renderToStaticMarkup(element);
+  }
+
+  it("renders the unavailable notice when the hub cannot be read", async () => {
+    api.getSkinDetail.mockResolvedValue(UNAVAILABLE);
+    api.getSkinReviews.mockResolvedValue({ ok: true, data: [] });
+    const html = await renderVersion("1.1.0");
+    expect(html).toContain("details for clubanderson/honey-amp are");
+  });
+
+  it("calls notFound for a version the skin does not publish", async () => {
+    api.getSkinDetail.mockResolvedValue({ ok: true, data: detail });
+    api.getSkinReviews.mockResolvedValue({ ok: true, data: [] });
+    await expect(renderVersion("9.9.9")).rejects.toThrow("notFound");
+  });
+});
+
 describe("opengraph image", () => {
   it("renders a card with the skin's name and rating", async () => {
     api.getSkinDetail.mockResolvedValue({ ok: true, data: detail });
