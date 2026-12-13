@@ -127,6 +127,17 @@ describe("widgets gallery page", () => {
     expect(html).toContain("Download .widget.jsx");
   });
 
+  it("talks the reader through connecting a widget to their hive", async () => {
+    const html = await render(await WidgetsGalleryPage());
+    expect(html).toContain("Connect a widget to your hive");
+    expect(html).toContain("const HIVE_URL");
+    expect(html).toContain("const WIDGET_TOKEN");
+    expect(html).toContain("Settings → Widgets → Export token");
+    expect(html).toContain("https://hosted-yourhive.hive.hivecommons.dev");
+    expect(html).toContain("read-only");
+    expect(html).toContain("can be revoked");
+  });
+
   it("renders install notes with Übersicht path and token instructions", async () => {
     const html = await render(await WidgetsGalleryPage());
     expect(html).toContain("Install:");

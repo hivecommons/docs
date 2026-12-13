@@ -99,6 +99,62 @@ export default function WidgetsGalleryPage() {
         </div>
       </div>
 
+      {/* Connect guide: the one thing every widget needs from a hive. */}
+      <section
+        aria-labelledby="connect-widget"
+        className="border border-line rounded-lg bg-bg-2 p-4 flex flex-col gap-3"
+      >
+        <h2 id="connect-widget" className="font-medium">
+          Connect a widget to your hive
+        </h2>
+        <p className="text-sm text-ink-2 max-w-3xl">
+          A widget shows nothing until it knows which hive to read and holds a
+          read-only token for it. Every widget file has two constants at the top
+          for exactly this:
+        </p>
+        <ol className="text-sm text-ink-2 flex flex-col gap-2 list-decimal pl-5 max-w-3xl">
+          <li>
+            <strong>Find your hive URL.</strong> It is the address of your hive
+            dashboard — the URL you open in the browser, e.g.{" "}
+            <code className="font-mono text-xs">
+              https://hosted-yourhive.hive.hivecommons.dev
+            </code>{" "}
+            for a hosted hive, or{" "}
+            <code className="font-mono text-xs">http://localhost:8080</code> for
+            a local one.
+          </li>
+          <li>
+            <strong>Export a widget token.</strong> In that hive dashboard open{" "}
+            <strong>Settings → Widgets → Export token</strong>. The token is
+            read-only, shows once, and can be revoked there at any time (mint a
+            new one if you lose it).
+          </li>
+          <li>
+            <strong>Set both constants.</strong> Open the downloaded{" "}
+            <code className="font-mono text-xs">.widget.jsx</code> in any editor
+            and fill in{" "}
+            <code className="font-mono text-xs">
+              const HIVE_URL = &quot;https://your-hive-address&quot;;
+            </code>{" "}
+            and{" "}
+            <code className="font-mono text-xs">
+              const WIDGET_TOKEN = &quot;hwt_...&quot;;
+            </code>
+          </li>
+          <li>
+            <strong>Save.</strong> Übersicht reloads the widget automatically;
+            it polls on its own interval after that. If a widget still shows no
+            data, it prints the HTTP status and the same steps — an expired
+            token is the usual cause.
+          </li>
+        </ol>
+        <p className="text-xs text-ink-3">
+          The token only admits read-only widget endpoints on that one hive — it
+          cannot mutate anything and never appears in URLs or logs beyond its
+          export.
+        </p>
+      </section>
+
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {WIDGETS.map(widget => (
           <article
@@ -129,20 +185,21 @@ export default function WidgetsGalleryPage() {
               <h3 className="text-xs font-medium text-ink-3 uppercase tracking-wider">
                 Get the widget
               </h3>
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <Link
+                  href={`/widgets/download/${widget.id}.widget.jsx`}
+                  download
+                  className="bg-honey text-honey-ink rounded px-3 py-1.5 text-sm font-medium hover:bg-honey-deep transition-colors"
+                >
+                  Download .widget.jsx
+                </Link>
                 <Link
                   href={`${base}/${widget.id}.widget.jsx`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-sm text-honey hover:underline"
+                  className="border border-line rounded px-3 py-1.5 text-sm font-medium text-ink-2 hover:border-honey hover:text-honey transition-colors"
                 >
-                  Source on GitHub
-                </Link>
-                <Link
-                  href={`/widgets/download/${widget.id}.widget.jsx`}
-                  className="text-sm text-honey hover:underline"
-                >
-                  Download .widget.jsx
+                  Source on GitHub ↗
                 </Link>
               </div>
               <p className="text-xs text-ink-3">
