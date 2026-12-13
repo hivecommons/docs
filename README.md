@@ -48,13 +48,20 @@ Hive, hotshot, pluk, rationguard, promptargs, dibs, Crux, and Spektacular docs a
   [`/skins/widgets`](https://docs.hivecommons.dev/skins/widgets). It uses the same pinned ref as the skin schema
   (`src/lib/skins/source-ref.ts`); override a run with `HIVE_WIDGET_REF`. Any widget missing (404) at that ref has its
   stale copy removed and fails the sync, because the gallery links to every widget. A non-404 fetch error also fails it, and as with the other sync steps `DOCS_SYNC_OPTIONAL=1` keeps the committed copies for offline local work.
+- `scripts/sync-builtin-skins.ts` reads the built-in skin index and each skin's compiled CSS from the hive repo at the
+  same pinned ref and writes the catalogue (palette swatch and font stack per skin) to
+  `src/lib/skins/builtin.generated.json` for the "Built-in skins" section of [`/skins`](https://docs.hivecommons.dev/skins).
+  Override a run with `HIVE_BUILTIN_REF`. Like the schema and widget copies, the manifest is committed.
 
 Edit the canonical source in the project repository — not the synced copies under
-`docs/content/`. If a sync source is unreachable at build time, the build fails so
-stale content is never deployed silently. For offline local work, set
-`DOCS_SYNC_OPTIONAL=1` to keep the committed copies instead (CI and Netlify always use
-the strict behavior). Only the meeting-recordings refresh always falls back to its
-committed data.
+`docs/content/`. By default, if a sync source is unreachable at build time, the build
+fails. `DOCS_SYNC_OPTIONAL=1` keeps the committed copies instead and prints a warning
+(`<script> failed (exit N); DOCS_SYNC_OPTIONAL=1 so using committed content`). CI's
+build (`.github/workflows/build.yml`) uses the strict behavior. Netlify sets
+`DOCS_SYNC_OPTIONAL=1` in `netlify.toml`, so a deploy does not depend on build-time
+network: when a fetch fails on the build worker, the deploy succeeds and serves the
+committed copies. Use the flag yourself for offline local work. Only the
+meeting-recordings refresh always falls back to its committed data.
 
 ## Development
 
