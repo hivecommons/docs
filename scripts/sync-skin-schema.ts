@@ -67,6 +67,15 @@ const isDirectRun =
 
 if (isDirectRun) {
   main().catch(error => {
+    // A build environment without reliable egress must not fail the site
+    // build for a schema refresh: the schema is committed and CI keeps it
+    // current. Anything missing locally still fails.
+    if (fs.existsSync(TARGET)) {
+      console.warn(
+        `skin schema sync failed (${error instanceof Error ? error.message : String(error)}); keeping the committed schema`
+      );
+      return;
+    }
     console.error(error);
     process.exit(1);
   });

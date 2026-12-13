@@ -44,6 +44,7 @@ let cwdSpy: ReturnType<typeof vi.spyOn>;
 let exitSpy: ReturnType<typeof vi.spyOn>;
 let logSpy: ReturnType<typeof vi.spyOn>;
 let errSpy: ReturnType<typeof vi.spyOn>;
+let warnSpy: ReturnType<typeof vi.spyOn>;
 let origArgv1: string | undefined;
 let origFetch: typeof globalThis.fetch;
 let statusForFile: Record<string, number>;
@@ -71,7 +72,9 @@ async function runScript(): Promise<void> {
   await vi.waitFor(
     () => {
       const done =
-        exitSpy.mock.calls.length > 0 || logSpy.mock.calls.length > 0;
+        exitSpy.mock.calls.length > 0 ||
+        logSpy.mock.calls.length > 0 ||
+        warnSpy.mock.calls.length > 0;
       if (!done) throw new Error("sync still running");
     },
     { timeout: 5_000, interval: 5 }
@@ -102,7 +105,7 @@ beforeEach(() => {
     .spyOn(process, "exit")
     .mockImplementation((() => undefined) as never);
   logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-  vi.spyOn(console, "warn").mockImplementation(() => {});
+  warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
   errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
   origArgv1 = process.argv[1];
   origFetch = globalThis.fetch;
@@ -117,6 +120,7 @@ afterEach(() => {
   cwdSpy.mockRestore();
   exitSpy.mockRestore();
   logSpy.mockRestore();
+  warnSpy.mockRestore();
   errSpy.mockRestore();
   if (origArgv1 === undefined) {
     delete (process.argv as unknown as Record<number, string>)[1];
@@ -237,6 +241,30 @@ describe("sync-builtin-skins main()", () => {
     vi.resetModules();
     await import(scriptPath);
     await new Promise(resolve => setTimeout(resolve, 50));
+    expect(exitSpy).not.toHaveBeenCalled();
+  });
+
+  it("keeps the committed manifest when the network fails", async () => {
+    fs.mkdirSync(path.dirname(generatedPath()), { recursive: true });
+    fs.writeFileSync(generatedPath(), '{"ref":"x","skins":[]}\n');
+    globalThis.fetch = (async () => {
+      throw new Error("net down");
+    }) as typeof globalThis.fetch;
+    await runScript();
+    expect(exitSpy).not.toHaveBeenCalled();
+    expect(fs.readFileSync(generatedPath(), "utf8")).toBe(
+      '{"ref":"x","skins":[]}\n'
+    );
+  });
+
+  it("keeps the committed manifest when a non-Error value is thrown", async () => {
+    fs.mkdirSync(path.dirname(generatedPath()), { recursive: true });
+    fs.writeFileSync(generatedPath(), '{"ref":"x","skins":[]}\n');
+    globalThis.fetch = (async () => {
+      // eslint-disable-next-line no-throw-literal
+      throw "net down";
+    }) as typeof globalThis.fetch;
+    await runScript();
     expect(exitSpy).not.toHaveBeenCalled();
   });
 

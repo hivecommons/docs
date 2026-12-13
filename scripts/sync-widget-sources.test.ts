@@ -75,11 +75,16 @@ async function runScript(): Promise<void> {
   await vi.waitFor(
     () => {
       const done =
-        exitSpy.mock.calls.length > 0 || logSpy.mock.calls.length > 0;
+        exitSpy.mock.calls.length > 0 ||
+        logSpy.mock.calls.length > 0 ||
+        warnSpy.mock.calls.length > 0;
       if (!done) throw new Error("sync still running");
     },
     { timeout: 5_000, interval: 5 }
   );
+  // Let the remaining loop iterations settle against this test's mocks, so a
+  // pending exit cannot land in a later test after the mocks are restored.
+  await new Promise(resolve => setTimeout(resolve, 250));
 }
 
 function logs(): string {
@@ -191,6 +196,14 @@ describe("sync-widget-sources main()", () => {
     fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, "hive-status.widget.jsx"), "// stale\n");
     await runScript();
+    await vi.waitFor(
+      () => {
+        if (exitSpy.mock.calls.length === 0) {
+          throw new Error("exit not yet called");
+        }
+      },
+      { timeout: 5_000, interval: 10 }
+    );
     expect(exitSpy).toHaveBeenCalledWith(1);
     const errOutput = errSpy.mock.calls
       .map((call: unknown[]) => call.map(String).join(" "))
@@ -207,6 +220,14 @@ describe("sync-widget-sources main()", () => {
     }
     stubFetch();
     await runScript();
+    await vi.waitFor(
+      () => {
+        if (exitSpy.mock.calls.length === 0) {
+          throw new Error("exit not yet called");
+        }
+      },
+      { timeout: 5_000, interval: 10 }
+    );
     expect(exitSpy).toHaveBeenCalledWith(1);
     const output = errSpy.mock.calls
       .map((call: unknown[]) => call.map(String).join(" "))
@@ -221,6 +242,22 @@ describe("sync-widget-sources main()", () => {
     await import(scriptPath);
     await new Promise(resolve => setTimeout(resolve, 50));
     expect(exitSpy).not.toHaveBeenCalled();
+  });
+
+  it("keeps committed copies when the network fails", async () => {
+    const dir = path.join(caseDir, "public", "widgets", "download");
+    fs.mkdirSync(dir, { recursive: true });
+    for (const name of WIDGET_NAMES) {
+      fs.writeFileSync(path.join(dir, `${name}.widget.jsx`), "// kept\n");
+    }
+    globalThis.fetch = (async () => {
+      throw new Error("net down");
+    }) as typeof globalThis.fetch;
+    await runScript();
+    expect(exitSpy).not.toHaveBeenCalled();
+    expect(fs.readFileSync(path.join(dir, "activity.widget.jsx"), "utf8")).toBe(
+      "// kept\n"
+    );
   });
 
   it("does nothing when imported outside a direct run", async () => {
