@@ -2,12 +2,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
 
-import { HIVE_WIDGET_PINNED_REF } from "@/lib/skins/source-ref";
+import {
+  HIVE_LINUX_WIDGET_PINNED_REF,
+  HIVE_WIDGET_PINNED_REF,
+} from "@/lib/skins/source-ref";
 
 export const metadata: Metadata = {
   title: "Hive desktop widgets",
   description:
-    "An Übersicht widget for macOS that shows live hive status. The widget reads live data from your hive via a widget token.",
+    "Seven read-only Hive widgets for macOS (Übersicht), GNOME Shell 45+ and KDE Plasma 6. Each reads live data from your hive with a read-only widget token or key.",
   alternates: { canonical: "/skins/widgets" },
 };
 
@@ -16,68 +19,122 @@ const WIDGETS = [
     id: "hive-status",
     name: "Hive status",
     description:
-      "Live hive status on your desktop: fleet health and recent activity at a glance.",
+      "Agent states and the governor readouts: mode, queue, next kick and budget. The Linux build is smaller than the macOS one and reads only the summary and governor panels.",
     preview: "/skins/widgets/hive-status.svg",
   },
   {
     id: "activity",
     name: "Activity",
     description:
-      "Focused panel: recent runs, PRs and issues the hive opened, and the merges it landed, with a compact merge sparkline.",
+      "Focused panel: the merges, PRs and issues the hive landed or opened, a merge sparkline and the latest runs.",
     preview: "/skins/widgets/activity.svg",
   },
   {
     id: "cost",
     name: "Cost",
     description:
-      "Current spend and projected monthly cost from your hive's governor, with a trend sparkline.",
+      "Spend now, this hour, today and this week, the budget bar with its projection, a spend sparkline and the remaining-usage horseshoes.",
     preview: "/skins/widgets/cost.svg",
   },
   {
     id: "governor",
     name: "Governor",
     description:
-      "Governor status: current mode, budget remaining, and recent scaling decisions.",
+      "Governor status and mode, the backlog/issues split, queue, next kick, budget, usage horseshoes and paused lanes.",
     preview: "/skins/widgets/governor.svg",
   },
   {
     id: "contributors",
     name: "Contributors",
     description:
-      "Top contributors this week with avatar, merge count and a sparkline.",
+      "Registered, online, active and PR counters, plus the top contributors by PRs.",
     preview: "/skins/widgets/contributors.svg",
   },
   {
     id: "activity-detail",
     name: "Activity detail",
     description:
-      "The full activity monitor on your desktop: every item's lane with a chevron progression and lane age, and a needs-you count up front.",
+      "Every open item's lane with its chevron progression, needs-human chip and age, behind a needs-you count.",
     preview: "/skins/widgets/activity-detail.svg",
   },
   {
     id: "customers",
     name: "Customers",
     description:
-      "Customer-facing metrics: active spokes, recent deployments, and SLO status.",
+      "Derived aggregates only, labelled as such: total and 30-day growth, new and active counts, a sparkline and engagement levels.",
     preview: "/skins/widgets/customers.svg",
   },
 ] as const;
 
+/**
+ * The three desktop hosts. The same seven widgets ship for each; only the
+ * install surface differs. The install, token and update facts below are
+ * taken from the hive's src/docs/linux-desktop-widgets.md and the Linux widget
+ * export (src/pkg/dashboard/linuxwidget) at HIVE_LINUX_WIDGET_PINNED_REF.
+ */
+const HOSTS = [
+  {
+    id: "macos",
+    name: "macOS",
+    runtime: "Übersicht",
+    requirement:
+      "The Übersicht app. The widget runs in its JavaScriptCore engine.",
+    summary: "A .widget.jsx file you drop into Übersicht's widgets folder.",
+  },
+  {
+    id: "gnome",
+    name: "Linux",
+    runtime: "GNOME Shell",
+    requirement:
+      "GNOME Shell 45 to 50. Each widget is an extension, no extra app.",
+    summary:
+      "An extension that lives in the top bar as a dot and one headline.",
+  },
+  {
+    id: "plasma",
+    name: "Linux",
+    runtime: "KDE Plasma",
+    requirement: "KDE Plasma 6.0 or later, with kpackagetool6 on PATH.",
+    summary:
+      "A plasmoid that shows the full card on the desktop and a dot in a panel.",
+  },
+] as const;
+
 export default function WidgetsGalleryPage() {
-  const base = `https://github.com/hivecommons/hive/blob/${HIVE_WIDGET_PINNED_REF}/dashboard/ubersicht`;
+  const ubersicht = `https://github.com/hivecommons/hive/blob/${HIVE_WIDGET_PINNED_REF}/dashboard/ubersicht`;
+  const linux = `https://github.com/hivecommons/hive/blob/${HIVE_LINUX_WIDGET_PINNED_REF}/dashboard/linux`;
+  const linuxTree = `https://github.com/hivecommons/hive/tree/${HIVE_LINUX_WIDGET_PINNED_REF}/dashboard/linux`;
 
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-col gap-2">
         <h1 className="text-2xl font-semibold">Desktop widgets</h1>
         <p className="text-sm text-ink-2 max-w-2xl">
-          An Übersicht widget for macOS that surfaces live hive data on your
-          desktop. The widget authenticates with a widget token exported from
-          your hive (Settings → Widgets → Export token). The server side is
-          required — the widget fetches JSON from your hive's widget API and
-          renders locally via Übersicht's JavaScriptCore engine.
+          Seven read-only widgets that put live hive data on your desktop. The
+          same seven ship for three hosts: <strong>macOS</strong> through
+          Übersicht, <strong>GNOME Shell 45+</strong> as top-bar extensions and{" "}
+          <strong>KDE Plasma 6</strong> as plasmoids. Every host reads the
+          hive&apos;s read-only widget endpoints and cannot change anything on
+          the hive.
         </p>
       </header>
+
+      {/* Host selector: pick a desktop before the install steps. */}
+      <nav aria-label="Desktop hosts" className="grid gap-3 sm:grid-cols-3">
+        {HOSTS.map(host => (
+          <a
+            key={host.id}
+            href={`#${host.id}`}
+            className="border border-line rounded-lg bg-bg-2 p-4 flex flex-col gap-1 hover:border-honey transition-colors"
+          >
+            <span className="text-xs font-medium text-ink-3 uppercase tracking-wider">
+              {host.name}
+            </span>
+            <span className="font-medium">{host.runtime}</span>
+            <span className="text-xs text-ink-3">{host.summary}</span>
+          </a>
+        ))}
+      </nav>
 
       {/* Submit widget CTA */}
       <div className="border border-line rounded-lg bg-bg-2 p-4">
@@ -85,9 +142,10 @@ export default function WidgetsGalleryPage() {
           <div>
             <h2 className="font-medium">Have a widget to share?</h2>
             <p className="text-sm text-ink-2 mt-1">
-              Submit your Übersicht widget for inclusion in the gallery. It will
-              be reviewed by maintainers and, if accepted, landed via the synced
-              gallery pipeline.
+              Submit a widget for the gallery. macOS Übersicht widgets
+              (.widget.jsx) are accepted today; a maintainer reviews the
+              submission and, if accepted, lands it through the synced gallery
+              pipeline.
             </p>
           </div>
           <Link
@@ -109,49 +167,330 @@ export default function WidgetsGalleryPage() {
         </h2>
         <p className="text-sm text-ink-2 max-w-3xl">
           A widget shows nothing until it knows which hive to read and holds a
-          read-only token for it. Every widget file has two constants at the top
-          for exactly this:
+          read-only credential for it. The hive URL is always the address of
+          your dashboard:{" "}
+          <code className="font-mono text-xs">
+            https://hosted-yourhive.hive.hivecommons.dev
+          </code>{" "}
+          for a hosted hive, or{" "}
+          <code className="font-mono text-xs">http://localhost:8080</code> for a
+          local one. How the credential is made depends on the host.
         </p>
+        <div className="grid gap-4 md:grid-cols-2">
+          <div className="flex flex-col gap-2">
+            <h3 className="text-sm font-medium">macOS (Übersicht)</h3>
+            <p className="text-sm text-ink-2">
+              In the hive dashboard open{" "}
+              <strong>Settings → Widgets → Export token</strong>, then paste the
+              token and the hive URL into the widget file&apos;s{" "}
+              <code className="font-mono text-xs">const HIVE_URL</code> and{" "}
+              <code className="font-mono text-xs">const WIDGET_TOKEN</code>. The
+              token is read-only, shows once, can be revoked there at any time,
+              and is shared by the macOS and iPhone widgets.
+            </p>
+          </div>
+          <div className="flex flex-col gap-2">
+            <h3 className="text-sm font-medium">GNOME Shell and KDE Plasma</h3>
+            <p className="text-sm text-ink-2">
+              Open the dashboard avatar menu and choose{" "}
+              <strong>⬇ Linux widgets</strong>, then pick the desktop, the
+              widgets and the skin. The export creates one named, read-only key
+              per widget (for example{" "}
+              <code className="font-mono text-xs">GNOME · cost</code>
+              ), bakes it into the package and returns a single install command.
+              There is nothing to paste into a file. Each key shows once, can be
+              revoked on its own in the same dialog, and never disconnects the
+              macOS/iPhone token or the other Linux widgets. A hive holds up to
+              20 Linux widget keys.
+            </p>
+          </div>
+        </div>
+        <p className="text-xs text-ink-3">
+          Widget credentials only admit <code className="font-mono">GET</code>{" "}
+          requests to the hive&apos;s read-only{" "}
+          <code className="font-mono">/api/widget/*</code> endpoints. A Linux
+          key travels in the{" "}
+          <code className="font-mono">X-Hive-Widget-Token</code> header and is
+          never accepted on any other endpoint.
+        </p>
+      </section>
+
+      {/* macOS */}
+      <section
+        id="macos"
+        aria-labelledby="host-macos"
+        className="border border-line rounded-lg bg-bg-2 p-4 flex flex-col gap-3"
+      >
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="host-macos" className="font-medium">
+            macOS: Übersicht
+          </h2>
+          <span className="text-xs font-medium text-ink-3 uppercase tracking-wider">
+            .widget.jsx
+          </span>
+        </div>
+        <p className="text-sm text-ink-2 max-w-3xl">
+          Übersicht draws each widget on the macOS desktop from a single
+          JavaScript file. You need the Übersicht app; there is no extension or
+          package to install.
+        </p>
+        <h3 className="text-sm font-medium">Install</h3>
         <ol className="text-sm text-ink-2 flex flex-col gap-2 list-decimal pl-5 max-w-3xl">
           <li>
-            <strong>Find your hive URL.</strong> It is the address of your hive
-            dashboard — the URL you open in the browser, e.g.{" "}
-            <code className="font-mono text-xs">
-              https://hosted-yourhive.hive.hivecommons.dev
-            </code>{" "}
-            for a hosted hive, or{" "}
-            <code className="font-mono text-xs">http://localhost:8080</code> for
-            a local one.
+            Use <strong>Download ↓</strong> on a card below, or open the file
+            from <strong>Source ↗</strong>.
           </li>
           <li>
-            <strong>Export a widget token.</strong> In that hive dashboard open{" "}
-            <strong>Settings → Widgets → Export token</strong>. The token is
-            read-only, shows once, and can be revoked there at any time (mint a
-            new one if you lose it).
-          </li>
-          <li>
-            <strong>Set both constants.</strong> Open the downloaded{" "}
-            <code className="font-mono text-xs">.widget.jsx</code> in any editor
-            and fill in{" "}
+            Put the <code className="font-mono text-xs">.widget.jsx</code> file
+            in
             <code className="font-mono text-xs">
-              const HIVE_URL = &quot;https://your-hive-address&quot;;
-            </code>{" "}
-            and{" "}
-            <code className="font-mono text-xs">
-              const WIDGET_TOKEN = &quot;hwt_...&quot;;
+              ~/Library/Application Support/Übersicht/widgets/
             </code>
+            .
           </li>
           <li>
-            <strong>Save.</strong> Übersicht reloads the widget automatically;
-            it polls on its own interval after that. If a widget still shows no
-            data, it prints the HTTP status and the same steps — an expired
-            token is the usual cause.
+            Set <code className="font-mono text-xs">HIVE_URL</code> and{" "}
+            <code className="font-mono text-xs">WIDGET_TOKEN</code> from{" "}
+            <strong>Settings → Widgets → Export token</strong>. Übersicht
+            reloads the file when you save it and the widget polls on its own
+            interval after that.
           </li>
         </ol>
+        <h3 className="text-sm font-medium">Updates</h3>
+        <p className="text-sm text-ink-2 max-w-3xl">
+          Übersicht widgets update themselves in place. On start, and at most
+          once a day, an installed widget fetches its latest source from the
+          hive&apos;s read-only{" "}
+          <code className="font-mono text-xs">
+            GET /api/widget/source/&lt;name&gt;
+          </code>{" "}
+          endpoint with its widget token, keeps its{" "}
+          <code className="font-mono text-xs">HIVE_URL</code>,{" "}
+          <code className="font-mono text-xs">WIDGET_TOKEN</code> and other
+          settings, writes a <code className="font-mono text-xs">.bak</code>{" "}
+          beside the old file and replaces it. The widget must still hold a
+          valid token; set{" "}
+          <code className="font-mono text-xs">AUTOUPDATE = false</code> to opt
+          out.
+        </p>
         <p className="text-xs text-ink-3">
-          The token only admits read-only widget endpoints on that one hive — it
-          cannot mutate anything and never appears in URLs or logs beyond its
-          export.
+          Sources:{" "}
+          <a
+            href={`${ubersicht}/hive-status.widget.jsx`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline underline-offset-2 hover:text-honey"
+          >
+            dashboard/ubersicht/&lt;name&gt;.widget.jsx
+          </a>{" "}
+          at {HIVE_WIDGET_PINNED_REF}.
+        </p>
+      </section>
+
+      {/* GNOME */}
+      <section
+        id="gnome"
+        aria-labelledby="host-gnome"
+        className="border border-line rounded-lg bg-bg-2 p-4 flex flex-col gap-3"
+      >
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="host-gnome" className="font-medium">
+            GNOME Shell 45 or later
+          </h2>
+          <span className="text-xs font-medium text-ink-3 uppercase tracking-wider">
+            Shell extension
+          </span>
+        </div>
+        <p className="text-sm text-ink-2 max-w-3xl">
+          GNOME has no public desktop-widget surface, so each Hive widget is an
+          extension: the top bar shows a coloured dot (green live, red offline)
+          and one headline, and clicking it opens the full card in a dropdown.
+          You need GNOME Shell 45 to 50 and its{" "}
+          <code className="font-mono text-xs">gnome-extensions</code> command;
+          no separate app.
+        </p>
+        <h3 className="text-sm font-medium">Install</h3>
+        <ol className="text-sm text-ink-2 flex flex-col gap-2 list-decimal pl-5 max-w-3xl">
+          <li>
+            In the dashboard avatar menu open <strong>⬇ Linux widgets</strong>,
+            pick <strong>GNOME</strong>, the widgets and the skin, then choose{" "}
+            <strong>Create keys + commands</strong>.
+          </li>
+          <li>
+            Copy one widget&apos;s install command and paste it into a terminal
+            on the desktop. It runs{" "}
+            <code className="font-mono text-xs">
+              gnome-extensions install --force
+            </code>{" "}
+            and then{" "}
+            <code className="font-mono text-xs">
+              gnome-extensions enable hive-&lt;widget&gt;@hivecommons.org
+            </code>
+            .
+          </li>
+          <li>
+            On Wayland, GNOME loads a new extension only at the next session. If
+            the command says so, log out and back in, then run the printed{" "}
+            <code className="font-mono text-xs">gnome-extensions enable …</code>{" "}
+            line or enable it in the Extensions app. On X11, Alt+F2,{" "}
+            <code className="font-mono text-xs">r</code>, Enter restarts the
+            Shell instead.
+          </li>
+        </ol>
+        <p className="text-xs text-ink-3 max-w-3xl">
+          By API, the same one-widget archive is{" "}
+          <code className="font-mono">
+            curl -o hive-cost.zip
+            &quot;$HIVE/api/widget/export?target=gnome&amp;widgets=cost&amp;format=zip&quot;
+          </code>{" "}
+          followed by{" "}
+          <code className="font-mono">
+            gnome-extensions install --force hive-cost.zip
+          </code>
+          . Removing a widget:{" "}
+          <code className="font-mono">
+            gnome-extensions uninstall hive-&lt;widget&gt;@hivecommons.org
+          </code>
+          .
+        </p>
+        <h3 className="text-sm font-medium">Updates</h3>
+        <p className="text-sm text-ink-2 max-w-3xl">
+          GNOME widgets do <strong>not</strong> update themselves when the hive
+          is upgraded. Re-export the widget from{" "}
+          <strong>⬇ Linux widgets</strong> and paste the new install command; it
+          installs over the old copy with{" "}
+          <code className="font-mono text-xs">--force</code>.
+        </p>
+        <p className="text-xs text-ink-3">
+          Sources:{" "}
+          <a
+            href={`${linux}/gnome/common/extension.js`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline underline-offset-2 hover:text-honey"
+          >
+            dashboard/linux/gnome/common/extension.js
+          </a>
+          ,{" "}
+          <a
+            href={`${linux}/gnome/common/stylesheet.css`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline underline-offset-2 hover:text-honey"
+          >
+            stylesheet.css
+          </a>{" "}
+          and each widget&apos;s{" "}
+          <code className="font-mono text-xs">
+            dashboard/linux/gnome/&lt;name&gt;/metadata.json
+          </code>{" "}
+          in the{" "}
+          <a
+            href={`${linuxTree}/gnome`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline underline-offset-2 hover:text-honey"
+          >
+            gnome tree
+          </a>{" "}
+          at {HIVE_LINUX_WIDGET_PINNED_REF}.
+        </p>
+      </section>
+
+      {/* KDE Plasma */}
+      <section
+        id="plasma"
+        aria-labelledby="host-plasma"
+        className="border border-line rounded-lg bg-bg-2 p-4 flex flex-col gap-3"
+      >
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 id="host-plasma" className="font-medium">
+            KDE Plasma 6
+          </h2>
+          <span className="text-xs font-medium text-ink-3 uppercase tracking-wider">
+            Plasmoid
+          </span>
+        </div>
+        <p className="text-sm text-ink-2 max-w-3xl">
+          Each Hive widget is a Plasma 6 plasmoid. On the desktop it shows the
+          full card; in a panel it shows a coloured dot and one headline (spend
+          for cost, the mode for governor) and opens the card on click. You need
+          KDE Plasma 6.0 or later and{" "}
+          <code className="font-mono text-xs">kpackagetool6</code> on your PATH.
+        </p>
+        <h3 className="text-sm font-medium">Install</h3>
+        <ol className="text-sm text-ink-2 flex flex-col gap-2 list-decimal pl-5 max-w-3xl">
+          <li>
+            In the dashboard avatar menu open <strong>⬇ Linux widgets</strong>,
+            pick <strong>KDE Plasma</strong>, the widgets and the skin, then
+            choose <strong>Create keys + commands</strong>.
+          </li>
+          <li>
+            Paste one widget&apos;s install command into a terminal. It runs{" "}
+            <code className="font-mono text-xs">
+              kpackagetool6 -t Plasma/Applet -u
+            </code>{" "}
+            for an installed widget, or{" "}
+            <code className="font-mono text-xs">
+              kpackagetool6 -t Plasma/Applet -i
+            </code>{" "}
+            for a new one.
+          </li>
+          <li>
+            Right-click the desktop or a panel, choose{" "}
+            <strong>Add Widgets…</strong>, search for &quot;Hive&quot; and drag
+            the widget out.
+          </li>
+        </ol>
+        <p className="text-xs text-ink-3 max-w-3xl">
+          By API, the same one-widget archive is{" "}
+          <code className="font-mono">
+            curl -o hive-cost.plasmoid
+            &quot;$HIVE/api/widget/export?target=kde&amp;widgets=cost&amp;format=zip&quot;
+          </code>{" "}
+          followed by{" "}
+          <code className="font-mono">
+            kpackagetool6 -t Plasma/Applet -i hive-cost.plasmoid
+          </code>
+          . Removing a widget:{" "}
+          <code className="font-mono">
+            kpackagetool6 -t Plasma/Applet -r
+            org.hivecommons.hive.&lt;widget&gt;
+          </code>
+          .
+        </p>
+        <h3 className="text-sm font-medium">Updates</h3>
+        <p className="text-sm text-ink-2 max-w-3xl">
+          Plasma widgets do <strong>not</strong> update themselves when the hive
+          is upgraded. Re-export the widget from{" "}
+          <strong>⬇ Linux widgets</strong> and paste the new install command;
+          its <code className="font-mono text-xs">kpackagetool6 -u</code> path
+          replaces the installed package.
+        </p>
+        <p className="text-xs text-ink-3">
+          Sources:{" "}
+          <a
+            href={`${linux}/plasma/common/contents/ui/main.qml`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline underline-offset-2 hover:text-honey"
+          >
+            dashboard/linux/plasma/common/contents/ui/main.qml
+          </a>{" "}
+          and each widget&apos;s{" "}
+          <code className="font-mono text-xs">
+            dashboard/linux/plasma/&lt;name&gt;/metadata.json
+          </code>{" "}
+          in the{" "}
+          <a
+            href={`${linuxTree}/plasma`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline underline-offset-2 hover:text-honey"
+          >
+            plasma tree
+          </a>{" "}
+          at {HIVE_LINUX_WIDGET_PINNED_REF}.
         </p>
       </section>
 
@@ -163,8 +502,11 @@ export default function WidgetsGalleryPage() {
           >
             <div className="flex items-start justify-between gap-2">
               <h2 className="font-medium">{widget.name}</h2>
-              <span className="inline-block rounded px-1.5 py-0.5 text-xs font-medium border border-line text-ink-2">
-                Übersicht
+              <span
+                className="inline-block rounded px-1.5 py-0.5 text-xs font-medium border border-line text-ink-2"
+                title="macOS Übersicht, GNOME Shell, KDE Plasma"
+              >
+                3 hosts
               </span>
             </div>
             <p className="text-sm text-ink-2 line-clamp-2">
@@ -194,7 +536,7 @@ export default function WidgetsGalleryPage() {
                   Download ↓
                 </Link>
                 <Link
-                  href={`${base}/${widget.id}.widget.jsx`}
+                  href={`${ubersicht}/${widget.id}.widget.jsx`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="px-1 text-sm text-ink-3 hover:text-honey underline underline-offset-2 transition-colors"
@@ -203,13 +545,15 @@ export default function WidgetsGalleryPage() {
                 </Link>
               </div>
               <p className="text-xs text-ink-3">
-                Install: add the <code className="font-mono">.widget.jsx</code>
-                file to your Übersicht widgets directory
+                macOS (Übersicht): Install the{" "}
+                <code className="font-mono">.widget.jsx</code> in{" "}
                 <code className="font-mono">
                   ~/Library/Application Support/Übersicht/widgets/
                 </code>
-                , then export a widget token from your hive (Settings → Widgets
-                → Export token) and paste it into the widget's settings.
+                , then set its token from Settings → Widgets → Export token. On
+                GNOME or KDE Plasma there is no file to download: export this
+                widget from the dashboard&apos;s Linux widgets dialog and paste
+                the install command, as described above.
               </p>
             </div>
           </article>
