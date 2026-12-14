@@ -40,6 +40,7 @@ npx tsx scripts/npm-audit-gate.ts npm-audit-dev.json --level=high   # dev-tree a
 npx tsx scripts/check-deploy-preview-ignore.ts   # deploy-preview ignore check CI runs
 npx tsx scripts/update-meeting-recordings.ts   # meeting recordings refresh, run by a scheduled workflow
 npm run build         # production build and doc-sync scripts
+npx netlify-cli build   # what the production deploy workflow runs; runs @netlify/plugin-nextjs
 typos                 # spell check (https://github.com/crate-ci/typos); not an npm script
 ```
 
