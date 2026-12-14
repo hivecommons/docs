@@ -48,3 +48,13 @@ jobs:
         run: npm run build
         env:
           NEXT_PUBLIC_BRANCH: main
+
+      # netlify.toml builds with DOCS_SYNC_OPTIONAL=1 and deploys these committed
+      # copies when a fetch fails, so they must equal what the strict prebuild
+      # above just synced from the pin in src/lib/skins/source-ref.ts.
+      - name: Check committed sync artifacts match their pinned sources
+        run: |
+          git diff --exit-code -- \
+            src/lib/skins/schema.json \
+            src/lib/skins/builtin.generated.json \
+            public/widgets/download/
