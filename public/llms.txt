@@ -26,6 +26,15 @@ Hive Commons thanks Akamai (Linode), Oracle Cloud (OKE), Cloudflare, GitHub Copi
 - [Spektacular (Spek)](https://docs.hivecommons.dev/docs/spektacular/overview/introduction): spec-driven development for AI coding agents
 - [Quorum](https://docs.hivecommons.dev/docs/hive/meetings): lets AI agents join Teams, Meet, Zoom and Discord meetings as a participant; covered in the Hive meetings guide (source: https://github.com/hivecommons/quorum)
 
+## Skins and widgets
+
+- [Skins marketplace](https://docs.hivecommons.dev/skins): browse, preview and install Hive skins for the dashboard and desktop
+- [Skin Studio](https://docs.hivecommons.dev/skins/studio): build and preview a skin interactively
+- [Submit a skin](https://docs.hivecommons.dev/skins/submit): hand a skin to the hive for review
+- [Skin schema](https://docs.hivecommons.dev/skins/schema): the skin document format and validation rules
+- [Skin leaderboard](https://docs.hivecommons.dev/skins/leaderboard): community skins ranked
+- [Widgets gallery](https://docs.hivecommons.dev/skins/widgets): dashboard and desktop widgets you can add to a skin
+
 ## Community
 
 - [What is Hive Commons](https://docs.hivecommons.dev/docs/community/what-is-hive-commons)
