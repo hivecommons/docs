@@ -313,3 +313,52 @@ describe("widgets gallery page", () => {
     expect(badgeMatches).toHaveLength(7);
   });
 });
+
+describe("widgets gallery host disclosures", () => {
+  it("renders the gallery before three collapsed host sections", async () => {
+    const html = await render(await WidgetsGalleryPage());
+    const details = [...html.matchAll(/<details\b([^>]*)>/g)];
+    expect(details).toHaveLength(3);
+    for (const [, attrs] of details) {
+      expect(attrs).not.toContain("open");
+    }
+    // The gallery is the page: its seven cards render before the disclosures.
+    expect(html.match(/<article/g)).toHaveLength(7);
+    expect(html.indexOf("<article")).toBeGreaterThan(-1);
+    expect(html.indexOf("<article")).toBeLessThan(html.indexOf("<details"));
+  });
+
+  it("keeps every card download and its Linux section anchor", async () => {
+    const html = await render(await WidgetsGalleryPage());
+    expect(cardDownloadTags(html)).toHaveLength(
+      GALLERY_WIDGETS.length * CARD_HOSTS.length
+    );
+    for (const name of GALLERY_WIDGETS) {
+      expect(html).toContain(`id="gnome-${name}"`);
+      expect(html).toContain(`id="plasma-${name}"`);
+    }
+  });
+
+  it("titles each collapsed section and names its host", async () => {
+    const html = await render(await WidgetsGalleryPage());
+    const summaryMatches = html.matchAll(
+      /<summary\b[^>]*>([\s\S]*?)<\/summary>/g
+    );
+    const summaries = [...summaryMatches].map(match => match[1]);
+    expect(summaries).toHaveLength(3);
+    expect(summaries[0]).toContain("macOS: Übersicht");
+    expect(summaries[1]).toContain("GNOME Shell 45 or later");
+    expect(summaries[2]).toContain("KDE Plasma 6");
+    for (const summary of summaries) {
+      expect(summary).toContain("Install, connect and update steps");
+    }
+  });
+
+  it("points the host selector at the disclosure sections", async () => {
+    const html = await render(await WidgetsGalleryPage());
+    for (const id of ["macos", "gnome", "plasma"]) {
+      expect(html).toContain(`href="#${id}"`);
+      expect(html).toContain(`<details id="${id}"`);
+    }
+  });
+});

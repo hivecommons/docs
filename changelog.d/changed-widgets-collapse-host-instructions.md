@@ -1,0 +1,1 @@
+- `/skins/widgets` leads with the widget gallery again: the long install, credential and update instructions are now three collapsed-by-default `<details>` sections, one each for macOS Übersicht, GNOME Shell and KDE Plasma, and a card's GNOME or KDE download link opens the collapsed section that holds its anchor.

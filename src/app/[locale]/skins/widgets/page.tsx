@@ -6,6 +6,7 @@ import {
   HIVE_LINUX_WIDGET_PINNED_REF,
   HIVE_WIDGET_PINNED_REF,
 } from "@/lib/skins/source-ref";
+import { WidgetHostDisclosure } from "@/components/skins/WidgetHostDisclosure";
 
 export const metadata: Metadata = {
   title: "Hive desktop widgets",
@@ -80,6 +81,8 @@ const HOSTS = [
     requirement:
       "The Übersicht app. The widget runs in its JavaScriptCore engine.",
     summary: "A .widget.jsx file you drop into Übersicht's widgets folder.",
+    covers:
+      "Install the .widget.jsx, set HIVE_URL and WIDGET_TOKEN, and how Übersicht self-updates.",
   },
   {
     id: "gnome",
@@ -89,6 +92,8 @@ const HOSTS = [
       "GNOME Shell 45 to 50. Each widget is an extension, no extra app.",
     summary:
       "An extension that lives in the top bar as a dot and one headline.",
+    covers:
+      "Install and enable the extension, export a per-widget key, and reinstall to update.",
   },
   {
     id: "plasma",
@@ -97,6 +102,8 @@ const HOSTS = [
     requirement: "KDE Plasma 6.0 or later, with kpackagetool6 on PATH.",
     summary:
       "A plasmoid that shows the full card on the desktop and a dot in a panel.",
+    covers:
+      "Install the plasmoid and add it to a panel, export a per-widget key, and reinstall to update.",
   },
 ] as const;
 
@@ -152,22 +159,98 @@ export default function WidgetsGalleryPage() {
         </p>
       </header>
 
-      {/* Host selector: pick a desktop before the install steps. */}
-      <nav aria-label="Desktop hosts" className="grid gap-3 sm:grid-cols-3">
-        {HOSTS.map(host => (
-          <a
-            key={host.id}
-            href={`#${host.id}`}
-            className="border border-line rounded-lg bg-bg-2 p-4 flex flex-col gap-1 hover:border-honey transition-colors"
+      {/* The gallery leads: the cards are the value of the page. The per-host
+          install and update prose sits in collapsed sections further down. */}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {WIDGETS.map(widget => (
+          <article
+            key={widget.id}
+            className="border border-line rounded-lg bg-bg-2 p-4 flex flex-col gap-3"
           >
-            <span className="text-xs font-medium text-ink-3 uppercase tracking-wider">
-              {host.name}
-            </span>
-            <span className="font-medium">{host.runtime}</span>
-            <span className="text-xs text-ink-3">{host.summary}</span>
-          </a>
+            <div className="flex items-start justify-between gap-2">
+              <h2 className="font-medium">{widget.name}</h2>
+              <span
+                className="inline-block rounded px-1.5 py-0.5 text-xs font-medium border border-line text-ink-2"
+                title="macOS Übersicht, GNOME Shell, KDE Plasma"
+              >
+                3 hosts
+              </span>
+            </div>
+            <p className="text-sm text-ink-2 line-clamp-2">
+              {widget.description}
+            </p>
+
+            <div className="relative aspect-video w-full rounded border border-line bg-bg-3 overflow-hidden">
+              <Image
+                src={widget.preview}
+                alt={`Preview of the ${widget.name} widget showing fictional placeholder data`}
+                fill
+                sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                className="object-cover"
+              />
+            </div>
+
+            <div className="flex flex-col gap-2 pt-2 border-t border-line">
+              <h3 className="text-xs font-medium text-ink-3 uppercase tracking-wider">
+                Download for each host
+              </h3>
+              <ul
+                aria-label={`Download the ${widget.name} widget for each desktop host`}
+                className="flex flex-col gap-1.5"
+              >
+                {CARD_DOWNLOADS.map(host => (
+                  <li
+                    key={host.id}
+                    className="flex items-center justify-between gap-2"
+                  >
+                    <span className="text-xs text-ink-3">{host.label}</span>
+                    {host.file ? (
+                      <Link
+                        href={host.href(widget.id)}
+                        download
+                        data-download-host={host.id}
+                        aria-label={`Download the ${widget.name} widget for ${host.label}`}
+                        className={CARD_DOWNLOAD_CLASS}
+                      >
+                        Download ↓
+                      </Link>
+                    ) : (
+                      <a
+                        href={host.href(widget.id)}
+                        data-download-host={host.id}
+                        aria-label={`Download the ${widget.name} widget for ${host.label}: opens the export command`}
+                        className={CARD_DOWNLOAD_CLASS}
+                      >
+                        Download ↓
+                      </a>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              <Link
+                href={`${ubersicht}/${widget.id}.widget.jsx`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="self-start px-1 text-sm text-ink-3 hover:text-honey underline underline-offset-2 transition-colors"
+              >
+                Source ↗
+              </Link>
+              <p className="text-xs text-ink-3">
+                Übersicht installs from the downloaded{" "}
+                <code className="font-mono">.widget.jsx</code>, set its token
+                from Settings → Widgets → Export token, and drop it in{" "}
+                <code className="font-mono">
+                  ~/Library/Application Support/Übersicht/widgets/
+                </code>
+                . The GNOME and KDE Plasma downloads open this widget&apos;s own
+                export command: every Linux package has a per-widget read-only
+                key baked in at export, so it is built by your hive instead of
+                downloaded as a fixed file.
+              </p>
+            </div>
+          </article>
         ))}
-      </nav>
+      </div>
 
       {/* Submit widget CTA */}
       <div className="border border-line rounded-lg bg-bg-2 p-4">
@@ -248,20 +331,43 @@ export default function WidgetsGalleryPage() {
         </p>
       </section>
 
-      {/* macOS */}
+      {/* Per-host instructions live behind disclosures: pick a desktop to
+          open its section. The nav anchors target the <details> ids. */}
       <section
-        id="macos"
-        aria-labelledby="host-macos"
-        className="border border-line rounded-lg bg-bg-2 p-4 flex flex-col gap-3"
+        aria-labelledby="install-update"
+        className="flex flex-col gap-3 pt-2"
       >
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="host-macos" className="font-medium">
-            macOS: Übersicht
-          </h2>
-          <span className="text-xs font-medium text-ink-3 uppercase tracking-wider">
-            .widget.jsx
-          </span>
-        </div>
+        <h2 id="install-update" className="text-lg font-semibold">
+          Install, connect and update
+        </h2>
+        <p className="text-sm text-ink-2 max-w-2xl">
+          Pick your desktop to open its install, credential and update steps.
+          The cards above are the gallery; these sections hold the long version.
+        </p>
+        <nav aria-label="Desktop hosts" className="grid gap-3 sm:grid-cols-3">
+          {HOSTS.map(host => (
+            <a
+              key={host.id}
+              href={`#${host.id}`}
+              className="border border-line rounded-lg bg-bg-2 p-4 flex flex-col gap-1 hover:border-honey transition-colors"
+            >
+              <span className="text-xs font-medium text-ink-3 uppercase tracking-wider">
+                {host.name}
+              </span>
+              <span className="font-medium">{host.runtime}</span>
+              <span className="text-xs text-ink-3">{host.summary}</span>
+            </a>
+          ))}
+        </nav>
+      </section>
+
+      {/* macOS */}
+      <WidgetHostDisclosure
+        id="macos"
+        title="macOS: Übersicht"
+        badge=".widget.jsx"
+        covers={HOSTS[0].covers}
+      >
         <p className="text-sm text-ink-2 max-w-3xl">
           Übersicht draws each widget on the macOS desktop from a single
           JavaScript file. You need the Übersicht app; there is no extension or
@@ -270,7 +376,7 @@ export default function WidgetsGalleryPage() {
         <h3 className="text-sm font-medium">Install</h3>
         <ol className="text-sm text-ink-2 flex flex-col gap-2 list-decimal pl-5 max-w-3xl">
           <li>
-            Use the <strong>Übersicht Download ↓</strong> on a card below, or
+            Use the <strong>Übersicht Download ↓</strong> on a card above, or
             open the file from <strong>Source ↗</strong>.
           </li>
           <li>
@@ -318,22 +424,15 @@ export default function WidgetsGalleryPage() {
           </a>{" "}
           at {HIVE_WIDGET_PINNED_REF}.
         </p>
-      </section>
+      </WidgetHostDisclosure>
 
       {/* GNOME */}
-      <section
+      <WidgetHostDisclosure
         id="gnome"
-        aria-labelledby="host-gnome"
-        className="border border-line rounded-lg bg-bg-2 p-4 flex flex-col gap-3"
+        title="GNOME Shell 45 or later"
+        badge="Shell extension"
+        covers={HOSTS[1].covers}
       >
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="host-gnome" className="font-medium">
-            GNOME Shell 45 or later
-          </h2>
-          <span className="text-xs font-medium text-ink-3 uppercase tracking-wider">
-            Shell extension
-          </span>
-        </div>
         <p className="text-sm text-ink-2 max-w-3xl">
           GNOME has no public desktop-widget surface, so each Hive widget is an
           extension: the top bar shows a coloured dot (green live, red offline)
@@ -443,22 +542,15 @@ export default function WidgetsGalleryPage() {
           </a>{" "}
           at {HIVE_LINUX_WIDGET_PINNED_REF}.
         </p>
-      </section>
+      </WidgetHostDisclosure>
 
       {/* KDE Plasma */}
-      <section
+      <WidgetHostDisclosure
         id="plasma"
-        aria-labelledby="host-plasma"
-        className="border border-line rounded-lg bg-bg-2 p-4 flex flex-col gap-3"
+        title="KDE Plasma 6"
+        badge="Plasmoid"
+        covers={HOSTS[2].covers}
       >
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="host-plasma" className="font-medium">
-            KDE Plasma 6
-          </h2>
-          <span className="text-xs font-medium text-ink-3 uppercase tracking-wider">
-            Plasmoid
-          </span>
-        </div>
         <p className="text-sm text-ink-2 max-w-3xl">
           Each Hive widget is a Plasma 6 plasmoid. On the desktop it shows the
           full card; in a panel it shows a coloured dot and one headline (spend
@@ -555,98 +647,7 @@ export default function WidgetsGalleryPage() {
           </a>{" "}
           at {HIVE_LINUX_WIDGET_PINNED_REF}.
         </p>
-      </section>
-
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {WIDGETS.map(widget => (
-          <article
-            key={widget.id}
-            className="border border-line rounded-lg bg-bg-2 p-4 flex flex-col gap-3"
-          >
-            <div className="flex items-start justify-between gap-2">
-              <h2 className="font-medium">{widget.name}</h2>
-              <span
-                className="inline-block rounded px-1.5 py-0.5 text-xs font-medium border border-line text-ink-2"
-                title="macOS Übersicht, GNOME Shell, KDE Plasma"
-              >
-                3 hosts
-              </span>
-            </div>
-            <p className="text-sm text-ink-2 line-clamp-2">
-              {widget.description}
-            </p>
-
-            <div className="relative aspect-video w-full rounded border border-line bg-bg-3 overflow-hidden">
-              <Image
-                src={widget.preview}
-                alt={`Preview of the ${widget.name} widget showing fictional placeholder data`}
-                fill
-                sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                className="object-cover"
-              />
-            </div>
-
-            <div className="flex flex-col gap-2 pt-2 border-t border-line">
-              <h3 className="text-xs font-medium text-ink-3 uppercase tracking-wider">
-                Download for each host
-              </h3>
-              <ul
-                aria-label={`Download the ${widget.name} widget for each desktop host`}
-                className="flex flex-col gap-1.5"
-              >
-                {CARD_DOWNLOADS.map(host => (
-                  <li
-                    key={host.id}
-                    className="flex items-center justify-between gap-2"
-                  >
-                    <span className="text-xs text-ink-3">{host.label}</span>
-                    {host.file ? (
-                      <Link
-                        href={host.href(widget.id)}
-                        download
-                        data-download-host={host.id}
-                        aria-label={`Download the ${widget.name} widget for ${host.label}`}
-                        className={CARD_DOWNLOAD_CLASS}
-                      >
-                        Download ↓
-                      </Link>
-                    ) : (
-                      <a
-                        href={host.href(widget.id)}
-                        data-download-host={host.id}
-                        aria-label={`Download the ${widget.name} widget for ${host.label}: opens the export command`}
-                        className={CARD_DOWNLOAD_CLASS}
-                      >
-                        Download ↓
-                      </a>
-                    )}
-                  </li>
-                ))}
-              </ul>
-              <Link
-                href={`${ubersicht}/${widget.id}.widget.jsx`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="self-start px-1 text-sm text-ink-3 hover:text-honey underline underline-offset-2 transition-colors"
-              >
-                Source ↗
-              </Link>
-              <p className="text-xs text-ink-3">
-                Übersicht installs from the downloaded{" "}
-                <code className="font-mono">.widget.jsx</code>, set its token
-                from Settings → Widgets → Export token, and drop it in{" "}
-                <code className="font-mono">
-                  ~/Library/Application Support/Übersicht/widgets/
-                </code>
-                . The GNOME and KDE Plasma downloads open this widget&apos;s own
-                export command: every Linux package has a per-widget read-only
-                key baked in at export, so it is built by your hive instead of
-                downloaded as a fixed file.
-              </p>
-            </div>
-          </article>
-        ))}
-      </div>
+      </WidgetHostDisclosure>
     </div>
   );
 }
