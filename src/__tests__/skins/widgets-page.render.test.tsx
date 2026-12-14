@@ -214,11 +214,13 @@ describe("widgets gallery page", () => {
     expect(html).toContain("can be revoked");
   });
 
-  it("renders install notes with Übersicht path and token instructions", async () => {
+  it("renders install notes for every supported desktop host", async () => {
     const html = await render(await WidgetsGalleryPage());
-    expect(html).toContain("Install:");
+    expect(html).toContain("Install");
     expect(html).toContain("~/Library/Application Support/Übersicht/widgets/");
     expect(html).toContain("Export token");
+    expect(html).toContain("kpackagetool6");
+    expect(html).toContain("gnome-extensions");
   });
 
   it("renders a host-neutral badge on every card", async () => {
