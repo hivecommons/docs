@@ -1,0 +1,160 @@
+name: Deploy production
+
+# Production deploys of docs.hivecommons.dev.
+#
+# Why this workflow exists (hivecommons/docs#871):
+#
+# Netlify's git-triggered builds and `netlify deploy --build --prod` both end in
+# the core step "Uploading blobs to deploy store", which now fails with:
+#
+#   Netlify Blobs has generated an internal error (403 status code)
+#   Failed while uploading blobs to deploy store
+#
+# The blobs are written by @netlify/plugin-nextjs as its ISR/data-cache payload
+# (.netlify/deploy/v1/blobs/deploy on recent build images, .netlify/blobs/deploy
+# on older ones). Pinning the plugin does not help: the regional-vs-legacy path
+# is selected from the Netlify build-image version, not the plugin version, and
+# every plugin release checked (5.16.11, 5.15.9, 5.14.2) writes the same
+# directories. The tree builds and deploys cleanly; only the blob upload answers
+# 403, which is a platform-side fault on this site's Blob store and still needs
+# a Netlify support ticket.
+#
+# So: build here (the plugin still produces .netlify/static, .netlify/
+# functions-internal and .netlify/edge-functions), delete the blob directories
+# so @netlify/build's `blobs_upload` step sees nothing to upload and skips, then
+# deploy the already-built output with --no-build.
+#
+# Two details that matter:
+#   * Deploy .netlify/static, NOT .next. The plugin's onPostBuild swaps the
+#     publish root to the static asset tree and its onEnd hook swaps it back:
+#     after `netlify build`, .netlify/static holds the public/ + _next/static
+#     tree that must be the deploy root. Deploying .next instead serves the
+#     bundles from /static rather than /_next/static and the site loses its CSS.
+#   * --no-build still bundles functions. The Netlify CLI's deploy command adds
+#     .netlify/functions-internal (the plugin's Next server handler) to the
+#     function directories it zips, alongside the netlify.toml `functions`
+#     directory, and picks up .netlify/edge-functions from the working directory.
+#
+# Required repository secret: NETLIFY_AUTH_TOKEN (a Netlify personal access
+# token with deploy access to cncf-projects/hivecommons-docs). It does not exist
+# yet; the first run will fail at "Build with Netlify" until it is added.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # Never cancel a production deploy half-way: a cancelled upload can leave the
+  # site pointing at an incomplete deploy.
+  group: deploy-production
+  cancel-in-progress: false
+
+env:
+  NETLIFY_SITE_ID: 34e6d1e2-97c1-43e3-934f-393f1be7092c
+  # Pin the CLI audit trail: this is the version whose deploy code was checked
+  # for the .netlify/functions-internal handling and the blobs_upload skip.
+  NETLIFY_CLI_VERSION: 23.15.1
+
+jobs:
+  deploy:
+    name: Build and deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build with Netlify (runs @netlify/plugin-nextjs)
+        run: npx --yes "netlify-cli@$NETLIFY_CLI_VERSION" build
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          # netlify.toml's build command reads ${BRANCH:-main}; GitHub does not
+          # export BRANCH, so set both names explicitly.
+          BRANCH: main
+          NEXT_PUBLIC_BRANCH: main
+          DOCS_SYNC_OPTIONAL: "1"
+
+      - name: Drop the Netlify Blobs payload
+        run: |
+          # The three directories @netlify/build's scanForBlobs() looks at
+          # (lib/utils/blobs.js): Frameworks API, Deploy Configuration API, and
+          # the legacy file-based API. With none of them present its
+          # blobs_upload core step is skipped instead of hitting the 403.
+          rm -rf \
+            .netlify/deploy/v1/blobs \
+            .netlify/blobs \
+            .netlify/v1/blobs
+
+      - name: Guard that no blobs payload can be uploaded
+        run: |
+          failed=0
+          for dir in .netlify/deploy/v1/blobs .netlify/blobs .netlify/v1/blobs; do
+            if [ -e "$dir" ]; then
+              echo "::error::$dir still exists after the cleanup step; the deploy would attempt the blobs upload that fails with 403"
+              failed=1
+            fi
+          done
+          exit "$failed"
+
+      - name: Verify the plugin produced a deployable output
+        run: |
+          if [ ! -d .netlify/static ]; then
+            echo "::error::.netlify/static is missing; did @netlify/plugin-nextjs run?"
+            exit 1
+          fi
+          if [ ! -d .netlify/static/_next/static ]; then
+            echo "::error::.netlify/static/_next/static is missing; deploying this tree would serve unstyled HTML"
+            exit 1
+          fi
+          if [ ! -d .netlify/functions-internal ]; then
+            echo "::warning::.netlify/functions-internal is missing; the Next server handler will not be deployed"
+          fi
+          find .netlify/static -maxdepth 1 -print | head -20
+
+      - name: Deploy prebuilt output
+        run: |
+          npx --yes "netlify-cli@$NETLIFY_CLI_VERSION" deploy \
+            --prod \
+            --no-build \
+            --dir .netlify/static \
+            --message "GitHub Actions ${GITHUB_SHA::7}"
+        env:
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+
+      - name: Smoke check that the deployed site is served and styled
+        run: |
+          # A deploy that put the bundles under /static instead of /_next/static
+          # would still return 200 for HTML but 404 every stylesheet. Assert the
+          # site root and a referenced CSS asset both load from the production
+          # host before passing.
+          base="https://docs.hivecommons.dev"
+          deadline=$((SECONDS + 300))
+          css=""
+          while [ "$SECONDS" -lt "$deadline" ]; do
+            root_code=$(curl -sL -o /dev/null -w '%{http_code}' --max-time 20 "$base/" || true)
+            html=$(curl -fsS --max-time 20 "$base/docs/hive/overview/introduction" || true)
+            css=$(printf '%s' "$html" | grep -oE '/_next/static/[^"]+\.css' | head -1 || true)
+            css_code=""
+            if [ -n "$css" ]; then
+              css_code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$base$css" || true)
+            fi
+            if [ "$root_code" = "200" ] && [ -n "$css" ] && [ "$css_code" = "200" ]; then
+              echo "site root returned $root_code and CSS asset $css returned $css_code"
+              exit 0
+            fi
+            echo "root=$root_code css=${css:-<none>} css_status=${css_code:-<none>}; retrying"
+            sleep 10
+          done
+          echo "::error::Site root or /_next/static CSS asset did not return 200 within 5 minutes; refusing to consider the deploy healthy"
+          exit 1
