@@ -1,11 +1,16 @@
 // Render smoke tests for the /skins/widgets page
 // (hivecommons/docs#841 follow-up, hivecommons/docs#876): the page names all
 // three desktop hosts, gives each host its install and update steps, renders
-// the widget cards with host-neutral previews, and keeps the macOS download
-// and GitHub source links.
+// the widget cards with host-neutral previews, and gives every card a
+// download for each host: the synced macOS file, plus the GNOME and KDE
+// Plasma export command for that widget (their packages carry a per-hive key,
+// so they cannot be a static file).
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { describe, expect, it, vi } from "vitest";
 
 // Mock next/image to avoid needing the image optimizer in tests
 vi.mock("next/image", () => ({
@@ -43,57 +48,96 @@ import {
 } from "@/lib/skins/source-ref";
 import WidgetsGalleryPage from "@/app/[locale]/skins/widgets/page";
 
+/** The widgets the gallery lists, in page order. */
+const GALLERY_WIDGETS = [
+  "hive-status",
+  "activity",
+  "cost",
+  "governor",
+  "contributors",
+  "customers",
+  "activity-detail",
+] as const;
+
+/** One download affordance per card for each of these hosts. */
+const CARD_HOSTS = ["macos", "gnome", "plasma"] as const;
+
+const repoRoot = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "..",
+  "..",
+  ".."
+);
+
 async function render(element: ReactNode): Promise<string> {
   return renderToStaticMarkup(element);
 }
 
+/** Every card download anchor, in render order. */
+function cardDownloadTags(html: string): string[] {
+  return html.match(/<a\b[^>]*data-download-host="[^"]+"[^>]*>/g) ?? [];
+}
+
+function hrefOf(tag: string): string | undefined {
+  return /href="([^"]+)"/.exec(tag)?.[1];
+}
+
 describe("widgets gallery assets", () => {
-  it("ships a preview file for every widget card", async () => {
-    const fs = await import("node:fs");
-    const path = await import("node:path");
-    const { fileURLToPath } = await import("node:url");
-    const root = path.resolve(
-      path.dirname(fileURLToPath(import.meta.url)),
-      "..",
-      "..",
-      ".."
-    );
-    for (const name of [
-      "hive-status",
-      "activity",
-      "cost",
-      "governor",
-      "contributors",
-      "customers",
-      "activity-detail",
-    ]) {
-      const preview = path.join(
-        root,
-        "public",
-        "skins",
-        "widgets",
-        `${name}.svg`
-      );
-      expect(fs.existsSync(preview)).toBe(true);
-      const source = path.join(
-        root,
-        "public",
-        "widgets",
-        "download",
-        `${name}.widget.jsx`
-      );
-      expect(fs.existsSync(source)).toBe(true);
+  it("ships a preview and an Übersicht source file for every widget card", () => {
+    for (const name of GALLERY_WIDGETS) {
+      expect(
+        fs.existsSync(
+          path.join(repoRoot, "public", "skins", "widgets", `${name}.svg`)
+        )
+      ).toBe(true);
+      expect(
+        fs.existsSync(
+          path.join(
+            repoRoot,
+            "public",
+            "widgets",
+            "download",
+            `${name}.widget.jsx`
+          )
+        )
+      ).toBe(true);
     }
   });
 
-  it("does not link a download for the Linux-only install flow", async () => {
-    // Linux widgets install from the hive's dashboard export; a synced
-    // /widgets/download file for GNOME or KDE would 404, so the only
-    // download links are the seven macOS .widget.jsx files.
+  it("resolves every card download href to a shipped file or an existing anchor", async () => {
+    const html = await render(await WidgetsGalleryPage());
+    const ids = new Set(
+      [...html.matchAll(/\sid="([^"]+)"/g)].map(match => match[1])
+    );
+    const tags = cardDownloadTags(html);
+    expect(tags).toHaveLength(GALLERY_WIDGETS.length * CARD_HOSTS.length);
+    for (const tag of tags) {
+      const href = hrefOf(tag);
+      expect(href).toBeDefined();
+      if (!href) continue;
+      if (href.startsWith("#")) {
+        expect(ids.has(href.slice(1))).toBe(true);
+      } else {
+        expect(href.startsWith("/widgets/download/")).toBe(true);
+        expect(
+          fs.existsSync(path.join(repoRoot, "public", href.replace(/^\//, "")))
+        ).toBe(true);
+      }
+    }
+  });
+
+  it("never links an archive path this repo does not ship", async () => {
+    const html = await render(await WidgetsGalleryPage());
+    expect(html).not.toMatch(/href="[^"]*\.(zip|plasmoid|tar\.gz)"/);
+    expect(html).not.toContain("/widgets/download/linux/");
+  });
+
+  it("keeps exactly one static file download per card", async () => {
+    // GNOME and KDE Plasma packages carry a per-hive key baked in at export,
+    // so the only static download is the seven macOS .widget.jsx files; the
+    // Linux links are in-page anchors, never a file this repo does not ship.
     const html = await render(await WidgetsGalleryPage());
     expect(html.match(/href="\/widgets\/download\//g)).toHaveLength(7);
-    expect(html).not.toContain("gnome.zip");
-    expect(html).not.toContain("plasma.plasmoid");
   });
 });
 
@@ -201,6 +245,44 @@ describe("widgets gallery page", () => {
     const html = await render(await WidgetsGalleryPage());
     expect(html).toContain('href="/widgets/download/hive-status.widget.jsx"');
     expect(html).toContain("Download ↓");
+  });
+
+  it("offers a download for each of the three hosts on every card", async () => {
+    const html = await render(await WidgetsGalleryPage());
+    for (const host of CARD_HOSTS) {
+      expect(
+        html.match(new RegExp(`data-download-host="${host}"`, "g"))
+      ).toHaveLength(GALLERY_WIDGETS.length);
+    }
+    expect(cardDownloadTags(html)).toHaveLength(
+      GALLERY_WIDGETS.length * CARD_HOSTS.length
+    );
+  });
+
+  it("points each Linux download at that widget's own export command", async () => {
+    const html = await render(await WidgetsGalleryPage());
+    for (const name of GALLERY_WIDGETS) {
+      expect(html).toContain(`href="#gnome-${name}"`);
+      expect(html).toContain(`href="#plasma-${name}"`);
+      expect(html).toContain(`id="gnome-${name}"`);
+      expect(html).toContain(`id="plasma-${name}"`);
+      expect(html).toContain(
+        `/api/widget/export?target=gnome&amp;widget=${name}&amp;format=zip`
+      );
+      expect(html).toContain(
+        `/api/widget/export?target=kde&amp;widget=${name}&amp;format=zip`
+      );
+    }
+  });
+
+  it("keeps the card downloads outlined instead of primary buttons", async () => {
+    const html = await render(await WidgetsGalleryPage());
+    const tags = cardDownloadTags(html);
+    expect(tags).toHaveLength(GALLERY_WIDGETS.length * CARD_HOSTS.length);
+    for (const tag of tags) {
+      expect(tag).toContain("border border-line rounded");
+      expect(tag).not.toContain("bg-honey");
+    }
   });
 
   it("talks the reader through connecting a widget to their hive", async () => {

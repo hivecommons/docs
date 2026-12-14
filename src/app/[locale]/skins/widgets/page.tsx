@@ -100,6 +100,39 @@ const HOSTS = [
   },
 ] as const;
 
+/**
+ * The three per-card download affordances, one per desktop host. macOS ships
+ * a static .widget.jsx synced at HIVE_WIDGET_PINNED_REF. GNOME and KDE Plasma
+ * packages are built per hive by the dashboard export, because every package
+ * carries a read-only key baked into its config.js; a static archive here
+ * could never hold a working key, so those two links open the widget's own
+ * export command in its host section rather than pointing at a file.
+ */
+const CARD_DOWNLOADS = [
+  {
+    id: "macos",
+    label: "Übersicht (macOS)",
+    file: true,
+    href: (widgetId: string) => `/widgets/download/${widgetId}.widget.jsx`,
+  },
+  {
+    id: "gnome",
+    label: "GNOME Shell",
+    file: false,
+    href: (widgetId: string) => `#gnome-${widgetId}`,
+  },
+  {
+    id: "plasma",
+    label: "KDE Plasma",
+    file: false,
+    href: (widgetId: string) => `#plasma-${widgetId}`,
+  },
+] as const;
+
+/** Outlined, host-neutral download link: no bright primary button. */
+const CARD_DOWNLOAD_CLASS =
+  "border border-line rounded px-3 py-1 text-sm font-medium text-ink-2 hover:border-honey hover:text-honey transition-colors";
+
 export default function WidgetsGalleryPage() {
   const ubersicht = `https://github.com/hivecommons/hive/blob/${HIVE_WIDGET_PINNED_REF}/dashboard/ubersicht`;
   const linux = `https://github.com/hivecommons/hive/blob/${HIVE_LINUX_WIDGET_PINNED_REF}/dashboard/linux`;
@@ -237,8 +270,8 @@ export default function WidgetsGalleryPage() {
         <h3 className="text-sm font-medium">Install</h3>
         <ol className="text-sm text-ink-2 flex flex-col gap-2 list-decimal pl-5 max-w-3xl">
           <li>
-            Use <strong>Download ↓</strong> on a card below, or open the file
-            from <strong>Source ↗</strong>.
+            Use the <strong>Übersicht Download ↓</strong> on a card below, or
+            open the file from <strong>Source ↗</strong>.
           </li>
           <li>
             Put the <code className="font-mono text-xs">.widget.jsx</code> file
@@ -337,22 +370,37 @@ export default function WidgetsGalleryPage() {
             Shell instead.
           </li>
         </ol>
-        <p className="text-xs text-ink-3 max-w-3xl">
-          By API, the same one-widget archive is{" "}
-          <code className="font-mono">
-            curl -o hive-cost.zip
-            &quot;$HIVE/api/widget/export?target=gnome&amp;widgets=cost&amp;format=zip&quot;
-          </code>{" "}
-          followed by{" "}
-          <code className="font-mono">
-            gnome-extensions install --force hive-cost.zip
-          </code>
-          . Removing a widget:{" "}
-          <code className="font-mono">
-            gnome-extensions uninstall hive-&lt;widget&gt;@hivecommons.org
-          </code>
-          .
-        </p>
+        <div className="flex flex-col gap-2">
+          <h3 className="text-sm font-medium">Export one widget by API</h3>
+          <p className="text-xs text-ink-3 max-w-3xl">
+            Each card&apos;s GNOME <strong>Download ↓</strong> opens the command
+            for that widget. <code className="font-mono">$HIVE</code> is your
+            hive&apos;s dashboard URL, the request is owner-only, and the
+            returned archive carries a fresh read-only key for this widget only.
+            Removing a widget:{" "}
+            <code className="font-mono">
+              gnome-extensions uninstall hive-&lt;widget&gt;@hivecommons.org
+            </code>
+            .
+          </p>
+          <ul className="flex flex-col gap-2">
+            {WIDGETS.map(widget => (
+              <li
+                key={widget.id}
+                id={`gnome-${widget.id}`}
+                className="scroll-mt-24 flex flex-col gap-1"
+              >
+                <span className="text-xs font-medium">{widget.name}</span>
+                <code className="font-mono text-xs text-ink-2 break-all">
+                  {`curl -o hive-${widget.id}.zip "$HIVE/api/widget/export?target=gnome&widget=${widget.id}&format=zip"`}
+                </code>
+                <code className="font-mono text-xs text-ink-2 break-all">
+                  {`gnome-extensions install --force hive-${widget.id}.zip`}
+                </code>
+              </li>
+            ))}
+          </ul>
+        </div>
         <h3 className="text-sm font-medium">Updates</h3>
         <p className="text-sm text-ink-2 max-w-3xl">
           GNOME widgets do <strong>not</strong> update themselves when the hive
@@ -442,23 +490,38 @@ export default function WidgetsGalleryPage() {
             the widget out.
           </li>
         </ol>
-        <p className="text-xs text-ink-3 max-w-3xl">
-          By API, the same one-widget archive is{" "}
-          <code className="font-mono">
-            curl -o hive-cost.plasmoid
-            &quot;$HIVE/api/widget/export?target=kde&amp;widgets=cost&amp;format=zip&quot;
-          </code>{" "}
-          followed by{" "}
-          <code className="font-mono">
-            kpackagetool6 -t Plasma/Applet -i hive-cost.plasmoid
-          </code>
-          . Removing a widget:{" "}
-          <code className="font-mono">
-            kpackagetool6 -t Plasma/Applet -r
-            org.hivecommons.hive.&lt;widget&gt;
-          </code>
-          .
-        </p>
+        <div className="flex flex-col gap-2">
+          <h3 className="text-sm font-medium">Export one widget by API</h3>
+          <p className="text-xs text-ink-3 max-w-3xl">
+            Each card&apos;s KDE <strong>Download ↓</strong> opens the command
+            for that widget. <code className="font-mono">$HIVE</code> is your
+            hive&apos;s dashboard URL, the request is owner-only, and the
+            returned archive carries a fresh read-only key for this widget only.
+            Removing a widget:{" "}
+            <code className="font-mono">
+              kpackagetool6 -t Plasma/Applet -r
+              org.hivecommons.hive.&lt;widget&gt;
+            </code>
+            .
+          </p>
+          <ul className="flex flex-col gap-2">
+            {WIDGETS.map(widget => (
+              <li
+                key={widget.id}
+                id={`plasma-${widget.id}`}
+                className="scroll-mt-24 flex flex-col gap-1"
+              >
+                <span className="text-xs font-medium">{widget.name}</span>
+                <code className="font-mono text-xs text-ink-2 break-all">
+                  {`curl -o hive-${widget.id}.plasmoid "$HIVE/api/widget/export?target=kde&widget=${widget.id}&format=zip"`}
+                </code>
+                <code className="font-mono text-xs text-ink-2 break-all">
+                  {`kpackagetool6 -t Plasma/Applet -i hive-${widget.id}.plasmoid`}
+                </code>
+              </li>
+            ))}
+          </ul>
+        </div>
         <h3 className="text-sm font-medium">Updates</h3>
         <p className="text-sm text-ink-2 max-w-3xl">
           Plasma widgets do <strong>not</strong> update themselves when the hive
@@ -525,35 +588,60 @@ export default function WidgetsGalleryPage() {
 
             <div className="flex flex-col gap-2 pt-2 border-t border-line">
               <h3 className="text-xs font-medium text-ink-3 uppercase tracking-wider">
-                Get the widget
+                Download for each host
               </h3>
-              <div className="flex flex-wrap items-center gap-2">
-                <Link
-                  href={`/widgets/download/${widget.id}.widget.jsx`}
-                  download
-                  className="border border-line rounded px-3 py-1.5 text-sm font-medium text-ink-2 hover:border-honey hover:text-honey transition-colors"
-                >
-                  Download ↓
-                </Link>
-                <Link
-                  href={`${ubersicht}/${widget.id}.widget.jsx`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-1 text-sm text-ink-3 hover:text-honey underline underline-offset-2 transition-colors"
-                >
-                  Source ↗
-                </Link>
-              </div>
+              <ul
+                aria-label={`Download the ${widget.name} widget for each desktop host`}
+                className="flex flex-col gap-1.5"
+              >
+                {CARD_DOWNLOADS.map(host => (
+                  <li
+                    key={host.id}
+                    className="flex items-center justify-between gap-2"
+                  >
+                    <span className="text-xs text-ink-3">{host.label}</span>
+                    {host.file ? (
+                      <Link
+                        href={host.href(widget.id)}
+                        download
+                        data-download-host={host.id}
+                        aria-label={`Download the ${widget.name} widget for ${host.label}`}
+                        className={CARD_DOWNLOAD_CLASS}
+                      >
+                        Download ↓
+                      </Link>
+                    ) : (
+                      <a
+                        href={host.href(widget.id)}
+                        data-download-host={host.id}
+                        aria-label={`Download the ${widget.name} widget for ${host.label}: opens the export command`}
+                        className={CARD_DOWNLOAD_CLASS}
+                      >
+                        Download ↓
+                      </a>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              <Link
+                href={`${ubersicht}/${widget.id}.widget.jsx`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="self-start px-1 text-sm text-ink-3 hover:text-honey underline underline-offset-2 transition-colors"
+              >
+                Source ↗
+              </Link>
               <p className="text-xs text-ink-3">
-                macOS (Übersicht): Install the{" "}
-                <code className="font-mono">.widget.jsx</code> in{" "}
+                Übersicht installs from the downloaded{" "}
+                <code className="font-mono">.widget.jsx</code>, set its token
+                from Settings → Widgets → Export token, and drop it in{" "}
                 <code className="font-mono">
                   ~/Library/Application Support/Übersicht/widgets/
                 </code>
-                , then set its token from Settings → Widgets → Export token. On
-                GNOME or KDE Plasma there is no file to download: export this
-                widget from the dashboard&apos;s Linux widgets dialog and paste
-                the install command, as described above.
+                . The GNOME and KDE Plasma downloads open this widget&apos;s own
+                export command: every Linux package has a per-widget read-only
+                key baked in at export, so it is built by your hive instead of
+                downloaded as a fixed file.
               </p>
             </div>
           </article>
