@@ -1,0 +1,1 @@
+- `/skins/widgets` now covers all three desktop hosts: each section gives the Übersicht, GNOME Shell 45+ and KDE Plasma 6 requirements, install and enable steps, the read-only token or per-widget key export, and the host's own update path (Übersicht self-updates in place; GNOME and Plasma are re-exported and reinstalled), with links to the Linux widget sources at a pinned v6 ref.
