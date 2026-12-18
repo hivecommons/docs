@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { siRedirectUrl, siRedirectTarget } from "../netlify/edge-functions/si-host-redirect";
+import { siRedirectUrl, siRedirectTarget } from "./si-host-redirect";
 
 describe("siRedirectTarget", () => {
   it("ignores hosts the function does not own", () => {
