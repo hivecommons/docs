@@ -2,7 +2,7 @@
   {
     "id": "GHSA-FC5Q-39XC-VJPF",
     "package": "picomatch",
-    "reason": "ReDoS in picomatch extglob parsing (<= 4.0.7). No patched release exists yet (latest is 4.0.7); picomatch is only reached transitively via build-time glob matching on repo-controlled patterns, not user input. Re-review when a fix ships.",
-    "expires": "2026-12-18"
+    "reason": "ReDoS in picomatch extglob parsing (<= 4.0.7). Re-reviewed 2026-12-18: still no patched release (latest is 4.0.7, advisory lists no first_patched_version); picomatch is only reached transitively via build-time glob matching on repo-controlled patterns, not user input. Re-review when a fix ships.",
+    "expires": "2027-01-17"
   }
 ]
