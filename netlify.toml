@@ -25,6 +25,15 @@
 [functions]
   directory = "netlify/functions"
 
+# The .si host mapping is an edge function, not a redirect rule. The Next.js
+# plugin answers first and rewrites every locale-less path to /en/..., so the
+# domain-scoped [[redirects]] rules below only ever see the rewritten path and
+# can never redirect "/" or "/credits". An edge function runs ahead of the Next
+# handler. Logic: netlify/edge-functions/si-host-redirect.ts.
+[[edge_functions]]
+  path = "/*"
+  function = "si-host-redirect"
+
 # Content-Security-Policy is not set here: next.config.ts headers() owns it,
 # including the /skins/* override that adds frame-src https://hive.hivecommons.dev
 # for the skins storefront's hub preview iframe (hivecommons/docs#833). A second
