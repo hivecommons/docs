@@ -1,4 +1,10 @@
-import type { Config, Context } from "@netlify/edge-functions";
+/**
+ * Minimal stand-in for Netlify's edge handler context. The repo does not depend
+ * on @netlify/edge-functions, and this handler only needs `next()`.
+ */
+export interface EdgeContext {
+  next: () => Promise<Response>;
+}
 
 /**
  * Redirect the hivecommons.si host to the same destination its .dev twin serves.
@@ -57,7 +63,7 @@ export function siRedirectUrl(
 
 export default async function handler(
   request: Request,
-  context: Context,
+  context: EdgeContext,
 ): Promise<Response> {
   const url = new URL(request.url);
   const destination = siRedirectUrl(url.hostname, url.pathname, url.search);
@@ -65,4 +71,4 @@ export default async function handler(
   return Response.redirect(destination.toString(), PERMANENT_REDIRECT);
 }
 
-export const config: Config = { path: "/*" };
+export const config = { path: "/*" };
