@@ -133,3 +133,42 @@ describe("proxy", () => {
     ]);
   });
 });
+
+describe("hivecommons.si host mapping", () => {
+  function siRequest(url: string) {
+    return new NextRequest(new URL(url, "https://hivecommons.si"));
+  }
+
+  it("sends the apex to the website", () => {
+    const response = proxy(siRequest("/"));
+
+    expect(response.status).toBe(301);
+    expect(response.headers.get("location")).toBe("https://hivecommons.dev/");
+  });
+
+  it("sends website paths to hivecommons.dev with the query string intact", () => {
+    const response = proxy(siRequest("/credits?ref=x"));
+
+    expect(response.headers.get("location")).toBe(
+      "https://hivecommons.dev/credits?ref=x"
+    );
+  });
+
+  it("treats www.hivecommons.si like the apex", () => {
+    const response = proxy(
+      new NextRequest(new URL("https://www.hivecommons.si/credits"))
+    );
+
+    expect(response.headers.get("location")).toBe(
+      "https://hivecommons.dev/credits"
+    );
+  });
+
+  it("leaves the .dev hosts alone", () => {
+    const response = proxy(request("/credits"));
+
+    expect(response.headers.get("x-middleware-rewrite")).toBe(
+      "https://docs.hivecommons.dev/en/credits"
+    );
+  });
+});
