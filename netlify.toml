@@ -186,6 +186,21 @@
   status = 301
   force = true
 
+# The apex and its root path go straight to the main site: Next answers "/"
+# with its own 307 to /docs before the catch-all below can fire, so the site
+# root landed on the docs landing page instead of hivecommons.dev.
+[[redirects]]
+  from = "https://hivecommons.si"
+  to = "https://hivecommons.dev/"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "https://hivecommons.si/"
+  to = "https://hivecommons.dev/"
+  status = 301
+  force = true
+
 # Deep links under /docs/ must go to the docs host: the same path on
 # hivecommons.dev 404s (hivecommons.si used to land there via /docs).
 [[redirects]]
