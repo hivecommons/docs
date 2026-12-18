@@ -186,6 +186,14 @@
   status = 301
   force = true
 
+# Deep links under /docs/ must go to the docs host: the same path on
+# hivecommons.dev 404s (hivecommons.si used to land there via /docs).
+[[redirects]]
+  from = "https://hivecommons.si/docs/*"
+  to = "https://docs.hivecommons.dev/docs/:splat"
+  status = 301
+  force = true
+
 # Domain-scoped redirect for hivecommons.si -> hivecommons.dev
 # Activates once the .si registry delegation to Netlify propagates
 # (authoritative .si servers h.dns.si and b.dns.si still return old NS as of 2026-12-08)
