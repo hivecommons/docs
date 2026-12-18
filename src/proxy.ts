@@ -21,7 +21,11 @@ const intlMiddleware = createMiddleware({
 
 export function proxy(request: NextRequest) {
   // Map the .si alias onto the same destination its .dev twin serves.
-  const host = (request.headers.get("host") ?? "").toLowerCase();
+  const host = (
+    request.nextUrl.hostname ||
+    request.headers.get("host") ||
+    ""
+  ).toLowerCase();
   if (host === SI_HOST || host === `${WWW_PREFIX}${SI_HOST}`) {
     const { pathname, search } = request.nextUrl;
     const isDocsPath =
