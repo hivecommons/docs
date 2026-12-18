@@ -3,7 +3,7 @@ import handler, {
   config,
   siRedirectUrl,
   siRedirectTarget,
-} from "./si-host-redirect";
+} from "../edge-functions/si-host-redirect";
 
 describe("siRedirectTarget", () => {
   it("ignores hosts the function does not own", () => {
