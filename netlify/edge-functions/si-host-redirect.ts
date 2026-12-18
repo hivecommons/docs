@@ -36,13 +36,14 @@ export interface RedirectTarget {
 export function siRedirectTarget(
   hostname: string,
   pathname: string,
-  search = "",
+  search = ""
 ): RedirectTarget | null {
   const host = hostname.toLowerCase();
   if (host !== SI_HOST && host !== `${WWW_PREFIX}${SI_HOST}`) return null;
 
   const isDocsPath =
-    pathname === DOCS_PATH_PREFIX || pathname.startsWith(`${DOCS_PATH_PREFIX}/`);
+    pathname === DOCS_PATH_PREFIX ||
+    pathname.startsWith(`${DOCS_PATH_PREFIX}/`);
 
   return {
     host: isDocsPath ? DOCS_HOST : WEBSITE_HOST,
@@ -54,16 +55,19 @@ export function siRedirectTarget(
 export function siRedirectUrl(
   hostname: string,
   pathname: string,
-  search = "",
+  search = ""
 ): URL | null {
   const target = siRedirectTarget(hostname, pathname, search);
   if (!target) return null;
-  return new URL(`${target.pathname}${target.search}`, `https://${target.host}`);
+  return new URL(
+    `${target.pathname}${target.search}`,
+    `https://${target.host}`
+  );
 }
 
 export default async function handler(
   request: Request,
-  context: EdgeContext,
+  context: EdgeContext
 ): Promise<Response> {
   const url = new URL(request.url);
   const destination = siRedirectUrl(url.hostname, url.pathname, url.search);
