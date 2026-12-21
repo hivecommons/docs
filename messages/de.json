@@ -456,7 +456,7 @@
     "faq1Q": "Was ist der Unterschied zwischen zentralen, zusätzlichen und Build-Voraussetzungen?",
     "faq1A": "Zentrale Voraussetzungen sind für die Nutzung von Hive Commons erforderlich. Zusätzliche Voraussetzungen werden für Beispiele und Demos benötigt. Build-Voraussetzungen sind nur erforderlich, wenn Sie Hive Commons aus dem Quellcode erstellen möchten.",
     "faq2Q": "Kann ich automatisch prüfen, ob alle Voraussetzungen installiert sind?",
-    "faq2A": "Ja! Verwenden Sie das automatische Skript zur Überprüfung der Voraussetzungen: 'curl -fsSL https://raw.githubusercontent.com/hivecommons/hivecommons/refs/heads/main/scripts/check_pre_req.sh | bash'. Dieses Skript überprüft alle Voraussetzungen und gibt Installationshinweise für fehlende Tools aus.",
+    "faq2A": "Ja! Laden Sie das automatische Skript zur Überprüfung der Voraussetzungen von einem getaggten Release herunter, sehen Sie es durch, und führen Sie es dann aus: 'curl -fsSLO https://raw.githubusercontent.com/kubestellar/kubestellar/refs/tags/v0.31.0/scripts/check_pre_req.sh', und führen Sie nach der Durchsicht 'bash check_pre_req.sh' aus. Dieses Skript überprüft alle Voraussetzungen und gibt Installationshinweise für fehlende Tools aus.",
     "faq3Q": "Muss ich alle Voraussetzungen installieren?",
     "faq3A": "Für die grundlegende Nutzung von Hive Commons benötigen Sie nur die zentralen Voraussetzungen. Installieren Sie zusätzliche Voraussetzungen, wenn Sie Beispiele ausführen möchten. Build-Voraussetzungen sind nur für Entwicklung und Build aus dem Quellcode erforderlich.",
     "faq4Q": "Kann ich Hive Commons mit bestehenden Kubernetes-Clustern verwenden?",

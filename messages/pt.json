@@ -452,7 +452,7 @@
     "faq1Q": "Qual é a diferença entre pré-requisitos Principais, Adicionais e de Build?",
     "faq1A": "Pré-requisitos principais são essenciais para usar o Hive Commons. Pré-requisitos adicionais são necessários para executar exemplos e demos. Pré-requisitos de build são necessários apenas se você planeja construir o Hive Commons a partir do código fonte.",
     "faq2Q": "Posso verificar automaticamente se tenho todos os pré-requisitos instalados?",
-    "faq2A": "Sim! Use o script de verificação automática de pré-requisitos: 'curl -fsSL https://raw.githubusercontent.com/hivecommons/hivecommons/refs/heads/main/scripts/check_pre_req.sh | bash'. Este script verificará todos os pré-requisitos e fornecerá orientações de instalação para ferramentas ausentes.",
+    "faq2A": "Sim! Baixe o script automatizado de verificação de pré-requisitos de uma versão marcada, revise-o e depois execute: 'curl -fsSLO https://raw.githubusercontent.com/kubestellar/kubestellar/refs/tags/v0.31.0/scripts/check_pre_req.sh' e execute 'bash check_pre_req.sh' após revisar o script. Este script verificará todos os pré-requisitos e fornecerá orientações de instalação para ferramentas ausentes.",
     "faq3Q": "Preciso instalar todos os pré-requisitos?",
     "faq3A": "Para uso básico do Hive Commons, você precisa apenas dos pré-requisitos Principais. Instale pré-requisitos Adicionais se quiser executar exemplos. Pré-requisitos de build são necessários apenas para desenvolvimento e construção a partir do código fonte.",
     "faq4Q": "Posso usar o Hive Commons com clusters Kubernetes existentes?",

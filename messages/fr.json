@@ -451,7 +451,7 @@
     "faq1Q": "Quelle est la différence entre les prérequis Principaux, Supplémentaires, et de Construction ?",
     "faq1A": "Les prérequis principaux sont essentiels pour utiliser Hive Commons. Les prérequis supplémentaires sont nécessaires pour exécuter les exemples et démonstrations. Les prérequis de construction ne sont requis que si vous prévoyez de construire Hive Commons à partir du code source.",
     "faq2Q": "Puis-je vérifier automatiquement si j'ai tous les prérequis installés ?",
-    "faq2A": "Oui ! Utilisez le script de vérification automatique des prérequis : 'curl -fsSL https://raw.githubusercontent.com/hivecommons/hivecommons/refs/heads/main/scripts/check_pre_req.sh | bash'. Ce script vérifiera tous les prérequis et fournira des conseils d'installation pour les outils manquants.",
+    "faq2A": "Oui ! Téléchargez le script de vérification automatique des prérequis depuis une version étiquetée, examinez-le, puis exécutez-le : 'curl -fsSLO https://raw.githubusercontent.com/kubestellar/kubestellar/refs/tags/v0.31.0/scripts/check_pre_req.sh', puis exécutez 'bash check_pre_req.sh' après avoir examiné le script. Ce script vérifiera tous les prérequis et fournira des conseils d'installation pour les outils manquants.",
     "faq3Q": "Dois-je installer tous les prérequis ?",
     "faq3A": "Pour l'usage de base de Hive Commons, vous n'avez besoin que des prérequis Principaux. Installez les prérequis Supplémentaires si vous voulez exécuter les exemples. Les prérequis de Construction ne sont nécessaires que pour le développement et la construction à partir des sources.",
     "faq4Q": "Puis-je utiliser Hive Commons avec des clusters Kubernetes existants ?",

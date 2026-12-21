@@ -480,7 +480,7 @@
     "faq1Q": "主要・追加・ビルド前提条件の違いは何ですか？",
     "faq1A": "主要な前提条件は Hive Commons を使用するために必須です。追加の前提条件はサンプルやデモの実行に必要です。ビルド前提条件は、ソースからビルドする場合のみ必要です。",
     "faq2Q": "前提条件がすべてインストールされているか自動で確認できますか？",
-    "faq2A": "はい。自動前提条件チェック用スクリプトを使用してください: 'curl -fsSL https://raw.githubusercontent.com/hivecommons/hivecommons/refs/heads/main/scripts/check_pre_req.sh | bash'。不足しているツールのインストール方法も案内されます。",
+    "faq2A": "はい。タグ付きリリースから自動前提条件チェック用スクリプトをダウンロードし、内容を確認してから実行してください: 'curl -fsSLO https://raw.githubusercontent.com/kubestellar/kubestellar/refs/tags/v0.31.0/scripts/check_pre_req.sh' でダウンロードし、スクリプトを確認してから 'bash check_pre_req.sh' を実行します。不足しているツールのインストール方法も案内されます。",
     "faq3Q": "すべての前提条件をインストールする必要がありますか？",
     "faq3A": "基本的な利用には主要な前提条件のみで十分です。サンプルを実行する場合は追加の前提条件を、開発やビルドを行う場合はビルド前提条件をインストールしてください。",
     "faq4Q": "既存の Kubernetes クラスターでも Hive Commons を使用できますか？",
