@@ -113,9 +113,8 @@ export default async function RootLayout({ children, params }: Props) {
   const messages = await getMessages();
 
   // Per-request CSP nonce set by src/proxy.ts (#916): the GA bootstrap
-  // script is injected client-side, so it needs the nonce stamped on it to
-  // run under the proxy's nonce-based script-src. Absent (undefined) on the
-  // prerendered /docs tree, which keeps the 'unsafe-inline' policy.
+  // script and the next-themes inline script need it stamped on them to run
+  // under the proxy's nonce-based script-src.
   const nonce = (await headers()).get("x-nonce") ?? undefined;
 
   return (
@@ -124,7 +123,12 @@ export default async function RootLayout({ children, params }: Props) {
         className={`${inter.variable} ${fraunces.variable} ${jetbrainsMono.variable} antialiased`}
       >
         <GoogleAnalytics nonce={nonce} />
-        <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
+        <ThemeProvider
+          attribute="class"
+          defaultTheme="dark"
+          enableSystem
+          nonce={nonce}
+        >
           <NextIntlClientProvider messages={messages}>
             {children}
           </NextIntlClientProvider>

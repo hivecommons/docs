@@ -3,8 +3,6 @@ import nextra from "nextra";
 
 import createNextIntlPlugin from "next-intl/plugin";
 
-import { buildCsp } from "./src/lib/csp";
-
 const withNextra = nextra({
   latex: true,
   search: {
@@ -23,28 +21,12 @@ const nextConfig: NextConfig = {
   // Do not advertise the framework on every response (x-powered-by).
   poweredByHeader: false,
   async headers() {
-    // Content-Security-Policy ownership is split by rendering mode
-    // (hivecommons/docs#916, construction in src/lib/csp.ts):
-    //
-    // - The /docs pages are prerendered at build time, so their inline
-    //   hydration scripts cannot carry a per-request nonce; they keep this
-    //   static policy, whose script-src allows 'unsafe-inline'.
-    // - Every other HTML route (the /[locale] tree, including the /skins
-    //   storefront) is covered by src/proxy.ts, which emits the same policy
-    //   with a per-request nonce instead of 'unsafe-inline'. The proxy also
-    //   owns the /skins/* frame-src/connect-src widening for the hub origin,
-    //   so no CSP is set here for those paths: a second header from this
-    //   file would be enforced alongside the proxy's (the browser intersects
-    //   them), and the nonce allowance would be lost.
-    //
-    // The remaining headers below apply site-wide. See src/lib/csp.ts for the
-    // directive-by-directive rationale (default-src fail-closed, no
-    // 'unsafe-eval', 'wasm-unsafe-eval' for the Mermaid WASM renderer,
-    // style-src 'unsafe-inline' for Tailwind and Mermaid's inline <style>
-    // blocks, and the Kapa widget hosts appended only when
-    // NEXT_PUBLIC_KAPA_WEBSITE_ID is set at build time).
-    const docsCsp = buildCsp();
-
+    // Content-Security-Policy is deliberately not set here. src/proxy.ts owns
+    // it for every HTML route, /docs included (hivecommons/docs#916, #922),
+    // with a per-request nonce; src/lib/csp.ts builds the policy and explains
+    // each directive. A second header from this file would be enforced
+    // alongside the proxy's (the browser intersects them), and without the
+    // nonce it would block hydration.
     return [
       {
         source: "/(.*)",
@@ -61,14 +43,6 @@ const nextConfig: NextConfig = {
             value: "max-age=63072000; includeSubDomains; preload",
           },
         ],
-      },
-      {
-        source: "/docs",
-        headers: [{ key: "Content-Security-Policy", value: docsCsp }],
-      },
-      {
-        source: "/docs/:path*",
-        headers: [{ key: "Content-Security-Policy", value: docsCsp }],
       },
     ];
   },
@@ -94,7 +68,7 @@ const nextConfig: NextConfig = {
 
 const configWithNextra = withNextra(nextConfig);
 
-// Note: Route-level exclusion is handled in src/proxy.ts (matcher excludes /docs)
+// Note: Route-level exclusion is handled in src/proxy.ts (/docs skips the i18n middleware)
 const withNextIntl = createNextIntlPlugin("./src/i18n/request.ts");
 
 export default withNextIntl(configWithNextra);

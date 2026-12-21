@@ -4,6 +4,7 @@ import { DocsProvider } from '@/components/docs/DocsProvider'
 import { MobileOverlay } from '@/components/docs/MobileOverlay'
 import KapaWidget from '@/components/KapaWidget'
 import localFont from "next/font/local"
+import { headers } from 'next/headers'
 import { Suspense } from 'react'
 import { ThemeProvider } from "next-themes"
 import "../globals.css"
@@ -156,6 +157,10 @@ type Props = {
 }
 
 export default async function DocsLayout({ children }: Props) {
+  // Per-request CSP nonce set by src/proxy.ts (#922), needed by the inline
+  // theme script that next-themes renders.
+  const nonce = (await headers()).get('x-nonce') ?? undefined
+
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
@@ -165,7 +170,7 @@ export default async function DocsLayout({ children }: Props) {
         />
       </head>
       <body className={`${inter.variable} ${fraunces.variable} ${jetbrainsMono.variable} antialiased`}>
-        <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
+        <ThemeProvider attribute="class" defaultTheme="dark" enableSystem nonce={nonce}>
           <DocsProvider>
             <div className="flex flex-col min-h-screen">
               <Suspense fallback={<div className="h-16" />}>

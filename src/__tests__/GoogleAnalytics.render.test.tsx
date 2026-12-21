@@ -69,7 +69,7 @@ describe("GoogleAnalytics", () => {
     expect(init.nonce).toBe("nonce-from-proxy");
   });
 
-  it("omits the nonce when none is passed (the /docs 'unsafe-inline' policy)", () => {
+  it("omits the nonce when none is passed", () => {
     render(<GoogleAnalytics />);
 
     const init = scriptSpy.mock.calls.find(([p]) => p.id === "ga4-init")![0];

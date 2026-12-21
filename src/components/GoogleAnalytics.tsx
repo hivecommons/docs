@@ -18,9 +18,7 @@ declare global {
  * `nonce` carries the per-request CSP nonce (hivecommons/docs#916): the
  * inline init snippet below is injected client-side by next/script, so
  * without the nonce attribute it is blocked by the proxy's nonce-based
- * script-src on the pages this layout renders. It is optional because the
- * prerendered /docs tree keeps the 'unsafe-inline' policy and does not set
- * x-nonce.
+ * script-src on the pages this layout renders.
  */
 export default function GoogleAnalytics({ nonce }: { nonce?: string }) {
   return (
