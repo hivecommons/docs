@@ -21,6 +21,7 @@ import {
   fetchBytesWithTimeout,
   fetchTextWithTimeout,
 } from "./fetch-with-timeout";
+import { hardenInstallCommands } from "./harden-install-commands";
 import { rewriteMarkdownLinks } from "./link-rewrite";
 import { normalizeFences } from "./markdown-fences";
 import { convertMdxToMarkdown } from "./mdx-to-markdown";
@@ -613,11 +614,12 @@ async function main() {
         continue;
       }
       const page = await renderPage(p, f, body, outDir);
+      // Rewrite unsafe installer commands (#921) before the style pass, so
+      // the fix survives every future sync of the upstream page.
+      const hardened = hardenInstallCommands(p.project, f.target, page);
+      const styled = introduceSpekStyle(p.project, f.target, hardened);
       const out =
-        syncedHeader(p, f) +
-        normalizeFences(
-          scrubLegacyBranding(introduceSpekStyle(p.project, f.target, page))
-        );
+        syncedHeader(p, f) + normalizeFences(scrubLegacyBranding(styled));
       fs.writeFileSync(path.join(outDir, f.target), out);
       console.log(
         `synced ${p.project}/${f.target} <- ${r.owner}/${r.repo}/${f.source}`

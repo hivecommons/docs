@@ -5,6 +5,7 @@ import {
   rewriteMarkdownLinks,
 } from "./link-rewrite";
 import { fetchTextWithTimeout } from "./fetch-with-timeout";
+import { hardenInstallCommands } from "./harden-install-commands";
 import { normalizeFences } from "./markdown-fences";
 import { scrubLegacyBranding } from "./scrub-legacy-branding";
 import filesData from "./sync-hive-docs.files.json";
@@ -448,7 +449,10 @@ async function syncFiles(
     const content = cache.get(file.source) ?? (await fetchText(sourceURL));
     cache.set(file.source, content);
     // Rewrite GitHub-relative links so they resolve on the docs site.
-    const overlaid = applyLocalHiveOverlays(content, file.source);
+    const overlaid = applyLocalHiveOverlays(
+      hardenInstallCommands("hive", file.source, content),
+      file.source
+    );
     // The drift check compares against the default branch's tree, so only
     // pages synced from that branch feed it: a page pinned to another ref
     // (e.g. v6) may link to pages that do not exist on the default branch.

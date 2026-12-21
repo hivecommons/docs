@@ -33,10 +33,19 @@ Cortex runs as one binary on macOS or Linux and needs no account or cluster. The
 
 **These commands were not executed on the machine that wrote this page.** No Cortex binary was installed there. Treat them as the project's documented commands, not as verified output, and read that project's own troubleshooting page if a step fails.
 
-1. Install Cortex:
+1. Install Cortex. Download the installer and read it before running
+   it, rather than piping it straight into a shell — `rossoctl.dev` is a
+   third-party domain outside this project's control, so review the bytes
+   you actually fetched:
 
    ```sh
-   curl -fsSL https://www.rossoctl.dev/cortex/install.sh | sh
+   curl -fsSLO https://www.rossoctl.dev/cortex/install.sh
+   ```
+
+   Read the downloaded `install.sh`, then run it:
+
+   ```sh
+   sh install.sh
    ```
 
    Setup lists what it will change and asks once. It installs `agentop` and `cortex` under `~/.local/bin`, adds that directory to your shell profile, writes `~/.cortex/config.yaml`, and starts the proxy on `127.0.0.1:47600`. Open a new terminal afterwards so the updated `PATH` applies.
