@@ -58,4 +58,21 @@ describe("GoogleAnalytics", () => {
     expect(snippet).toContain("page_path: window.location.pathname");
     expect(snippet).toContain("send_page_view: true");
   });
+
+  it("stamps the CSP nonce on the inline init script so it survives the nonce policy (#916)", () => {
+    // The proxy replaces script-src 'unsafe-inline' with a per-request nonce
+    // on the routes this component renders on; the init snippet is injected
+    // client-side by next/script, so the nonce must travel with it.
+    render(<GoogleAnalytics nonce="nonce-from-proxy" />);
+
+    const init = scriptSpy.mock.calls.find(([p]) => p.id === "ga4-init")![0];
+    expect(init.nonce).toBe("nonce-from-proxy");
+  });
+
+  it("omits the nonce when none is passed (the /docs 'unsafe-inline' policy)", () => {
+    render(<GoogleAnalytics />);
+
+    const init = scriptSpy.mock.calls.find(([p]) => p.id === "ga4-init")![0];
+    expect(init.nonce).toBeUndefined();
+  });
 });

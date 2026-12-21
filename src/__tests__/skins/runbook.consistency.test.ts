@@ -23,7 +23,7 @@ const noticeSource = read(
   "skins",
   "UnavailableNotice.tsx"
 );
-const nextConfigSource = read("next.config.ts");
+const cspSource = read("src", "lib", "csp.ts");
 
 describe("runbooks/skins-storefront.md matches the storefront", () => {
   afterEach(() => {
@@ -41,10 +41,13 @@ describe("runbooks/skins-storefront.md matches the storefront", () => {
     expect(runbook).toContain("`NEXT_PUBLIC_HUB_ORIGIN`");
   });
 
-  it("names the CSP origin next.config.ts allows under /skins", () => {
-    const match = nextConfigSource.match(/const SKINS_HUB_ORIGIN = "([^"]+)";/);
+  it("names the CSP origin the proxy allows under /skins", () => {
+    // src/lib/csp.ts builds the policy src/proxy.ts emits (#916); the
+    // constant moved there from next.config.ts.
+    const match = cspSource.match(/const SKINS_HUB_ORIGIN = "([^"]+)";/);
     expect(match).not.toBeNull();
     expect(runbook).toContain(`\`SKINS_HUB_ORIGIN\` (\`${match![1]}\`)`);
+    expect(runbook).toContain("`src/lib/csp.ts`");
   });
 
   it("quotes the current cache window", () => {
