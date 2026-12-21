@@ -619,8 +619,7 @@ async function main() {
       const hardened = hardenInstallCommands(p.project, f.target, page);
       const styled = introduceSpekStyle(p.project, f.target, hardened);
       const out =
-        syncedHeader(p, f) +
-        normalizeFences(scrubLegacyBranding(styled));
+        syncedHeader(p, f) + normalizeFences(scrubLegacyBranding(styled));
       fs.writeFileSync(path.join(outDir, f.target), out);
       console.log(
         `synced ${p.project}/${f.target} <- ${r.owner}/${r.repo}/${f.source}`

@@ -22,7 +22,7 @@ import { splitFencedSegments } from "../../scripts/markdown-fences";
 
 const CONTENT_ROOT = path.resolve(__dirname, "../../docs/content");
 
-const CURL_PIPE_SHELL = /curl[^\n]*\|\s*(?:bash|zsh|ksh|dash|fish|sh)\b/i;
+const CURL_PIPE_SHELL = /curl[^\n]*\|\s*(?:bash|zsh|ksh|dash|fish|sh)\b/gi;
 
 function markdownFiles(dir: string): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
