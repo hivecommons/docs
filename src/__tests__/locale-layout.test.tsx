@@ -58,11 +58,13 @@ vi.mock("next-themes", () => ({
     attribute?: string;
     defaultTheme?: string;
     enableSystem?: boolean;
+    nonce?: string;
   }) => (
     <div
       data-testid="theme"
       data-attribute={props.attribute}
       data-default={props.defaultTheme}
+      data-theme-nonce={props.nonce}
     >
       {children}
     </div>
@@ -234,18 +236,18 @@ describe("[locale]/layout RootLayout", () => {
     expect(providerSpy).toHaveBeenCalledWith(MESSAGES);
   });
 
-  it("passes the x-nonce request header to the GA bootstrap script (#916)", async () => {
+  it("passes the x-nonce request header to the GA and theme scripts (#916, #922)", async () => {
     headers
       .mockReset()
       .mockResolvedValue(new Map([["x-nonce", "nonce-from-proxy"]]));
     const html = await renderFor("en");
-    expect(html).toContain('nonce="nonce-from-proxy"');
+    expect(html).toContain('data-theme-nonce="nonce-from-proxy"');
     expect(gaSpy).toHaveBeenCalledWith({ nonce: "nonce-from-proxy" });
   });
 
   it("renders GA without a nonce when no x-nonce header is present", async () => {
-    // The prerendered /docs tree keeps the 'unsafe-inline' policy and sets
-    // no x-nonce; the layout must not blow up there.
+    // The proxy sets x-nonce on every page request; the layout must still
+    // not blow up without it.
     headers.mockReset().mockResolvedValue(new Map());
     const html = await renderFor("en");
     expect(html).toContain('data-testid="ga"');

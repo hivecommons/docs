@@ -21,6 +21,7 @@ vi.mock("next-intl/plugin", () => ({
 }));
 
 import KapaWidget from "@/components/KapaWidget";
+import { buildCsp } from "@/lib/csp";
 import { KAPA_CSP_SOURCES, getKapaWebsiteId } from "@/lib/kapa";
 
 afterEach(() => {
@@ -30,13 +31,9 @@ afterEach(() => {
   vi.resetModules();
 });
 
-async function loadCsp(): Promise<string> {
-  const { default: config } = await import("../../next.config");
-  const rules = await config.headers!();
-  // The Kapa widget is mounted in the docs layout, so the static /docs CSP
-  // rule is the policy that governs it (#916 moved the config CSP there).
-  const docsRule = rules.find(r => r.source === "/docs")!;
-  return docsRule.headers.find(h => h.key === "Content-Security-Policy")!.value;
+// src/proxy.ts serves this policy on every page, the docs ones included.
+function loadCsp(): string {
+  return buildCsp({ nonce: "n" });
 }
 
 describe("getKapaWebsiteId", () => {
@@ -75,12 +72,12 @@ describe("KapaWidget", () => {
 describe("Kapa CSP allowances", () => {
   it("leaves the policy free of Kapa hosts by default", async () => {
     vi.stubEnv("NEXT_PUBLIC_KAPA_WEBSITE_ID", "");
-    expect(await loadCsp()).not.toContain("kapa");
+    expect(loadCsp()).not.toContain("kapa");
   });
 
   it("adds the documented hosts when the flag is set", async () => {
     vi.stubEnv("NEXT_PUBLIC_KAPA_WEBSITE_ID", "test-id");
-    const csp = await loadCsp();
+    const csp = loadCsp();
     for (const [directive, hosts] of Object.entries(KAPA_CSP_SOURCES)) {
       const value = csp
         .split(";")

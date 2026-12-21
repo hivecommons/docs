@@ -28,19 +28,14 @@
 # answers before Netlify's redirect engine, so the domain-scoped rules below
 # only see the paths the proxy passes through.
 
-# Content-Security-Policy is not set here: src/proxy.ts owns it for every
-# route it covers (a per-request nonce policy, hivecommons/docs#916, built in
-# src/lib/csp.ts), and next.config.ts headers() owns the static policy for the
-# prerendered /docs pages, including the /skins/* hub allowance the proxy
-# adds for the storefront's hub preview iframe (hivecommons/docs#833). A
-# second CSP header from this file would be enforced alongside those (the
-# browser intersects them), so the allowances would be lost.
-[[headers]]
-  for = "/docs/*"
-  [headers.values]
-    Cache-Control = "public, max-age=0, must-revalidate"
-    Netlify-CDN-Cache-Control = "public, max-age=31536000, immutable"
-
+# Content-Security-Policy is not set here: src/proxy.ts owns it for every HTML
+# route, /docs included (a per-request nonce policy, hivecommons/docs#916 and
+# #922, built in src/lib/csp.ts). A second CSP header from this file would be
+# enforced alongside it (the browser intersects them), so the allowances would
+# be lost.
+#
+# Do not add a CDN cache rule for /docs/*: its HTML carries a per-request nonce,
+# and a cached copy would not match the nonce in the next response's CSP.
 [[headers]]
   for = "/_next/static/*"
   [headers.values]

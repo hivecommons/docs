@@ -36,8 +36,17 @@ vi.mock("@/components/docs/MobileOverlay", () => ({
   MobileOverlay: () => <div data-testid="overlay" />,
 }));
 vi.mock("next-themes", () => ({
-  ThemeProvider: ({ children }: { children: ReactNode }) => <>{children}</>,
+  ThemeProvider: ({
+    children,
+    nonce,
+  }: {
+    children: ReactNode;
+    nonce?: string;
+  }) => <div data-theme-nonce={nonce}>{children}</div>,
 }));
+
+const requestHeaders = new Map<string, string>();
+vi.mock("next/headers", () => ({ headers: async () => requestHeaders }));
 
 type JsonLdEntry = Record<string, unknown> & {
   "@context": string;
@@ -63,6 +72,7 @@ function extractJsonLd(html: string): JsonLdEntry[] {
 }
 
 afterEach(() => {
+  requestHeaders.clear();
   vi.restoreAllMocks();
 });
 
@@ -256,6 +266,15 @@ describe("docs layout shell", () => {
     );
     expect(idx('data-testid="child"')).toBeLessThan(
       idx('data-testid="footer"')
+    );
+  });
+});
+
+describe("docs layout CSP nonce (#922)", () => {
+  it("passes the x-nonce request header to the inline theme script", async () => {
+    requestHeaders.set("x-nonce", "nonce-from-proxy");
+    expect(await renderLayoutHtml()).toContain(
+      'data-theme-nonce="nonce-from-proxy"'
     );
   });
 });

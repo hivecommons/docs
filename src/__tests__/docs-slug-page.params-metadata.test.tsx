@@ -73,6 +73,7 @@ vi.mock("next/link", async () => {
 
 import { DocsProvider } from "../components/docs/DocsProvider";
 import DocPage, {
+  dynamic,
   generateMetadata,
   generateStaticParams,
 } from "../app/docs/[...slug]/page";
@@ -86,6 +87,14 @@ async function renderDocsRoute(slug: string[]): Promise<string> {
 
 afterEach(() => {
   vi.unstubAllEnvs();
+});
+
+describe("rendering mode", () => {
+  it("renders per request, so hydration scripts carry the CSP nonce (#922)", () => {
+    // Prerendered HTML has no nonce and would not hydrate under the policy
+    // src/proxy.ts sets.
+    expect(dynamic).toBe("force-dynamic");
+  });
 });
 
 describe("generateStaticParams", () => {

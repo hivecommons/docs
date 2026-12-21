@@ -1,6 +1,6 @@
 // Unit coverage for src/lib/csp.ts — the single place the site's
-// Content-Security-Policy is built. The nonce variant is what the proxy
-// emits on every dynamically rendered route, so a regression here would
+// Content-Security-Policy is built. The proxy emits it on every HTML
+// route, so a regression here would
 // either break hydration site-wide (nonce dropped or malformed) or silently
 // reopen the inline-script hole the nonce is there to close (#916).
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -65,7 +65,7 @@ describe("isSkinsStorefrontPath", () => {
 });
 
 describe("buildCsp", () => {
-  it("replaces 'unsafe-inline' with the nonce in script-src when a nonce is given", () => {
+  it("allows inline scripts by nonce only, never by 'unsafe-inline'", () => {
     const parsed = parse(buildCsp({ nonce: "abc123" }));
     expect(parsed.get("script-src")).toContain("'nonce-abc123'");
     expect(parsed.get("script-src")).not.toContain("'unsafe-inline'");
@@ -76,17 +76,8 @@ describe("buildCsp", () => {
     }
   });
 
-  it("keeps 'unsafe-inline' in script-src without a nonce (the static /docs policy)", () => {
-    // The /docs pages are prerendered at build time, so their policy cannot
-    // carry a per-request nonce; this is the variant next.config.ts sets.
-    const parsed = parse(buildCsp());
-    expect(parsed.get("script-src")).toContain("'unsafe-inline'");
-    expect(parsed.get("script-src")!.join(" ")).not.toMatch(/'nonce-/);
-  });
-
-  it("keeps 'unsafe-inline' in style-src in both variants (#916 recommendation 2)", () => {
+  it("keeps 'unsafe-inline' in style-src (#916 recommendation 2)", () => {
     // Tailwind and Mermaid's inline <style> blocks require it.
-    expect(parse(buildCsp()).get("style-src")).toContain("'unsafe-inline'");
     expect(parse(buildCsp({ nonce: "n" })).get("style-src")).toContain(
       "'unsafe-inline'"
     );
@@ -117,7 +108,7 @@ describe("buildCsp", () => {
     }
   });
 
-  it("keeps the fail-closed baseline and host allowances in the nonce variant", () => {
+  it("keeps the fail-closed baseline and host allowances", () => {
     const parsed = parse(buildCsp({ nonce: "n" }));
     expect(parsed.get("default-src")).toEqual(["'self'"]);
     expect(parsed.get("frame-ancestors")).toEqual(["'none'"]);

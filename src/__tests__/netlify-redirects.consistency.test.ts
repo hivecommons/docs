@@ -211,3 +211,15 @@ describe("parseRedirects", () => {
     expect(parseTableValue(toml, "nope", "command")).toBeUndefined();
   });
 });
+
+describe("netlify.toml headers", () => {
+  it("does not CDN-cache /docs HTML, which carries a per-request CSP nonce (#922)", () => {
+    const headerRules = NETLIFY_TOML.split(/^(?=\[\[)/m).filter(block =>
+      block.startsWith("[[headers]]")
+    );
+    expect(headerRules.length).toBeGreaterThan(0);
+    for (const rule of headerRules) {
+      expect(rule).not.toMatch(/for = "\/(docs|\*)/);
+    }
+  });
+});

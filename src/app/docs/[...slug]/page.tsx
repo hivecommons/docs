@@ -107,7 +107,9 @@ function integrationsJsonLd() {
   ]
 }
 
-export const dynamic = 'force-static'
+// Rendered per request so that the inline hydration scripts carry the CSP nonce
+// from src/proxy.ts (#922). Prerendered HTML cannot, and would not hydrate.
+export const dynamic = 'force-dynamic'
 export const dynamicParams = false
 
 type Props = {

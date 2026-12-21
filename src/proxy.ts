@@ -26,13 +26,12 @@ const intlMiddleware = createMiddleware({
 });
 
 // Per-request Content-Security-Policy for every route this proxy covers
-// (hivecommons/docs#916). These routes are server-rendered on demand, so
-// unlike the prerendered /docs pages (whose static policy stays in
-// next.config.ts) their inline scripts can carry a nonce. The nonce is
+// (hivecommons/docs#916, #922). These routes are server-rendered on demand,
+// so their inline scripts can carry a nonce. The nonce is
 // forwarded to the renderer through the request headers: Next.js reads
 // 'nonce-…' back out of the request's Content-Security-Policy header and
-// stamps it on its own hydration scripts, and user code (the GA bootstrap in
-// the [locale] layout) reads x-nonce. The returned value is the policy to
+// stamps it on its own hydration scripts, and user code (the layouts' GA
+// bootstrap and theme script) reads x-nonce. The returned value is the policy to
 // set on the response.
 function nonceCsp(request: NextRequest): string {
   const nonce = generateNonce();
@@ -73,6 +72,19 @@ export function proxy(request: NextRequest) {
       `https://${isDocsPath ? DOCS_HOST : WEBSITE_HOST}`
     );
     return withCsp(NextResponse.redirect(destination, PERMANENT_REDIRECT), csp);
+  }
+
+  // Canonical docs URLs carry no locale, so they skip the i18n middleware and
+  // only need the nonce forwarded to the renderer (#922).
+  const { pathname } = request.nextUrl;
+  if (
+    pathname === DOCS_PATH_PREFIX ||
+    pathname.startsWith(`${DOCS_PATH_PREFIX}/`)
+  ) {
+    return withCsp(
+      NextResponse.next({ request: { headers: request.headers } }),
+      csp
+    );
   }
 
   // Redirect localized docs URLs to non-localized version
@@ -125,5 +137,11 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!docs|api|_next|_vercel|code|.*\\..*).*)", "/"],
+  matcher: [
+    "/((?!docs|api|_next|_vercel|code|.*\\..*).*)",
+    "/",
+    // Listed separately so that docs slugs containing a dot, which the
+    // file-extension exclusion above skips, still get the CSP.
+    "/docs/:path*",
+  ],
 };

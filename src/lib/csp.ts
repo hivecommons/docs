@@ -1,22 +1,17 @@
-// Content-Security-Policy construction, shared by next.config.ts (the static
-// policy for the prerendered /docs pages) and src/proxy.ts (the per-request
-// nonce policy for every route the proxy covers).
+// Content-Security-Policy construction for src/proxy.ts, which sets a
+// per-request nonce policy on every HTML route (hivecommons/docs#916, #922).
 //
-// Why two policies (hivecommons/docs#916): the docs pages under /docs are
-// prerendered at build time (generateStaticParams in
-// src/app/docs/[...slug]/page.tsx), so their HTML — including the inline
-// hydration scripts Next.js bakes into it — is fixed before any request
-// arrives and cannot carry a per-request nonce. Those pages keep the static
-// policy, whose script-src still allows 'unsafe-inline'.
+// Next.js reads the nonce back out of the request's Content-Security-Policy
+// header and stamps it on its own inline scripts; the layouts read the
+// x-nonce request header for the scripts they render themselves. An inline
+// script in content mirrored from the sibling repositories has no nonce, so
+// it cannot execute even if it survives sanitizeHtmlForMdx.
 //
-// Every route the proxy covers (the /[locale] tree, including the /skins
-// storefront) is server-rendered on demand, so the proxy replaces
-// 'unsafe-inline' with a fresh nonce per request: Next.js reads the nonce
-// back out of the request's Content-Security-Policy header and stamps it on
-// its own inline scripts, and the GA bootstrap in the [locale] layout reads
-// the x-nonce request header. A sanitizer bypass in content mirrored from
-// the sibling repositories therefore cannot execute script on those pages
-// even if it survives sanitizeHtmlForMdx.
+// This only works for routes rendered on demand: prerendered or cached HTML
+// would carry no nonce, or a stale one, and its hydration scripts would be
+// blocked. That is why src/app/docs/[...slug]/page.tsx is force-dynamic.
+// Build-time script hashes are not an alternative for /docs: the inline
+// scripts hold streamed page data whose chunking differs between renders.
 import { locales } from "../i18n/settings";
 import { KAPA_CSP_SOURCES, getKapaWebsiteId } from "./kapa";
 
@@ -45,8 +40,8 @@ export function generateNonce(): string {
 }
 
 type CspOptions = {
-  // When set, script-src allows this nonce instead of 'unsafe-inline'.
-  nonce?: string;
+  // The only inline scripts script-src allows are those carrying this nonce.
+  nonce: string;
   // Extra sources appended to frame-src (the /skins/* hub allowance).
   frameSrcExtra?: string[];
   // Extra sources appended to connect-src (the /skins/* hub allowance).
@@ -57,17 +52,13 @@ export function buildCsp({
   nonce,
   frameSrcExtra = [],
   connectSrcExtra = [],
-}: CspOptions = {}): string {
+}: CspOptions): string {
   const kapa = getKapaWebsiteId() ? KAPA_CSP_SOURCES : undefined;
   const extra = (directive: keyof typeof KAPA_CSP_SOURCES) =>
     kapa ? ` ${kapa[directive].join(" ")}` : "";
-  // Browsers ignore 'unsafe-inline' when a nonce is present in the same
-  // directive, so the nonce variant is never weaker than the static one.
-  // 'unsafe-eval' is excluded either way (not needed by any current
-  // dependency); 'wasm-unsafe-eval' allows the Mermaid WASM renderer.
-  const scriptSrc = nonce
-    ? `script-src 'self' 'nonce-${nonce}' 'wasm-unsafe-eval' https://www.googletagmanager.com https://www.google-analytics.com${extra("script-src")}`
-    : `script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://www.googletagmanager.com https://www.google-analytics.com${extra("script-src")}`;
+  // 'unsafe-inline' and 'unsafe-eval' are never allowed for scripts;
+  // 'wasm-unsafe-eval' allows the Mermaid WASM renderer.
+  const scriptSrc = `script-src 'self' 'nonce-${nonce}' 'wasm-unsafe-eval' https://www.googletagmanager.com https://www.google-analytics.com${extra("script-src")}`;
   return [
     // default-src 'self': blocks all unlisted resource types by default.
     "default-src 'self'",

@@ -126,17 +126,17 @@ describe("proxy", () => {
     );
   });
 
-  it("does not run on canonical docs, API, Next.js asset, or file-extension paths", () => {
+  it("runs on docs pages but not on API, Next.js asset, or file-extension paths", () => {
     expect(config.matcher).toEqual([
       "/((?!docs|api|_next|_vercel|code|.*\\..*).*)",
       "/",
+      "/docs/:path*",
     ]);
   });
 });
 
 // The nonce-based CSP the proxy emits on every route it covers (#916). These
-// routes are server-rendered on demand, so unlike the prerendered /docs
-// pages their inline scripts can carry a per-request nonce; the regression
+// routes are server-rendered on demand, so their inline scripts can carry a per-request nonce; the regression
 // the issue asks for is that the emitted policy contains a nonce and that
 // script-src no longer allows 'unsafe-inline'.
 describe("proxy Content-Security-Policy (#916)", () => {
@@ -171,6 +171,26 @@ describe("proxy Content-Security-Policy (#916)", () => {
       );
       expect(sources.some(s => /^'nonce-/.test(s))).toBe(true);
       expect(sources).not.toContain("'unsafe-inline'");
+    }
+  });
+
+  it("serves canonical docs paths in place with the nonce policy (#922)", () => {
+    for (const pathname of ["/docs", "/docs/hive/overview/introduction"]) {
+      const req = request(pathname);
+      const response = proxy(req);
+      expect(response.headers.get("x-middleware-next"), pathname).toBe("1");
+      expect(response.headers.get("location"), pathname).toBeNull();
+      const sources = scriptSrc(
+        response.headers.get("content-security-policy")
+      );
+      const nonce = req.headers.get("x-nonce");
+      expect(sources, pathname).toContain(`'nonce-${nonce}'`);
+      expect(sources, pathname).not.toContain("'unsafe-inline'");
+      // The renderer must receive the nonce too, or hydration is blocked.
+      expect(response.headers.get("x-middleware-request-x-nonce")).toBe(nonce);
+      expect(
+        response.headers.get("x-middleware-request-content-security-policy")
+      ).toBe(response.headers.get("content-security-policy"));
     }
   });
 
