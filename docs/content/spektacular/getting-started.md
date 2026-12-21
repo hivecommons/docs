@@ -167,10 +167,20 @@ codex --version
 
 **Omp**
 
-Install [oh-my-pi](https://omp.sh) using its official installer:
+Install [oh-my-pi](https://omp.sh) from its official site. Download
+the installer and read it before running it, rather than piping it
+straight into a shell — you are about to configure your model
+provider's credentials on this machine, and `omp.sh` is a third-party
+domain outside this project's control:
 
 ```bash
-curl -fsSL https://omp.sh/install.sh | bash
+curl -fsSLO https://omp.sh/install.sh
+```
+
+Read the downloaded `install.sh`, then install and check the version:
+
+```bash
+sh install.sh
 omp --version
 ```
 
