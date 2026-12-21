@@ -455,7 +455,7 @@
     "faq1Q": "¿Cuál es la diferencia entre los requisitos principales, adicionales y de compilación?",
     "faq1A": "Los requisitos principales son esenciales para usar Hive Commons. Los requisitos adicionales son necesarios para ejecutar ejemplos y demostraciones. Los requisitos de compilación solo son necesarios si planeas compilar Hive Commons desde el código fuente.",
     "faq2Q": "¿Puedo verificar automáticamente si tengo todos los requisitos previos instalados?",
-    "faq2A": "¡Sí! Usa el script automatizado de verificación de requisitos: 'curl -fsSL https://raw.githubusercontent.com/hivecommons/hivecommons/refs/heads/main/scripts/check_pre_req.sh | bash'. Este script verificará todos los requisitos y proporcionará instrucciones de instalación para las herramientas faltantes.",
+    "faq2A": "¡Sí! Descarga el script automatizado de verificación de requisitos desde una versión etiquetada, revísalo y luego ejecútalo: 'curl -fsSLO https://raw.githubusercontent.com/kubestellar/kubestellar/refs/tags/v0.31.0/scripts/check_pre_req.sh' y ejecuta 'bash check_pre_req.sh' después de revisar el script. Este script verificará todos los requisitos y proporcionará instrucciones de instalación para las herramientas faltantes.",
     "faq3Q": "¿Necesito instalar todos los requisitos previos?",
     "faq3A": "Para un uso básico de Hive Commons, solo necesitas los requisitos principales. Instala los requisitos adicionales si deseas ejecutar ejemplos. Los requisitos de compilación solo son necesarios para desarrollo y compilación desde el código fuente.",
     "faq4Q": "¿Puedo usar Hive Commons con clústeres de Kubernetes existentes?",

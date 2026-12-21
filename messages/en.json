@@ -484,7 +484,7 @@
     "faq1Q": "What's the difference between Core, Additional, and Build prerequisites?",
     "faq1A": "Core prerequisites are essential for using Hive Commons. Additional prerequisites are needed for running examples and demos. Build prerequisites are only required if you plan to build Hive Commons from source code.",
     "faq2Q": "Can I automatically check if I have all prerequisites installed?",
-    "faq2A": "Yes! Use the automated prerequisite check script: 'curl -fsSL https://raw.githubusercontent.com/hivecommons/hivecommons/refs/heads/main/scripts/check_pre_req.sh | bash'. This script will verify all prerequisites and provide installation guidance for missing tools.",
+    "faq2A": "Yes! Download the automated prerequisite check script from a tagged release, review it, then run it: 'curl -fsSLO https://raw.githubusercontent.com/kubestellar/kubestellar/refs/tags/v0.31.0/scripts/check_pre_req.sh', then run 'bash check_pre_req.sh' after reviewing the script. This script will verify all prerequisites and provide installation guidance for missing tools.",
     "faq3Q": "Do I need to install all prerequisites?",
     "faq3A": "For basic Hive Commons usage, you only need the Core prerequisites. Install Additional prerequisites if you want to run examples. Build prerequisites are only needed for development and building from source.",
     "faq4Q": "Can I use Hive Commons with existing Kubernetes clusters?",

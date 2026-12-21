@@ -433,7 +433,7 @@
     "faq1Q": "核心、附加和构建前提条件有什么区别？",
     "faq1A": "核心前提条件是使用 Hive Commons 所必需的。附加前提条件用于运行示例和演示。构建前提条件仅在你计划从源码构建 Hive Commons 时才需要。",
     "faq2Q": "可以自动检查是否已安装所有前提条件吗？",
-    "faq2A": "可以！请使用自动前提条件检查脚本：'curl -fsSL https://raw.githubusercontent.com/hivecommons/hivecommons/refs/heads/main/scripts/check_pre_req.sh | bash'。该脚本会验证所有前提条件，并为缺失的工具提供安装指导。",
+    "faq2A": "可以！请从带标签的发布版本下载自动前提条件检查脚本，审查后再运行：先运行 'curl -fsSLO https://raw.githubusercontent.com/kubestellar/kubestellar/refs/tags/v0.31.0/scripts/check_pre_req.sh' 下载脚本，审查后再运行 'bash check_pre_req.sh'。该脚本会验证所有前提条件，并为缺失的工具提供安装指导。",
     "faq3Q": "是否需要安装所有前提条件？",
     "faq3A": "基本使用只需要核心前提条件。如果你想运行示例，请安装附加前提条件。构建前提条件仅用于开发和源码构建。",
     "faq4Q": "可以将 Hive Commons 用于已有的 Kubernetes 集群吗？",
