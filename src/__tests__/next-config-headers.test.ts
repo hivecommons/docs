@@ -10,10 +10,7 @@
 // frameworks add to it.
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { getPathMatch } from "next/dist/shared/lib/router/utils/path-match";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-
-import { locales } from "../i18n/settings";
 
 vi.mock("nextra", () => ({
   default: () => (config: unknown) => config,
@@ -23,7 +20,6 @@ vi.mock("next-intl/plugin", () => ({
 }));
 
 const REPO_ROOT = join(__dirname, "..", "..");
-const SKINS_SOURCE = `/:locale(${locales.join("|")})?/skins/:path*`;
 
 type HeaderRule = { source: string; headers: { key: string; value: string }[] };
 type Rewrite = { source: string; destination: string };
@@ -35,6 +31,7 @@ let redirects: Redirect[];
 let pageExtensions: string[];
 let poweredByHeader: boolean | undefined;
 let siteHeaders: Map<string, string>;
+let docsHeaders: Map<string, string>;
 let csp: Map<string, string[]>;
 
 beforeAll(async () => {
@@ -49,8 +46,20 @@ beforeAll(async () => {
   expect(siteWide, "a site-wide header rule for /(.*)").toBeDefined();
   siteHeaders = new Map(siteWide!.headers.map(h => [h.key, h.value]));
 
+  // The static CSP applies to the prerendered /docs pages only (#916): bare
+  // /docs and every path below it. Both rules must carry the same policy.
+  const docsRules = headerRules.filter(r =>
+    ["/docs", "/docs/:path*"].includes(r.source)
+  );
+  expect(docsRules, "header rules for /docs and /docs/:path*").toHaveLength(2);
+  expect(docsRules[0].headers.map(h => h.key)).toEqual([
+    "Content-Security-Policy",
+  ]);
+  expect(docsRules[1].headers[0]).toEqual(docsRules[0].headers[0]);
+  docsHeaders = new Map(docsRules[0].headers.map(h => [h.key, h.value]));
+
   csp = new Map();
-  for (const directive of siteHeaders
+  for (const directive of docsHeaders
     .get("Content-Security-Policy")!
     .split(";")) {
     const [name, ...sources] = directive.trim().split(/\s+/);
@@ -59,12 +68,24 @@ beforeAll(async () => {
 });
 
 describe("next.config.ts site-wide security headers", () => {
-  it("applies the site-wide rule first, then only the /skins/* CSP override", () => {
-    expect(headerRules.map(r => r.source)).toEqual(["/(.*)", SKINS_SOURCE]);
+  it("applies the site-wide rule first, then the two /docs CSP rules", () => {
+    expect(headerRules.map(r => r.source)).toEqual([
+      "/(.*)",
+      "/docs",
+      "/docs/:path*",
+    ]);
     // No header key is listed twice; a duplicate would make the effective
     // value browser-dependent.
     const keys = headerRules[0].headers.map(h => h.key);
     expect(new Set(keys).size).toBe(keys.length);
+  });
+
+  it("does not set a Content-Security-Policy outside the /docs rules", () => {
+    // Every other HTML route is owned by src/proxy.ts, which emits a
+    // per-request nonce policy (#916). A static CSP here would be enforced
+    // alongside the proxy's (the browser intersects the two headers) and
+    // reintroduce 'unsafe-inline' as a second policy on those routes.
+    expect(siteHeaders.has("Content-Security-Policy")).toBe(false);
   });
 
   it("sets the clickjacking, sniffing, referrer and permissions headers", () => {
@@ -95,9 +116,9 @@ describe("next.config.ts site-wide security headers", () => {
   });
 });
 
-describe("next.config.ts Content-Security-Policy", () => {
+describe("next.config.ts /docs Content-Security-Policy", () => {
   it("is well-formed: unique directives, each with at least one source", () => {
-    const raw = siteHeaders.get("Content-Security-Policy")!;
+    const raw = docsHeaders.get("Content-Security-Policy")!;
     const names = raw.split(";").map(d => d.trim().split(/\s+/)[0]);
     expect(new Set(names).size).toBe(names.length);
     for (const [name, sources] of csp) {
@@ -134,6 +155,15 @@ describe("next.config.ts Content-Security-Policy", () => {
       if (name === "script-src" || name === "style-src") continue;
       expect(sources, name).not.toContain("'unsafe-inline'");
     }
+  });
+
+  it("keeps 'unsafe-inline' in script-src: the /docs pages are prerendered and cannot carry a nonce", () => {
+    // The /docs HTML (including Next.js's inline hydration scripts) is baked
+    // at build time by generateStaticParams, so a per-request nonce can never
+    // reach it. Dropping 'unsafe-inline' here would block hydration on every
+    // docs page. The nonce policy for the proxy-covered routes lives in
+    // src/proxy.ts and src/lib/csp.ts (#916).
+    expect(csp.get("script-src")).toContain("'unsafe-inline'");
   });
 
   it("allows the hosts the site actually talks to", () => {
@@ -192,70 +222,17 @@ describe("next.config.ts routing", () => {
 });
 
 describe("next.config.ts /skins/* Content-Security-Policy (#833)", () => {
-  function parse(value: string): Map<string, string[]> {
-    const out = new Map<string, string[]>();
-    for (const directive of value.split(";")) {
-      const [name, ...sources] = directive.trim().split(/\s+/);
-      out.set(name, sources);
-    }
-    return out;
-  }
-
-  it("overrides only the CSP header, and only under /skins", () => {
-    const skins = headerRules.find(r => r.source === SKINS_SOURCE);
-    expect(skins).toBeDefined();
-    expect(skins!.headers.map(h => h.key)).toEqual(["Content-Security-Policy"]);
-  });
-
-  // Matched with Next's own header-source matcher, so the assertion is about
-  // the URLs the override actually reaches (#857: locale-prefixed storefront
-  // URLs fell back to the site-wide CSP).
-  it("covers bare and every locale-prefixed storefront path, nothing else", () => {
-    const matches = getPathMatch(SKINS_SOURCE);
-    const covered = [
-      "/skins",
-      "/skins/owner/slug",
-      ...locales.flatMap(l => [`/${l}/skins`, `/${l}/skins/owner/slug`]),
-    ];
-    for (const path of covered) expect(matches(path), path).not.toBe(false);
-    for (const path of [
-      "/",
-      "/en",
-      "/en/docs/skins",
-      "/xx/skins",
-      "/skinsfoo",
-      "/en/skinsfoo",
-    ]) {
-      expect(matches(path), path).toBe(false);
-    }
-  });
-
-  it("is the site-wide policy plus the hub host in frame-src and connect-src", () => {
-    const skins = headerRules.find(r => r.source === SKINS_SOURCE)!;
-    const skinsCsp = parse(skins.headers[0].value);
-    // The storefront embeds the hub's skin preview iframe and calls the
-    // marketplace API from the browser (session, votes, ratings, publish —
-    // hivecommons/docs#836-#840), so both directives gain the hub host.
-    expect(skinsCsp.get("frame-src")).toEqual([
-      ...csp.get("frame-src")!,
-      "https://hive.hivecommons.dev",
-    ]);
-    expect(skinsCsp.get("connect-src")).toEqual([
-      ...csp.get("connect-src")!,
-      "https://hive.hivecommons.dev",
-    ]);
-    // Every other directive is unchanged from the site-wide policy.
-    expect([...skinsCsp.keys()]).toEqual([...csp.keys()]);
-    for (const [name, sources] of csp) {
-      if (name === "frame-src" || name === "connect-src") continue;
-      expect(skinsCsp.get(name), name).toEqual(sources);
-    }
-  });
-
-  it("leaves the site-wide frame-src and connect-src without the hub host", () => {
-    expect(csp.get("frame-src")).not.toContain("https://hive.hivecommons.dev");
-    expect(csp.get("connect-src")).not.toContain(
-      "https://hive.hivecommons.dev"
-    );
+  // The /skins CSP override moved from this file to src/proxy.ts with the
+  // nonce migration (#916): the storefront routes are proxy-covered and
+  // dynamically rendered, so they take the per-request nonce policy with the
+  // hub origin appended. See src/__tests__/proxy.test.ts for the coverage
+  // assertions (bare and locale-prefixed storefront paths, hub host in
+  // frame-src/connect-src only there).
+  it("sets no CSP rule outside /docs", () => {
+    expect(
+      headerRules
+        .filter(r => !["/docs", "/docs/:path*"].includes(r.source))
+        .flatMap(r => r.headers.map(h => h.key))
+    ).not.toContain("Content-Security-Policy");
   });
 });

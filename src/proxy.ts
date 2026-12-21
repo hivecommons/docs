@@ -2,6 +2,12 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import createMiddleware from "next-intl/middleware";
 import { locales, defaultLocale } from "./i18n/settings";
+import {
+  SKINS_HUB_ORIGIN,
+  buildCsp,
+  generateNonce,
+  isSkinsStorefrontPath,
+} from "./lib/csp";
 
 // hivecommons.si and www.hivecommons.si are aliases of this site. Their own
 // netlify.toml redirect rules never see the requested path for routed pages,
@@ -19,7 +25,38 @@ const intlMiddleware = createMiddleware({
   localePrefix: "always",
 });
 
+// Per-request Content-Security-Policy for every route this proxy covers
+// (hivecommons/docs#916). These routes are server-rendered on demand, so
+// unlike the prerendered /docs pages (whose static policy stays in
+// next.config.ts) their inline scripts can carry a nonce. The nonce is
+// forwarded to the renderer through the request headers: Next.js reads
+// 'nonce-…' back out of the request's Content-Security-Policy header and
+// stamps it on its own hydration scripts, and user code (the GA bootstrap in
+// the [locale] layout) reads x-nonce. The returned value is the policy to
+// set on the response.
+function nonceCsp(request: NextRequest): string {
+  const nonce = generateNonce();
+  const skins = isSkinsStorefrontPath(request.nextUrl.pathname);
+  const csp = buildCsp({
+    nonce,
+    frameSrcExtra: skins ? [SKINS_HUB_ORIGIN] : [],
+    connectSrcExtra: skins ? [SKINS_HUB_ORIGIN] : [],
+  });
+  request.headers.set("x-nonce", nonce);
+  request.headers.set("content-security-policy", csp);
+  return csp;
+}
+
+function withCsp(response: NextResponse, csp: string): NextResponse {
+  response.headers.set("Content-Security-Policy", csp);
+  return response;
+}
+
 export function proxy(request: NextRequest) {
+  // Every response this proxy returns carries the nonce policy — redirects
+  // included, where it is inert but keeps the rule uniform.
+  const csp = nonceCsp(request);
+
   // Map the .si alias onto the same destination its .dev twin serves.
   const host = (
     request.nextUrl.hostname ||
@@ -35,7 +72,7 @@ export function proxy(request: NextRequest) {
       `${pathname}${search}`,
       `https://${isDocsPath ? DOCS_HOST : WEBSITE_HOST}`
     );
-    return NextResponse.redirect(destination, PERMANENT_REDIRECT);
+    return withCsp(NextResponse.redirect(destination, PERMANENT_REDIRECT), csp);
   }
 
   // Redirect localized docs URLs to non-localized version
@@ -50,14 +87,14 @@ export function proxy(request: NextRequest) {
       /^\/(?:[a-z]{2}(?:-[A-Z]{2})?|SC)\/docs(?=\/|$)/,
       "/docs"
     );
-    return NextResponse.redirect(url, 307);
+    return withCsp(NextResponse.redirect(url, 307), csp);
   }
 
   // The docs are the site: send the root straight to the documentation.
   if (request.nextUrl.pathname === "/") {
     const url = request.nextUrl.clone();
     url.pathname = "/docs";
-    return NextResponse.redirect(url, 307); // Use 307 to avoid aggressive caching
+    return withCsp(NextResponse.redirect(url, 307), csp); // Use 307 to avoid aggressive caching
   }
 
   // The skins storefront lives in the [locale] tree (like every localized
@@ -72,11 +109,19 @@ export function proxy(request: NextRequest) {
   ) {
     const url = request.nextUrl.clone();
     url.pathname = `/en${request.nextUrl.pathname}`;
-    return NextResponse.rewrite(url);
+    // Forward the nonce request headers to the rewrite target: without the
+    // explicit request headers the renderer would not see x-nonce or the
+    // nonce-bearing policy.
+    return withCsp(
+      NextResponse.rewrite(url, { request: { headers: request.headers } }),
+      csp
+    );
   }
 
-  // Run the i18n middleware for everything else
-  return intlMiddleware(request);
+  // Run the i18n middleware for everything else. It copies the (mutated)
+  // request headers into its own rewrite/next response, carrying the nonce
+  // through to the renderer.
+  return withCsp(intlMiddleware(request), csp);
 }
 
 export const config = {

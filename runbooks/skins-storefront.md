@@ -55,8 +55,8 @@ not docs deploys.
 
 Server reads use `NEXT_PUBLIC_HUB_ORIGIN` when it is set at build time and
 `https://hive.hivecommons.dev` otherwise (`src/lib/skins/hub.ts`). The `/skins`
-Content-Security-Policy in `next.config.ts` only allows the browser to frame and
-call `SKINS_HUB_ORIGIN` (`https://hive.hivecommons.dev`).
+Content-Security-Policy emitted by `src/proxy.ts` (built in `src/lib/csp.ts`)
+only allows the browser to frame and call `SKINS_HUB_ORIGIN` (`https://hive.hivecommons.dev`).
 
 1. Check the Netlify environment for `NEXT_PUBLIC_HUB_ORIGIN`. If it is set
    on production, confirm it points at the live hub.
@@ -65,7 +65,7 @@ call `SKINS_HUB_ORIGIN` (`https://hive.hivecommons.dev`).
    report and publish fail. Look for a `connect-src` or `frame-src` CSP
    violation in the browser console.
 3. Remove the override (or set it to the live hub) and redeploy. Change
-   `SKINS_HUB_ORIGIN` in `next.config.ts` only when the hub really moves, in a
+   `SKINS_HUB_ORIGIN` in `src/lib/csp.ts` only when the hub really moves, in a
    DCO-signed PR (`git commit -s`).
 
 ## 2c. Response shape drift

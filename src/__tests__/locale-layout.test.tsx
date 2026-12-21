@@ -10,14 +10,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { ReactNode } from "react";
 
-const { getMessages, getTranslations, notFound, providerSpy } = vi.hoisted(
-  () => ({
+const { getMessages, getTranslations, notFound, providerSpy, headers } =
+  vi.hoisted(() => ({
     getMessages: vi.fn(),
     getTranslations: vi.fn(),
     notFound: vi.fn(),
     providerSpy: vi.fn(),
-  })
-);
+    headers: vi.fn(),
+  }));
 
 vi.mock("../app/globals.css", () => ({}));
 
@@ -45,6 +45,10 @@ vi.mock("next-intl", () => ({
 
 vi.mock("next/navigation", () => ({ notFound }));
 
+// The layout reads the per-request CSP nonce set by src/proxy.ts (#916) to
+// stamp it on the client-injected GA bootstrap script.
+vi.mock("next/headers", () => ({ headers }));
+
 vi.mock("next-themes", () => ({
   ThemeProvider: ({
     children,
@@ -65,8 +69,13 @@ vi.mock("next-themes", () => ({
   ),
 }));
 
+const gaSpy = vi.hoisted(() => vi.fn());
+
 vi.mock("@/components/GoogleAnalytics", () => ({
-  default: () => <script data-testid="ga" />,
+  default: (props: { nonce?: string }) => {
+    gaSpy(props);
+    return <script data-testid="ga" nonce={props.nonce} />;
+  },
 }));
 
 const SITE_URL = "https://docs.hivecommons.dev";
@@ -104,6 +113,8 @@ beforeEach(() => {
       return (key: string) => table[key] ?? `missing:${key}`;
     });
   getMessages.mockReset().mockResolvedValue(MESSAGES);
+  headers.mockReset().mockResolvedValue(new Map());
+  gaSpy.mockClear();
   notFound.mockReset().mockImplementation(() => {
     throw new NotFoundSignal("NEXT_NOT_FOUND");
   });
@@ -221,5 +232,23 @@ describe("[locale]/layout RootLayout", () => {
       /data-testid="theme" data-attribute="class" data-default="dark"[^>]*>[\s\S]*data-testid="intl"[^>]*>[\s\S]*data-testid="child"/
     );
     expect(providerSpy).toHaveBeenCalledWith(MESSAGES);
+  });
+
+  it("passes the x-nonce request header to the GA bootstrap script (#916)", async () => {
+    headers
+      .mockReset()
+      .mockResolvedValue(new Map([["x-nonce", "nonce-from-proxy"]]));
+    const html = await renderFor("en");
+    expect(html).toContain('nonce="nonce-from-proxy"');
+    expect(gaSpy).toHaveBeenCalledWith({ nonce: "nonce-from-proxy" });
+  });
+
+  it("renders GA without a nonce when no x-nonce header is present", async () => {
+    // The prerendered /docs tree keeps the 'unsafe-inline' policy and sets
+    // no x-nonce; the layout must not blow up there.
+    headers.mockReset().mockResolvedValue(new Map());
+    const html = await renderFor("en");
+    expect(html).toContain('data-testid="ga"');
+    expect(gaSpy).toHaveBeenCalledWith({ nonce: undefined });
   });
 });

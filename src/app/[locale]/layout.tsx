@@ -4,6 +4,7 @@ import localFont from "next/font/local";
 import { NextIntlClientProvider } from "next-intl";
 import { getMessages, getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { locales, type Locale } from "@/i18n/settings";
 import { ThemeProvider } from "next-themes";
@@ -111,12 +112,18 @@ export default async function RootLayout({ children, params }: Props) {
 
   const messages = await getMessages();
 
+  // Per-request CSP nonce set by src/proxy.ts (#916): the GA bootstrap
+  // script is injected client-side, so it needs the nonce stamped on it to
+  // run under the proxy's nonce-based script-src. Absent (undefined) on the
+  // prerendered /docs tree, which keeps the 'unsafe-inline' policy.
+  const nonce = (await headers()).get("x-nonce") ?? undefined;
+
   return (
     <html lang={locale} suppressHydrationWarning>
       <body
         className={`${inter.variable} ${fraunces.variable} ${jetbrainsMono.variable} antialiased`}
       >
-        <GoogleAnalytics />
+        <GoogleAnalytics nonce={nonce} />
         <ThemeProvider attribute="class" defaultTheme="dark" enableSystem>
           <NextIntlClientProvider messages={messages}>
             {children}

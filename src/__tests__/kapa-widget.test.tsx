@@ -33,7 +33,10 @@ afterEach(() => {
 async function loadCsp(): Promise<string> {
   const { default: config } = await import("../../next.config");
   const rules = await config.headers!();
-  return rules[0].headers.find(h => h.key === "Content-Security-Policy")!.value;
+  // The Kapa widget is mounted in the docs layout, so the static /docs CSP
+  // rule is the policy that governs it (#916 moved the config CSP there).
+  const docsRule = rules.find(r => r.source === "/docs")!;
+  return docsRule.headers.find(h => h.key === "Content-Security-Policy")!.value;
 }
 
 describe("getKapaWebsiteId", () => {

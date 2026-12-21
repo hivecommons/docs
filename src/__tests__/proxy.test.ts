@@ -134,6 +134,117 @@ describe("proxy", () => {
   });
 });
 
+// The nonce-based CSP the proxy emits on every route it covers (#916). These
+// routes are server-rendered on demand, so unlike the prerendered /docs
+// pages their inline scripts can carry a per-request nonce; the regression
+// the issue asks for is that the emitted policy contains a nonce and that
+// script-src no longer allows 'unsafe-inline'.
+describe("proxy Content-Security-Policy (#916)", () => {
+  function scriptSrc(headerValue: string | null): string[] {
+    expect(headerValue, "a Content-Security-Policy header").toBeTruthy();
+    const directive = headerValue!
+      .split(";")
+      .map(d => d.trim())
+      .find(d => d.startsWith("script-src"))!;
+    return directive.split(/\s+/).slice(1);
+  }
+
+  it("emits a nonce policy without 'unsafe-inline' in script-src on /", () => {
+    const response = proxy(request("/"));
+    const sources = scriptSrc(response.headers.get("content-security-policy"));
+    expect(sources.some(s => /^'nonce-/.test(s))).toBe(true);
+    expect(sources).not.toContain("'unsafe-inline'");
+    // style-src keeps 'unsafe-inline' (Tailwind/Mermaid; separate concern).
+    const styleSrc = response.headers
+      .get("content-security-policy")!
+      .split(";")
+      .map(d => d.trim())
+      .find(d => d.startsWith("style-src"))!;
+    expect(styleSrc).toContain("'unsafe-inline'");
+  });
+
+  it("emits the same nonce policy on every response, redirects included", () => {
+    for (const pathname of ["/es/docs/readme", "/community", "/skins"]) {
+      const response = proxy(request(pathname));
+      const sources = scriptSrc(
+        response.headers.get("content-security-policy")
+      );
+      expect(sources.some(s => /^'nonce-/.test(s))).toBe(true);
+      expect(sources).not.toContain("'unsafe-inline'");
+    }
+  });
+
+  it("uses a fresh nonce per request", () => {
+    const first = proxy(request("/community"));
+    const second = proxy(request("/community"));
+    const nonceOf = (res: ReturnType<typeof proxy>) =>
+      scriptSrc(res.headers.get("content-security-policy")).find(s =>
+        /^'nonce-/.test(s)
+      );
+    expect(nonceOf(first)).not.toBe(nonceOf(second));
+  });
+
+  it("forwards the nonce to the renderer via the x-nonce and CSP request headers", () => {
+    // Next.js reads the nonce back out of the request's
+    // Content-Security-Policy header and stamps it on its own inline
+    // hydration scripts; user code (the GA bootstrap) reads x-nonce.
+    const req = request("/community");
+    const response = proxy(req);
+    const csp = req.headers.get("content-security-policy")!;
+    const nonce = scriptSrc(csp).find(s => /^'nonce-/.test(s));
+    expect(req.headers.get("x-nonce")).toBe(nonce!.slice("'nonce-".length, -1));
+    // The request policy is the same one set on the response.
+    expect(response.headers.get("content-security-policy")).toBe(csp);
+  });
+
+  it("adds the hub origin to frame-src and connect-src on storefront paths only (#833)", () => {
+    const hub = "https://hive.hivecommons.dev";
+    const directiveOf = (value: string, name: string) =>
+      value
+        .split(";")
+        .map(d => d.trim())
+        .find(d => d.startsWith(`${name} `))!;
+
+    for (const pathname of ["/skins", "/skins/owner/slug", "/de/skins"]) {
+      const value = proxy(request(pathname)).headers.get(
+        "content-security-policy"
+      )!;
+      expect(directiveOf(value, "frame-src"), pathname).toContain(hub);
+      expect(directiveOf(value, "connect-src"), pathname).toContain(hub);
+    }
+
+    for (const pathname of ["/community", "/en", "/es/docs/readme"]) {
+      const value = proxy(request(pathname)).headers.get(
+        "content-security-policy"
+      )!;
+      expect(directiveOf(value, "frame-src"), pathname).not.toContain(hub);
+      expect(directiveOf(value, "connect-src"), pathname).not.toContain(hub);
+    }
+  });
+
+  it("forwards the nonce request headers on the bare /skins rewrite", () => {
+    const req = request("/skins/owner/slug");
+    const response = proxy(req);
+    expect(response.headers.get("x-middleware-rewrite")).toBe(
+      "https://docs.hivecommons.dev/en/skins/owner/slug"
+    );
+    // The rewrite must carry the augmented request headers through to the
+    // renderer (x-middleware-override-headers is the mechanism Next.js uses
+    // to apply middleware request headers to the render), or the nonce never
+    // reaches the storefront's inline scripts.
+    expect(req.headers.get("x-nonce")).toMatch(/^[A-Za-z0-9+/_-]+$/);
+    expect(req.headers.get("content-security-policy")).toContain(
+      `'nonce-${req.headers.get("x-nonce")}'`
+    );
+    const overridden = response.headers.get("x-middleware-override-headers");
+    expect(overridden).toContain("x-nonce");
+    expect(overridden).toContain("content-security-policy");
+    expect(response.headers.get("x-middleware-request-x-nonce")).toBe(
+      req.headers.get("x-nonce")
+    );
+  });
+});
+
 describe("hivecommons.si host mapping", () => {
   function siRequest(url: string) {
     return new NextRequest(new URL(url, "https://hivecommons.si"));

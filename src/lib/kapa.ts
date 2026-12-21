@@ -6,9 +6,10 @@
 // Integrations > Actions > Copy integration ID. It is an identifier, not a
 // secret: Kapa restricts use of it to the domains enabled on the integration.
 //
-// The Content-Security-Policy in next.config.ts is widened with the sources
-// below only when the flag is set, so a build without it keeps the original
-// policy byte for byte.
+// The Content-Security-Policy (the static /docs policy in next.config.ts and
+// the per-request nonce policy src/proxy.ts emits, both built in
+// src/lib/csp.ts) is widened with the sources below only when the flag is
+// set, so a build without it keeps the original policy byte for byte.
 //
 // Source of the CSP list: https://docs.kapa.ai/integrations/faq
 // (how-do-i-fix-csp-errors). The widget does not support CSP nonces and needs

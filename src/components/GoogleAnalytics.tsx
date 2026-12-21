@@ -14,15 +14,22 @@ declare global {
 /**
  * Lightweight GA4 integration via gtag.js.
  * Drop into the root layout so every page gets automatic page_view tracking.
+ *
+ * `nonce` carries the per-request CSP nonce (hivecommons/docs#916): the
+ * inline init snippet below is injected client-side by next/script, so
+ * without the nonce attribute it is blocked by the proxy's nonce-based
+ * script-src on the pages this layout renders. It is optional because the
+ * prerendered /docs tree keeps the 'unsafe-inline' policy and does not set
+ * x-nonce.
  */
-export default function GoogleAnalytics() {
+export default function GoogleAnalytics({ nonce }: { nonce?: string }) {
   return (
     <>
       <Script
         src={`https://www.googletagmanager.com/gtag/js?id=${GA_MEASUREMENT_ID}`}
         strategy="afterInteractive"
       />
-      <Script id="ga4-init" strategy="afterInteractive">
+      <Script id="ga4-init" strategy="afterInteractive" nonce={nonce}>
         {`
           window.dataLayer = window.dataLayer || [];
           function gtag(){dataLayer.push(arguments);}
