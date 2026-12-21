@@ -32,7 +32,7 @@ const files = fs
 // raw.githubusercontent.com URL on refs/heads/ serves whatever sits at the
 // tip of a mutable branch at fetch time (hivecommons/docs#919). Message
 // catalogs must not teach either pattern in any locale.
-const CURL_PIPE_SHELL = /curl[^\n]*\|\s*(ba|z|k|da|fi)?sh\b/i;
+const CURL_PIPE_SHELL = /curl[^\n]*\|\s*(?:bash|zsh|ksh|dash|fish|sh)\b/i;
 const RAW_GITHUB_MUTABLE_REF =
   /raw\.githubusercontent\.com\/[^\s']*\/refs\/heads\//;
 
