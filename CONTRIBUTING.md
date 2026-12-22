@@ -33,6 +33,7 @@ npm run check-links   # internal docs links
 npm run lint          # ESLint for src/, scripts/ and netlify/
 npm run format        # Prettier; CI runs format:check, so run this before pushing
 npm run format:check  # what CI runs: Prettier in check-only mode
+npm run fuzz          # MDX sanitizer fuzz harness with a pinned seed; the TypeScript & Lint Check workflow runs it
 npm audit --omit=dev --json > npm-audit.json || true   # production audit report; npm audit exits non-zero on any advisory
 npx tsx scripts/npm-audit-gate.ts npm-audit.json --level=high   # high-severity audit gate CI runs on that report
 npm audit --json > npm-audit-dev.json || true   # same for the full tree, devDependencies included
