@@ -138,6 +138,15 @@ jobs:
           # would still return 200 for HTML but 404 every stylesheet. Assert the
           # site root and a referenced CSS asset both load from the production
           # host before passing.
+          #
+          # The generated endpoints and API routes have no other runtime
+          # coverage: their unit suites call the handlers directly, so a route
+          # that only fails inside the deployed Netlify function runtime
+          # (wiring, headers, a handler that throws under the built server)
+          # would deploy green (hivecommons/docs#929). Assert they answer on
+          # the production host too: /api/healthz, /sitemap.xml, /robots.txt
+          # and a representative /api/search query must return 200, and
+          # /api/metrics any 2xx, before the deploy counts as healthy.
           base="https://docs.hivecommons.dev"
           deadline=$((SECONDS + 300))
           css=""
@@ -149,12 +158,25 @@ jobs:
             if [ -n "$css" ]; then
               css_code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$base$css" || true)
             fi
-            if [ "$root_code" = "200" ] && [ -n "$css" ] && [ "$css_code" = "200" ]; then
+            healthz_code=$(curl -sL -o /dev/null -w '%{http_code}' --max-time 20 "$base/api/healthz" || true)
+            sitemap_code=$(curl -sL -o /dev/null -w '%{http_code}' --max-time 20 "$base/sitemap.xml" || true)
+            robots_code=$(curl -sL -o /dev/null -w '%{http_code}' --max-time 20 "$base/robots.txt" || true)
+            search_code=$(curl -sL -o /dev/null -w '%{http_code}' --max-time 20 "$base/api/search?q=hive" || true)
+            metrics_code=$(curl -sL -o /dev/null -w '%{http_code}' --max-time 20 "$base/api/metrics" || true)
+            metrics_ok="false"
+            case "$metrics_code" in
+              2??) metrics_ok="true" ;;
+            esac
+            if [ "$root_code" = "200" ] && [ -n "$css" ] && [ "$css_code" = "200" ] \
+              && [ "$healthz_code" = "200" ] && [ "$sitemap_code" = "200" ] \
+              && [ "$robots_code" = "200" ] && [ "$search_code" = "200" ] \
+              && [ "$metrics_ok" = "true" ]; then
               echo "site root returned $root_code and CSS asset $css returned $css_code"
+              echo "/api/healthz=$healthz_code /sitemap.xml=$sitemap_code /robots.txt=$robots_code /api/search=$search_code /api/metrics=$metrics_code"
               exit 0
             fi
-            echo "root=$root_code css=${css:-<none>} css_status=${css_code:-<none>}; retrying"
+            echo "root=$root_code css=${css:-<none>} css_status=${css_code:-<none>} healthz=$healthz_code sitemap=$sitemap_code robots=$robots_code search=$search_code metrics=$metrics_code; retrying"
             sleep 10
           done
-          echo "::error::Site root or /_next/static CSS asset did not return 200 within 5 minutes; refusing to consider the deploy healthy"
+          echo "::error::Site root, /_next/static CSS asset or an API/generated endpoint (healthz, sitemap.xml, robots.txt, search, metrics) did not return a healthy status within 5 minutes; refusing to consider the deploy healthy"
           exit 1

@@ -21,7 +21,9 @@ jobs:
   build:
     name: Lint and build
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # Was 15 before the runtime route check (hivecommons/docs#929) added a
+    # `next start` boot and five requests after the build.
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -58,3 +60,62 @@ jobs:
             src/lib/skins/schema.json \
             src/lib/skins/builtin.generated.json \
             public/widgets/download/
+
+      # Runtime smoke check of the API routes and generated endpoints
+      # (hivecommons/docs#929): their unit suites call the handlers directly
+      # under Vitest, so a route that only fails when the real server serves
+      # it (middleware wiring, response headers, a handler that throws under
+      # the built server) would pass every other gate. Serve the production
+      # build just made above and hit the same set of routes the post-deploy
+      # smoke check in deploy-production.yml covers.
+      - name: Runtime check of API routes on the built server
+        run: |
+          port=3123
+          base="http://127.0.0.1:$port"
+          npm run start -- --port "$port" >/tmp/next-start.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+
+          # Wait for the server to answer anything at all; per-route status
+          # assertions come after, so a 503 healthz here is not "up".
+          deadline=$((SECONDS + 120))
+          up=0
+          while [ "$SECONDS" -lt "$deadline" ]; do
+            if ! kill -0 "$server_pid" 2>/dev/null; then
+              echo "::error::next start exited before serving; log follows"
+              cat /tmp/next-start.log
+              exit 1
+            fi
+            if curl -s -o /dev/null --max-time 5 "$base/api/healthz"; then
+              up=1
+              break
+            fi
+            sleep 2
+          done
+          if [ "$up" != "1" ]; then
+            echo "::error::next start did not answer on $base within 2 minutes; log follows"
+            cat /tmp/next-start.log
+            exit 1
+          fi
+
+          failed=0
+          for path in /api/healthz /sitemap.xml /robots.txt "/api/search?q=hive"; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$base$path" || true)
+            if [ "$code" != "200" ]; then
+              echo "::error::$path returned $code on the built server"
+              failed=1
+            else
+              echo "$path returned $code"
+            fi
+          done
+          metrics_code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$base/api/metrics" || true)
+          case "$metrics_code" in
+            2??)
+              echo "/api/metrics returned $metrics_code"
+              ;;
+            *)
+              echo "::error::/api/metrics returned $metrics_code on the built server"
+              failed=1
+              ;;
+          esac
+          exit "$failed"
