@@ -450,4 +450,25 @@ describe("extractLinkTargets", () => {
     ].join("\n");
     expect(extractLinkTargets(md)).toEqual(["/docs/a", "/docs/c"]);
   });
+
+  it("collects inline and reference targets outside inline code spans", () => {
+    const md =
+      "Use `[b](/docs/nope)` or `[r]: /docs/nope2`, then [a](/docs/a).\n";
+    expect(extractLinkTargets(md)).toEqual(["/docs/a"]);
+  });
+
+  it("does not read documented markup like `](` in code spans as a link", () => {
+    // Real v6 shape of the hive operator-reference row for
+    // `project.description`: the forbidden-markup list names `](` inside code
+    // spans, which must not resolve to a link target (a bare backtick).
+    const md =
+      "| `project.description` | empty. | No markup (`<`, `>`, backticks, `](`) or links (`://`, `www.`); refused. |\n";
+    expect(extractLinkTargets(md)).toEqual([]);
+  });
+
+  it("still collects a real link that follows documented markup in the same paragraph", () => {
+    const md =
+      "No markup (`<`, `>`, backticks, `](`) allowed; see [env-vars](/docs/hive/env-vars).\n";
+    expect(extractLinkTargets(md)).toEqual(["/docs/hive/env-vars"]);
+  });
 });

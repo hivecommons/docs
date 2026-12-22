@@ -3,6 +3,8 @@ import {
   normalizeFences,
   splitFencedSegments,
   mapOutsideFences,
+  mapOutsideCodeSpans,
+  mapProse,
   DEFAULT_FENCE_LANGUAGE,
 } from "./markdown-fences";
 
@@ -118,5 +120,58 @@ describe("mapOutsideFences", () => {
     expect(mapOutsideFences("a\n```\na\n```\na", t => t.toUpperCase())).toBe(
       "A\n```\na\n```\nA"
     );
+  });
+});
+
+describe("mapOutsideCodeSpans", () => {
+  it("only transforms text outside inline code spans", () => {
+    expect(mapOutsideCodeSpans("keep `span` keep", t => t.toUpperCase())).toBe(
+      "KEEP `span` KEEP"
+    );
+  });
+
+  it("matches spans by backtick run length", () => {
+    // The double-backtick span contains a single backtick run inside it,
+    // which must not close the span early.
+    expect(mapOutsideCodeSpans("a ``x ` y`` b", t => t.toUpperCase())).toBe(
+      "A ``x ` y`` B"
+    );
+  });
+
+  it("leaves a stray unmatched backtick as literal text", () => {
+    // The first two backticks pair into a span; the third has no partner, so
+    // the text after it stays prose (transformable), not span content.
+    expect(mapOutsideCodeSpans("a ` b ` c ` d", t => t.toUpperCase())).toBe(
+      "A ` b ` C ` D"
+    );
+  });
+});
+
+describe("mapProse", () => {
+  it("transforms prose outside fences and code spans, one paragraph at a time", () => {
+    const input = "a `b` c\n```\nd `e` f\n```\ng `h` i";
+    expect(mapProse(input, t => t.toUpperCase())).toBe(
+      "A `b` C\n```\nd `e` f\n```\nG `h` I"
+    );
+  });
+
+  it("does not let a stray backtick swallow later paragraphs", () => {
+    // A lone backtick pairs with the first backtick of the NEXT paragraph if
+    // paragraphs were scanned as one block; per-paragraph scanning keeps the
+    // second paragraph's span (and any prose around it) transformable.
+    const input = "A lone ` backtick.\n\nThen `code` and prose.\n";
+    const seen: string[] = [];
+    mapProse(input, t => {
+      seen.push(t);
+      return t;
+    });
+    expect(seen).toContain("Then ");
+    expect(seen).toContain(" and prose.\n");
+  });
+
+  it("round-trips content when fn is the identity", () => {
+    const input =
+      "| `k` | no markup (`<`, `>`, `](`) | see [x](/docs/a) |\n\n```md\n[y](/docs/b)\n```\n";
+    expect(mapProse(input, t => t)).toBe(input);
   });
 });
