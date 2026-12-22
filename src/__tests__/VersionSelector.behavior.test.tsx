@@ -209,11 +209,11 @@ describe("no version marked default", () => {
       }),
     });
     render(<VersionSelector />);
-    // Static hive project config carries currentVersion "v5".
+    // Static hive project config carries currentVersion "v6".
     const trigger = screen.getByRole("button", {
       name: /select hive documentation version/i,
     });
-    expect(trigger.textContent).toContain("v5");
+    expect(trigger.textContent).toContain("v6");
     openDropdown();
     for (const option of screen.getAllByRole("option")) {
       expect(option.getAttribute("aria-selected")).toBe("false");

@@ -9,7 +9,7 @@
  */
 import path from "node:path";
 import ts from "typescript";
-import { mapOutsideFences } from "./markdown-fences";
+import { mapProse } from "./markdown-fences";
 
 /**
  * Convert a human-readable nav title into a URL slug.
@@ -280,14 +280,20 @@ const REF_LINK = /^\s*\[[^\]]+\]:\s*(\S+)/gm;
 
 /**
  * Collect inline and reference-definition link targets from markdown,
- * ignoring anything inside fenced code blocks.
+ * ignoring anything inside fenced code blocks or inline code spans.
+ *
+ * The scan runs over the same prose runs `rewriteMarkdownLinks` rewrites
+ * (mapProse), so the checker and the sync's rewriter always agree on what
+ * counts as a link. Without the code-span exclusion, a page documenting
+ * markup such as `` `](` `` inside code spans reads as a link whose target is
+ * a bare backtick — a false-positive broken link.
  */
 export function extractLinkTargets(content: string): string[] {
   const targets: string[] = [];
-  mapOutsideFences(content, text => {
-    for (const m of text.matchAll(INLINE_LINK)) targets.push(m[1]);
-    for (const m of text.matchAll(REF_LINK)) targets.push(m[1]);
-    return text;
+  mapProse(content, prose => {
+    for (const m of prose.matchAll(INLINE_LINK)) targets.push(m[1]);
+    for (const m of prose.matchAll(REF_LINK)) targets.push(m[1]);
+    return prose;
   });
   return targets;
 }

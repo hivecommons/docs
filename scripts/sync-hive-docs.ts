@@ -14,8 +14,9 @@ import filesData from "./sync-hive-docs.files.json";
 // transfer lands the docs stay in hivecommons/hive. Override with HIVE_DOCS_OWNER.
 const owner = process.env.HIVE_DOCS_OWNER || "hivecommons";
 const repo = process.env.HIVE_DOCS_REPO || "hive";
-// Default tracks the Hive branch that feeds the `stable` release channel (hivecommons/hive#7814, #7721 Phase 3).
-const branch = process.env.HIVE_DOCS_REF || "v5";
+// Default tracks the Hive branch that feeds the `stable` release channel (hivecommons/hive#7814, #7721 Phase 3;
+// moved v5 -> v6 when v6 became the default branch and the stable-channel owner, hivecommons/hive#26042).
+const branch = process.env.HIVE_DOCS_REF || "v6";
 const docsRoot = path.join(process.cwd(), "docs", "content", "hive");
 
 /** The Hive ref a listed page syncs from: its own `ref`, else the default. */
@@ -29,7 +30,7 @@ export function refFor(f: { ref?: string }): string {
 // docs/content/hive), optional `route` (nav URL when the page-map slug differs
 // from the target, so links land on the page shown in the sidebar), optional
 // `ref` (Hive branch or tag to sync this page from instead of the default,
-// e.g. `v6` for pages that exist only on the v6 line) and an optional
+// e.g. `v5` for a page that exists only on the v5 line) and an optional
 // free-text `comment`.
 export interface SyncFile {
   source: string;

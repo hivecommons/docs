@@ -21,7 +21,7 @@
  * sources `![alt](src)` are pointed at raw file URLs instead.
  */
 import path from "path";
-import { mapOutsideFences } from "./markdown-fences";
+import { mapProse } from "./markdown-fences";
 
 export interface LinkRewriteOptions {
   /** Repo-root-relative path of the file whose content is being rewritten. */
@@ -102,38 +102,13 @@ export function rewriteImageTarget(
 }
 
 // Apply link rewriting to a file's markdown content.
-// Fenced code blocks and inline code spans are left byte-for-byte unchanged.
+// Fenced code blocks and inline code spans are left byte-for-byte unchanged
+// (mapProse defines exactly which runs of text are rewritten).
 export function rewriteMarkdownLinks(
   content: string,
   opts: LinkRewriteOptions
 ): string {
-  return mapOutsideFences(content, text => rewriteProse(text, opts));
-}
-
-// An inline code span per CommonMark: a backtick run closed by a run of the
-// same length (a longer or shorter run inside does not close it).
-const CODE_SPAN_RE = /(?<!`)(`+)(?!`)[\s\S]*?(?<!`)\1(?!`)/g;
-
-// Rewrite a prose segment, skipping inline code spans. Code spans never cross
-// a blank line (the paragraph ends first), so each paragraph is scanned on its
-// own: one stray or mismatched backtick then only affects its own paragraph
-// instead of shifting every later span pairing in the file and leaving real
-// links inside a phantom "code span" unrewritten.
-function rewriteProse(text: string, opts: LinkRewriteOptions): string {
-  return text
-    .split(/(\r?\n[ \t]*\r?\n)/)
-    .map((chunk, i) => (i % 2 === 1 ? chunk : rewriteParagraph(chunk, opts)))
-    .join("");
-}
-
-function rewriteParagraph(text: string, opts: LinkRewriteOptions): string {
-  let out = "";
-  let last = 0;
-  for (const m of text.matchAll(CODE_SPAN_RE)) {
-    out += rewriteLinksInText(text.slice(last, m.index), opts) + m[0];
-    last = m.index + m[0].length;
-  }
-  return out + rewriteLinksInText(text.slice(last), opts);
+  return mapProse(content, text => rewriteLinksInText(text, opts));
 }
 
 function rewriteLinksInText(text: string, opts: LinkRewriteOptions): string {

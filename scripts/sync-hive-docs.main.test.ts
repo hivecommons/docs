@@ -185,7 +185,7 @@ describe("sync-hive-docs main()", () => {
       const refs = new Map<string, string>(
         (filesData as Array<{ source: string; ref?: string }>).map(f => [
           f.source,
-          f.ref ?? "v5",
+          f.ref ?? "v6",
         ])
       );
       for (const u of fetched) {
@@ -224,7 +224,7 @@ describe("sync-hive-docs main()", () => {
       const readme = readOut("readme.md");
       expect(
         readme.startsWith(
-          "> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/README.md) during the docs build."
+          "> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/README.md) during the docs build."
         )
       ).toBe(true);
       expect(readme).toContain(
@@ -233,12 +233,12 @@ describe("sync-hive-docs main()", () => {
 
       const securityGuide = readOut("securing-your-hive.md");
       expect(securityGuide).toContain(
-        "/blob/v5/src/docs/securing-your-hive.md)"
+        "/blob/v6/src/docs/securing-your-hive.md)"
       );
       expect(securityGuide).toContain("# securing-your-hive.md\n");
 
       const backup = readOut("backup-dr.md");
-      expect(backup).toContain("/blob/v5/src/docs/backup-restore.md)");
+      expect(backup).toContain("/blob/v6/src/docs/backup-restore.md)");
       expect(backup).toContain("# backup-restore.md\n");
 
       expect(out).toContain("synced README.md -> docs/content/hive/readme.md");
@@ -277,7 +277,7 @@ describe("sync-hive-docs main()", () => {
     expect(arch).toContain("[roadmap](/docs/hive/roadmap#phases)");
     // Case 2: repo escape -> absolute GitHub URL on the sync branch.
     expect(arch).toContain(
-      "[bin](https://github.com/hivecommons/hive/blob/v5/bin/README.md)"
+      "[bin](https://github.com/hivecommons/hive/blob/v6/bin/README.md)"
     );
     // Legacy branding scrub runs on the synced body.
     expect(arch).toContain("https://hive.hivecommons.dev");
@@ -288,12 +288,32 @@ describe("sync-hive-docs main()", () => {
     expect(arch).toContain("```text\nplain fence\n```");
   });
 
-  it("syncs an entry with its own `ref` from that ref (#833)", async () => {
+  it("syncs an entry with its own `ref` from that ref (#833, hivecommons/hive#26042)", async () => {
     stubFetch(url => `# ${sourceOf(url)}\n[bin](../../bin/README.md)\n`);
 
     const { err } = await runSync();
     expect(err).toBe("");
 
+    // v5-only pages pin `ref: "v5"` now that the default sync branch is v6.
+    const pinned = "adr/0029-one-volume-per-claim.md";
+    expect(fetched).toContain(
+      `https://raw.githubusercontent.com/hivecommons/hive/v5/src/docs/${pinned}`
+    );
+    const page = readOut(pinned);
+    expect(page).toContain(
+      `[hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/${pinned})`
+    );
+    // Links pushed out to GitHub stay on the page's own ref (the page lives
+    // in src/docs/adr/, so `../../bin` resolves to src/bin).
+    expect(page).toContain(
+      "[bin](https://github.com/hivecommons/hive/blob/v5/src/bin/README.md)"
+    );
+    // Entries without `ref` keep the default branch.
+    expect(readOut("readme.md")).toContain(
+      "[bin](https://github.com/hivecommons/hive/blob/v6/bin/README.md)"
+    );
+    // The formerly v6-pinned skins ADR needs no pin any more: it syncs from
+    // the v6 default like every unpinned entry.
     const skins = "adr/0102-dashboard-skins-layers-marketplace.md";
     expect(fetched).toContain(
       `https://raw.githubusercontent.com/hivecommons/hive/v6/src/docs/${skins}`
@@ -301,41 +321,36 @@ describe("sync-hive-docs main()", () => {
     expect(fetched).not.toContain(
       `https://raw.githubusercontent.com/hivecommons/hive/v5/src/docs/${skins}`
     );
-    const page = readOut(skins);
-    expect(page).toContain(
-      `[hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/${skins})`
-    );
-    // Links pushed out to GitHub stay on the page's own ref (the page lives
-    // in src/docs/adr/, so `../../bin` resolves to src/bin).
-    expect(page).toContain(
-      "[bin](https://github.com/hivecommons/hive/blob/v6/src/bin/README.md)"
-    );
-    // Entries without `ref` keep the default branch.
-    expect(readOut("readme.md")).toContain(
-      "[bin](https://github.com/hivecommons/hive/blob/v5/bin/README.md)"
-    );
   });
 
   it("honours HIVE_DOCS_OWNER / HIVE_DOCS_REPO / HIVE_DOCS_REF overrides", async () => {
     process.env.HIVE_DOCS_OWNER = "someone";
     process.env.HIVE_DOCS_REPO = "hive-fork";
-    process.env.HIVE_DOCS_REF = "v6";
+    process.env.HIVE_DOCS_REF = "v7";
     stubFetch(url => `# ${sourceOf(url)}\n[bin](../../bin/README.md)\n`);
 
     const { err } = await runSync();
     expect(err).toBe("");
 
+    // Every fetch targets the overridden owner/repo under src/docs, on the
+    // overridden ref unless the entry pins its own `ref` (the v5-only pages).
+    const refs = new Map<string, string>(
+      (filesData as Array<{ source: string; ref?: string }>).map(f => [
+        f.source,
+        f.ref ?? "v7",
+      ])
+    );
     for (const u of fetched) {
-      expect(u).toMatch(
-        /^https:\/\/raw\.githubusercontent\.com\/someone\/hive-fork\/v6\/src\/docs\//
+      expect(u).toBe(
+        `https://raw.githubusercontent.com/someone/hive-fork/${refs.get(sourceOf(u))}/src/docs/${sourceOf(u)}`
       );
     }
     const readme = readOut("readme.md");
     expect(readme).toContain(
-      "[hivecommons/hive@v6](https://github.com/someone/hive-fork/blob/v6/src/docs/README.md)"
+      "[hivecommons/hive@v7](https://github.com/someone/hive-fork/blob/v7/src/docs/README.md)"
     );
     expect(readme).toContain(
-      "[bin](https://github.com/someone/hive-fork/blob/v6/bin/README.md)"
+      "[bin](https://github.com/someone/hive-fork/blob/v7/bin/README.md)"
     );
   });
 
@@ -349,7 +364,7 @@ describe("sync-hive-docs main()", () => {
     expect(exitSpy).toHaveBeenCalledTimes(1);
     expect(exitSpy).toHaveBeenCalledWith(1);
     expect(err).toContain(
-      "failed to fetch https://raw.githubusercontent.com/hivecommons/hive/v5/src/docs/roadmap.md: 404 Not Found"
+      "failed to fetch https://raw.githubusercontent.com/hivecommons/hive/v6/src/docs/roadmap.md: 404 Not Found"
     );
 
     // Pages ahead of the failure were written; the failing page and everything
@@ -429,7 +444,7 @@ describe("sync-hive-docs main() file-list drift (#612)", () => {
     expect(err).toBe("");
     expect(exitSpy).not.toHaveBeenCalled();
     expect(treeRequests.map(r => r.url)).toEqual([
-      "https://api.github.com/repos/hivecommons/hive/git/trees/v5?recursive=1",
+      "https://api.github.com/repos/hivecommons/hive/git/trees/v6?recursive=1",
     ]);
     expect(treeRequests[0].init?.headers).toEqual({});
     expect(out).toContain(
@@ -457,7 +472,7 @@ describe("sync-hive-docs main() file-list drift (#612)", () => {
       false
     );
     expect(readOut("landscape.md")).toContain(
-      "[sibling-b](https://github.com/hivecommons/hive/blob/v5/src/docs/integrations/drift-sibling-b.md#gitlab)"
+      "[sibling-b](https://github.com/hivecommons/hive/blob/v6/src/docs/integrations/drift-sibling-b.md#gitlab)"
     );
   });
 
@@ -490,7 +505,7 @@ describe("sync-hive-docs main() file-list drift (#612)", () => {
       Authorization: "Bearer t0ken",
     });
     expect(out).toContain(
-      "drift check: failed to list https://api.github.com/repos/hivecommons/hive/git/trees/v5?recursive=1: 404 Not Found"
+      "drift check: failed to list https://api.github.com/repos/hivecommons/hive/git/trees/v6?recursive=1: 404 Not Found"
     );
     expect(out).toContain(
       "Upstream `src/docs` could not be listed; only linked pages were checked."
@@ -626,7 +641,7 @@ describe("sync-hive-docs main() file-list drift (#612)", () => {
 
       expect(exitSpy).toHaveBeenCalledWith(1);
       expect(err).toContain(
-        "failed to list https://api.github.com/repos/hivecommons/hive/git/trees/v5?recursive=1: 404 Not Found"
+        "failed to list https://api.github.com/repos/hivecommons/hive/git/trees/v6?recursive=1: 404 Not Found"
       );
       expect(fs.existsSync(filesListPath())).toBe(false);
     } finally {
@@ -647,7 +662,7 @@ describe("sync-hive-docs main() file-list drift (#612)", () => {
 
     expect(exitSpy).toHaveBeenCalledWith(1);
     expect(err).toContain(
-      "failed to fetch https://raw.githubusercontent.com/hivecommons/hive/v5/src/docs/integrations/drift-sibling-a.md: 404 Not Found"
+      "failed to fetch https://raw.githubusercontent.com/hivecommons/hive/v6/src/docs/integrations/drift-sibling-a.md: 404 Not Found"
     );
     expect(fs.existsSync(filesListPath())).toBe(false);
   });

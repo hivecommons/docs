@@ -7,9 +7,10 @@
 // - Hive is continuously deployed rather than semver-released, so the docs are
 //   a single "latest" line: content is fetched at build time from the hive
 //   branch named by HIVE_DOCS_REF (see scripts/sync-hive-docs.ts), which tracks
-//   hive's current major release line (v5 after the first v5 stable promotion). When hive moves to a new
-//   major line, update this label, currentVersion below, and the HIVE_DOCS_REF
-//   default together.
+//   hive's current major release line (v6 since it became the default branch
+//   and the stable-channel owner, hivecommons/hive#26042). When hive moves to a
+//   new major line, update this label, currentVersion below, and the
+//   HIVE_DOCS_REF default together.
 
 // Netlify site name for branch deploys
 export const NETLIFY_SITE_NAME = "hivecommons-docs";
@@ -50,16 +51,22 @@ export interface ProjectConfig {
 // hive versions
 const HIVE_VERSIONS: Record<string, VersionInfo> = {
   latest: {
-    label: "v5 (Latest)",
-    branch: "v5",
+    label: "v6 (Latest)",
+    branch: "v6",
     isDefault: true,
   },
-  v6: {
-    label: "v6 (Edge)",
-    branch: "v6",
+  v7: {
+    label: "v7 (Edge)",
+    branch: "v7",
     isDefault: false,
     isDev: true,
-    externalUrl: "https://github.com/hivecommons/hive/tree/v6/src/docs",
+    externalUrl: "https://github.com/hivecommons/hive/tree/v7/src/docs",
+  },
+  v5: {
+    label: "v5 (Frozen)",
+    branch: "v5",
+    isDefault: false,
+    externalUrl: "https://github.com/hivecommons/hive/tree/v5/src/docs",
   },
   v4: {
     label: "v4 (Frozen)",
@@ -138,7 +145,7 @@ export const PROJECTS: Record<ProjectId, ProjectConfig> = {
     id: "hive",
     name: "Hive",
     basePath: "hive",
-    currentVersion: "v5",
+    currentVersion: "v6",
     contentPath: "docs/content/hive",
     versions: HIVE_VERSIONS,
   },

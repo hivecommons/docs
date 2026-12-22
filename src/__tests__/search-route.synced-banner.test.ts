@@ -8,7 +8,7 @@ const { mockRouteMap, mockFiles } = vi.hoisted(() => {
   };
   const mockFiles: Record<string, string> = {
     "hive/architecture.md":
-      "> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/architecture.md) during the docs build. Edit the canonical source in the Hive repository.\n\n# Architecture Overview\n\nHive runs as a single control plane.",
+      "> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/architecture.md) during the docs build. Edit the canonical source in the Hive repository.\n\n# Architecture Overview\n\nHive runs as a single control plane.",
   };
   return { mockRouteMap, mockFiles };
 });

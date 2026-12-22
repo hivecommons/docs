@@ -246,7 +246,7 @@ describe("rewriteLinks unsynced-reference collection", () => {
     );
 
     expect(out).toContain(
-      "[a](https://github.com/hivecommons/hive/blob/v5/src/docs/integrations/drift-sibling.md)"
+      "[a](https://github.com/hivecommons/hive/blob/v6/src/docs/integrations/drift-sibling.md)"
     );
     expect(out).toContain("[c](/docs/hive/architecture)");
     expect([...unsynced.keys()]).toEqual(["integrations/drift-sibling.md"]);
