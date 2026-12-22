@@ -690,5 +690,17 @@
   },
   {
     "source": "working-alongside-hive.md"
+  },
+  {
+    "source": "clanker-deploy-and-scale.md",
+    "ref": "v6",
+    "route": "operations/deploy-and-scale-clankers",
+    "comment": "ClankeR (Contributor Relay) setup and scaling guide, authored on hive v6 (hivecommons/hive#26165), so it syncs from v6 via `ref`. `route` is the nav URL (slug derives from the page-map title)."
+  },
+  {
+    "source": "clanker-hive-agent-roles.md",
+    "ref": "v6",
+    "route": "operations/run-a-hive-agent-role-in-your-clanker",
+    "comment": "Reference for running a hive agent role in a ClankeR; v6-only, companion to clanker-deploy-and-scale.md."
   }
 ]

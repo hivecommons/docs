@@ -125,6 +125,10 @@ const NAV_STRUCTURE_HIVE: Array<{ title: string; items: NavItem[] }> = [
       { 'Work sources': 'work-sources.md' },
       { 'Agent configuration': 'agent-configuration.md' },
       { 'Contributor relay': 'contributor-relay.md' },
+      // ClankeR pages are authored on hive `v6` and sync from there via the
+      // per-entry `ref` in scripts/sync-hive-docs.files.json.
+      { 'Deploy and scale ClankeRs': 'clanker-deploy-and-scale.md' },
+      { 'Run a hive agent role in your ClankeR': 'clanker-hive-agent-roles.md' },
       { 'Using Spektacular with Hive': 'spektacular-runs.md' },
       { 'The agent Terminal window': 'agent-terminal.md' },
       { 'Agent and governor controls': [
