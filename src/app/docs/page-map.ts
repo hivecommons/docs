@@ -200,10 +200,10 @@ const NAV_STRUCTURE_HIVE: Array<{ title: string; items: NavItem[] }> = [
     ]
   },
   {
-    // Hive Skins ship on the v6 line only (hivecommons/hive#22969); these
-    // pages sync from hive `v6` via the per-entry `ref` in
-    // scripts/sync-hive-docs.files.json. The skins guides join this section
-    // when they land upstream.
+    // Hive Skins ship on the v6 line only (hivecommons/hive#22969); since the
+    // sync default moved to v6 (hivecommons/hive#26042) these pages need no
+    // per-entry `ref` in scripts/sync-hive-docs.files.json. The skins guides
+    // join this section when the scheduled refresh heals them in.
     title: 'Skins',
     items: [
       { 'Design record': 'adr/0102-dashboard-skins-layers-marketplace.md' },
@@ -263,12 +263,12 @@ const NAV_STRUCTURE_HIVE: Array<{ title: string; items: NavItem[] }> = [
         { '0017 Podman Quadlet lifecycle': 'adr/0017-podman-quadlet-lifecycle.md' },
         { '0018 Dashboard design tokens': 'adr/0018-dashboard-design-tokens.md' },
         { '0019 Escalation over stalling': 'adr/0019-escalation-over-stalling.md' },
-        { '0020 Spek continuous convergence': 'adr/0020-spek-continuous-convergence.md' },
         { '0022 Opt-in earned Codex reset redemption': 'adr/0022-opt-in-earned-codex-reset-redemption.md' },
         { '0023 Trusted-author automerge': 'adr/0023-trusted-author-automerge.md' },
         { '0024 Provider credential lifecycle': 'adr/0024-provider-credential-lifecycle.md' },
         { '0025 Central stage engine': 'adr/0025-central-stage-engine.md' },
         { '0026 Sandbox runtime selection': 'adr/0026-sandbox-runtime-selection.md' },
+        { '0100 Spek continuous convergence': 'adr/0100-spek-continuous-convergence.md' },
       ] },
       { 'Environment variable reference': 'env-vars.md' },
       { 'How Hive injects knowledge and memory into agents': 'agent-knowledge-and-memory.md' },

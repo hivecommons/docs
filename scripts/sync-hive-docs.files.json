@@ -196,9 +196,6 @@
     "source": "adr/0019-escalation-over-stalling.md"
   },
   {
-    "source": "adr/0020-spek-continuous-convergence.md"
-  },
-  {
     "source": "adr/0022-opt-in-earned-codex-reset-redemption.md"
   },
   {
@@ -681,14 +678,21 @@
     "source": "workflow-applier.md"
   },
   {
-    "source": "adr/0029-one-volume-per-claim.md"
+    "source": "adr/0029-one-volume-per-claim.md",
+    "ref": "v5",
+    "comment": "v5-only historical ADR: v6 renumbered 0029 to a different decision (enforcing-review-requires-fanout), so this page has no v6 counterpart (hivecommons/hive#26042)."
+  },
+  {
+    "source": "adr/0100-spek-continuous-convergence.md",
+    "comment": "ADR-0020 on v5, renumbered to 0100 when v6 re-cut the ADR series (hivecommons/hive#26042)."
   },
   {
     "source": "adr/0102-dashboard-skins-layers-marketplace.md",
-    "ref": "v6",
-    "comment": "Hive Skins are v6-only (hivecommons/hive#22969, hivecommons/docs#833), so skins pages sync from v6 via `ref`. The skins*.md guides (format reference, first-skin tutorial, agents guide, layers guide, review policy) are listed here with `\"ref\": \"v6\"` once they land on hive v6."
+    "comment": "Hive Skins are v6-only (hivecommons/hive#22969, hivecommons/docs#833); since the sync default moved to v6 (hivecommons/hive#26042) this entry needs no `ref` pin. The skins*.md guides (format reference, first-skin tutorial, agents guide, layers guide, review policy) are listed here once the scheduled refresh heals them in."
   },
   {
-    "source": "working-alongside-hive.md"
+    "source": "working-alongside-hive.md",
+    "ref": "v5",
+    "comment": "Landed on v5 after the v6 cut (hivecommons/hive#23139) and has not reached v6 yet (hivecommons/hive#26042); drop the pin when the page lands on v6."
   }
 ]

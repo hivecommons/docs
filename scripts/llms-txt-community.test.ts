@@ -17,7 +17,7 @@ describe("llms.txt community links", () => {
     "https://www.twitch.tv/hivecommons",
     "https://hivecommons.dev/tv",
     "https://www.youtube.com/watch?v=uo1KGTyJJyU",
-    "https://github.com/hivecommons/hive/blob/v5/ADOPTERS.md",
+    "https://github.com/hivecommons/hive/blob/v6/ADOPTERS.md",
   ])("links to %s", url => {
     expect(llms).toContain(`](${url})`);
   });

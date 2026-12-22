@@ -2,16 +2,22 @@
   "versions": {
     "hive": {
       "latest": {
-        "label": "v5 (Latest)",
-        "branch": "v5",
+        "label": "v6 (Latest)",
+        "branch": "v6",
         "isDefault": true
       },
-      "v6": {
-        "label": "v6 (Edge)",
-        "branch": "v6",
+      "v7": {
+        "label": "v7 (Edge)",
+        "branch": "v7",
         "isDefault": false,
-        "externalUrl": "https://github.com/hivecommons/hive/tree/v6/src/docs",
+        "externalUrl": "https://github.com/hivecommons/hive/tree/v7/src/docs",
         "isDev": true
+      },
+      "v5": {
+        "label": "v5 (Frozen)",
+        "branch": "v5",
+        "isDefault": false,
+        "externalUrl": "https://github.com/hivecommons/hive/tree/v5/src/docs"
       },
       "v4": {
         "label": "v4 (Frozen)",
@@ -74,7 +80,7 @@
     "hive": {
       "name": "Hive",
       "basePath": "hive",
-      "currentVersion": "v5"
+      "currentVersion": "v6"
     },
     "crux": {
       "name": "Crux",
@@ -161,7 +167,7 @@
     }
   ],
   "editBaseUrls": {
-    "hive": "https://github.com/hivecommons/hive/edit/v5/src/docs",
+    "hive": "https://github.com/hivecommons/hive/edit/v6/src/docs",
     "hotshot": "https://github.com/hivecommons/hotshot/edit/main",
     "pluk": "https://github.com/hivecommons/pluk/edit/main",
     "rationguard": "https://github.com/hivecommons/rationguard/edit/main",

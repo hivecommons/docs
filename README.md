@@ -24,7 +24,7 @@ Official documentation site for [Hive Commons](https://hivecommons.dev), served 
 Hive, hotshot, pluk, rationguard, promptargs, dibs, Crux, and Spektacular docs are
 **single-sourced from their repositories** and pulled at build time:
 
-- `scripts/sync-hive-docs.ts` pulls Hive docs from `hivecommons/hive` (`src/docs/`, branch `v5`;
+- `scripts/sync-hive-docs.ts` pulls Hive docs from `hivecommons/hive` (`src/docs/`, branch `v6`;
   override with `HIVE_DOCS_OWNER` / `HIVE_DOCS_REPO` / `HIVE_DOCS_REF`). The pages it pulls are listed in
   `scripts/sync-hive-docs.files.json`. After syncing it reports file-list drift: upstream pages next to synced
   subdirectory pages, or linked from synced pages, that are not listed (so their links fall back to GitHub URLs).
@@ -39,8 +39,9 @@ Hive, hotshot, pluk, rationguard, promptargs, dibs, Crux, and Spektacular docs a
   branch/ref for an individual project with `HOTSHOT_DOCS_REF`, `PLUK_DOCS_REF`,
   `RATIONGUARD_DOCS_REF`, `PROMPTARGS_DOCS_REF`, `DIBS_DOCS_REF`, `CRUX_DOCS_REF`, or `SPEKTACULAR_DOCS_REF`.
 - `scripts/sync-skin-schema.ts` copies the Hive skin JSON schema (generated in the hive repo at
-  `src/pkg/dashboard/skin/skin.schema.json`) into `src/lib/skins/schema.json` at a pinned **v6** tag — the skin package is
-  v6-only, so the default `v5` docs sync branch would 404. The pinned ref lives in `src/lib/skins/source-ref.ts`;
+  `src/pkg/dashboard/skin/skin.schema.json`) into `src/lib/skins/schema.json` at a pinned **v6** tag, so the copy
+  tracks a reviewed schema version rather than the tip of the sync branch (the skin package is v6-only). The
+  pinned ref lives in `src/lib/skins/source-ref.ts`;
   override a run with `HIVE_SKIN_REF`. The storefront at [`/skins`](https://docs.hivecommons.dev/skins) uses the copy for
   browser-side validation (hivecommons/hive#22969).
 - `scripts/sync-widget-sources.ts` copies the Hive Übersicht widget sources (`dashboard/ubersicht/<name>.widget.jsx` in

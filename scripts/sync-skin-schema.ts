@@ -5,9 +5,10 @@
  * The schema is generated in the hive repository at
  * src/pkg/dashboard/skin/skin.schema.json (`go generate`, CI-enforced there).
  * This script copies it at a PINNED v6 tag — the skin package is v6-only, so
- * the default `v5` sync branch of scripts/sync-hive-docs.ts would 404. The
- * pin moves forward deliberately, like every other sync pin in this repo;
- * bump it in the same PR that needs a newer schema.
+ * the copy tracks a reviewed schema version rather than the tip of the
+ * sync branch of scripts/sync-hive-docs.ts. The pin moves forward
+ * deliberately, like every other sync pin in this repo; bump it in the same
+ * PR that needs a newer schema.
  *
  * Runs as a prebuild step via scripts/run-sync-step.ts: a failed fetch fails
  * the build (CI and Netlify) unless DOCS_SYNC_OPTIONAL=1 keeps the committed
