@@ -23,6 +23,7 @@
     "clean": "rm -rf .next out",
     "test": "vitest run",
     "test:watch": "vitest",
+    "fuzz": "tsx .github/fuzzing/fuzz-mdx-sanitizer.ts --iterations=20000 --seed=42",
     "audit": "npm audit --audit-level=moderate",
     "update-deps": "npm update && npm audit fix"
   },

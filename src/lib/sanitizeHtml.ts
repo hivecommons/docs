@@ -303,10 +303,15 @@ function stripDangerousPatterns(content: string): string {
     content = stripUntilStable(content, /<iframe[\s\S]*?<\/iframe>/gi);
     content = stripUntilStable(content, /<iframe\b[^>]*\/?>/gi);
 
-    // Remove inline event handlers.
+    // Remove inline event handlers. The quoted alternatives accept an
+    // unclosed quote (`onmouseover="evil(`) by matching to the next quote or
+    // end of input, and the value itself is optional so a truncated bare
+    // `on*=` fragment is stripped too — requiring a closing quote or a
+    // non-empty value let truncated attributes survive sanitization with
+    // the handler intact.
     content = stripUntilStable(
       content,
-      /\s+on\w+\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>'"]+)/gi
+      /\s+on\w+\s*=\s*(?:"[^"]*"?|'[^']*'?|[^\s>'"]+)?/gi
     );
   }
   return content;

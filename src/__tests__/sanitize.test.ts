@@ -485,3 +485,33 @@ describe("sanitizeHtmlForMdx prose words starting with 'on'", () => {
     expect(result).not.toContain("onerror");
   });
 });
+
+describe("sanitizeHtmlForMdx — truncated on* handler attributes", () => {
+  // Found by the fuzz harness (.github/fuzzing/fuzz-mdx-sanitizer.ts): a
+  // handler whose quoted value never closes used to survive stripping
+  // because the removal pattern required a well-formed attribute value.
+  it("strips a handler with an unclosed double-quoted value", () => {
+    const result = sanitizeHtmlForMdx('<div onmouseover="evil(iv>');
+    expect(result).not.toMatch(/\son\w+\s*=/i);
+    expect(result).not.toContain("evil");
+  });
+
+  it("strips a handler with an unclosed single-quoted value", () => {
+    const result = sanitizeHtmlForMdx("<div onclick='evil(>");
+    expect(result).not.toMatch(/\son\w+\s*=/i);
+    expect(result).not.toContain("evil");
+  });
+
+  it("strips a handler whose value was truncated to nothing", () => {
+    const result = sanitizeHtmlForMdx("<p>text</p> onmouseover=");
+    expect(result).not.toMatch(/\son\w+\s*=/i);
+  });
+
+  it("still strips closed handler values alongside truncated ones", () => {
+    const result = sanitizeHtmlForMdx(
+      '<img src="x.png" onerror="alert(1)" alt="ok" />"x" onerror='
+    );
+    expect(result).not.toMatch(/\son\w+\s*=/i);
+    expect(result).toContain('alt="ok"');
+  });
+});

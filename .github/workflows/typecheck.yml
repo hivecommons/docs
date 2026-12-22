@@ -39,6 +39,11 @@ jobs:
       - name: ESLint
         run: npm run lint
 
+      # Fuzz the MDX HTML sanitizer with a pinned seed so mutation-based XSS
+      # bypasses fail CI; the harness lives in .github/fuzzing/ (#928).
+      - name: Fuzz MDX sanitizer
+        run: npm run fuzz
+
       - name: Prettier
         run: npm run format:check
 
