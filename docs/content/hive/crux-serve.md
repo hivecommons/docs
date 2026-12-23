@@ -1,11 +1,11 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/crux-serve.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/crux-serve.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # `crux serve`: the runtime over a local API
 
 `crux serve` exposes a `crux.Runtime` over HTTP+JSON so a process other than
 the one that started an agent can run, observe, kick and stop it. It is the
 Stage 3 process boundary of the Crux design record
-([design/crux.md](https://github.com/hivecommons/hive/blob/v5/src/docs/design/crux.md), RFC
+([design/crux.md](https://github.com/hivecommons/hive/blob/v6/src/docs/design/crux.md), RFC
 [#13536](https://github.com/hivecommons/hive/issues/13536), stage 2/3 tracker
 [#14138](https://github.com/hivecommons/hive/issues/14138)): a harness other
 than hive drives agents through it, and the `crux` CLI has a remote mode that
@@ -118,7 +118,7 @@ it or are the CLI routes above under another method.
 | Family | Route | Runtime method(s) | Notes |
 |---|---|---|---|
 | Lifecycle | `POST /v1/agents/{name}/start` ⚑ | `Start` | |
-| | `POST /v1/agents/{name}/restart` ⚑ | `Restart`, `RestartWithBootstrap` (`{"bootstrap":…}`) | |
+| | `POST /v1/agents/{name}/restart` ⚑ | `Restart`, `RestartWithBootstrap` (`{"bootstrap":…}`), `RestartAfterModelChange` (`{"model_change":true,"by":…}`) | body selects the variant |
 | | `POST /v1/agents/{name}/pause` ⚑ | `Pause`, `PauseBy`, `Supervisor.PauseByCause` | body selects the variant |
 | | `POST /v1/agents/{name}/resume` ⚑ | `Resume` | |
 | | `DELETE /v1/agents/{name}/restart-count` ⚑ | `ResetRestartCount` | |
@@ -137,6 +137,7 @@ it or are the CLI routes above under another method.
 | Credentials | `POST /v1/agents/{name}/login-code` ⚑ | `SubmitLoginCode` | |
 | | `GET`/`PUT /v1/credentials/copilot` ⚑ | `CopilotToken`, `CopilotTokenSource`, `SetCopilotToken`, `ActivateCopilotToken` | |
 | | `GET /v1/credentials/claude`, `POST /v1/credentials/claude/reload` ⚑ | `ClaudeCredentialCandidatePaths`, `ReloadClaudeToken` | |
+| | `GET /v1/credentials/omp/homes` | `OmpAgentHomes` | `{"homes":[…]}`: the HOME of every omp agent, sorted by agent name; omp keeps its sign-ins under that HOME |
 | Resumer | `GET /v1/agents/{name}/session` ⚑ | `ResumeHandle`, `SessionID`, `SessionMissing` | |
 | | `POST /v1/agents/{name}/session/kick` ⚑ | `SendResumeKick` | `409 resume_busy`, `410 resume_session_gone`, `422 resume_unsupported` map back to the `crux.ErrResume*` sentinels |
 | Supervisor | `GET /v1/agents/{name}/supervision` ⚑ | `GovernorMayStart`, `AgentCredentialRefreshable`, `AgentHasValidCredential`, `AgentCapabilities`, `EffectiveBackend`, `InvocationMetadata`, `RestartTelemetry`, `StartFailureState`, `ProviderErrorBackoffRemaining`, `CrashOOMSuspected`, `AgentAuthAvailable` | one read |
@@ -144,7 +145,7 @@ it or are the CLI routes above under another method.
 | | `POST /v1/agents/{name}/tokens/refresh`, `POST /v1/agents/{name}/nudge` ⚑ | `RefreshAgentTokenFor`, `SendGitHubAPIBudgetNudge` | |
 | | `GET /v1/backends/{backend}/auth`, `POST /v1/audit`, `GET /v1/trajectory` ⚑ | `BackendAuthAvailable`, `RecordAudit`, `TrajectoryAgents` | |
 | Restorer | `POST /v1/agents/{name}/seed` ⚑ | `SeedPauseState`, `SeedRestartTelemetry`, `SeedTurnLoss`, `SeedLastKick`, `SeedKickHistory` | one body, each field optional |
-| Background | `GET /v1/health` | `StartAgentTokenRefresh`, `StartCredentialWatchdog`, `StartCopilotSessionRefresh`, `StartTranscriptActivityRefresh` | the loops run server-side; the client's calls are no-ops |
+| Background | `GET /v1/health` | `StartAgentTokenRefresh`, `StartCredentialWatchdog`, `StartCopilotSessionRefresh`, `StartTranscriptActivityRefresh`, `StartRepeatFailureMonitor` | the loops run server-side; the client's calls are no-ops |
 | Authorizer | `POST /v1/authorize` ⚑ | `AuthorizePROpen`, `AuthorizePushBranch`, `AuthorizeIssueOpen`, `AuthorizeMerge`, `AuthorizeReviewRequest` | synchronous; `{"action","agent","file_uid","kind","repo"}`; `403 forbidden` carries the refusal, any transport error is a refusal (fail closed) |
 | Watchdog | `GET /v1/watchdog/agents`, `GET /v1/agents/{name}/watchdog`, `PUT /v1/agents/{name}/watchdog/conditions` ⚑ | `watchdog.Source` (`AgentNames`, `Observe`, `LastProduction`, `SetConditions`) | `501 not_supported` when the runtime has no watchdog source; `crux/runtime.NewWatchdogFleet` builds the fleet over these in sidecar mode |
 
@@ -340,7 +341,7 @@ link the runtime. Errors from the server are `*api.StatusError`;
 For agent control it is not tenancy, quotas or hive-as-a-client: those routes
 trust whoever can reach the socket or holds the token, and hive still constructs
 `*agent.Manager` in-process. Those are the rest of Stage 3 in
-[design/crux.md](https://github.com/hivecommons/hive/blob/v5/src/docs/design/crux.md#after-the-cut).
+[design/crux.md](https://github.com/hivecommons/hive/blob/v6/src/docs/design/crux.md#after-the-cut).
 
 The opt-in [durable lanes](/docs/hive/crux-lanes) are a separate project-authenticated
 surface with explicit capability ACLs, configured per-lane retention/storage

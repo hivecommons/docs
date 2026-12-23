@@ -79,8 +79,8 @@ sequencing; ADR-0019/0025 give their current action/mode contract first.
 - [ADR-0017: Quadlet `.container`/`.pod` units as the Podman persistent lifecycle](/docs/hive/adr/0017-podman-quadlet-lifecycle)
 - [ADR-0018: Shared dashboard design tokens and component layer](/docs/hive/adr/0018-dashboard-design-tokens)
 - [ADR-0019: Escalate to direction, spec, signal, or meta-issue instead of stalling](/docs/hive/adr/0019-escalation-over-stalling)
-- [ADR-0020: External work sources over a versioned HTTP/JSON contract](https://github.com/hivecommons/hive/blob/v6/src/docs/adr/0020-external-work-source-boundary.md)
-- [ADR-0021: Named planning-engine boundary for Project Inception runs](https://github.com/hivecommons/hive/blob/v6/src/docs/adr/0021-planning-engine-boundary.md)
+- [ADR-0020: External work sources over a versioned HTTP/JSON contract](/docs/hive/adr/0020-external-work-source-boundary)
+- [ADR-0021: Named planning-engine boundary for Project Inception runs](/docs/hive/adr/0021-planning-engine-boundary)
 - [ADR-0022: Opt-in redemption of earned Codex resets](/docs/hive/adr/0022-opt-in-earned-codex-reset-redemption)
 - [ADR-0023: Hive may merge PRs whose author could merge them](/docs/hive/adr/0023-trusted-author-automerge)
 - [ADR-0024: Provider credential lifecycle](/docs/hive/adr/0024-provider-credential-lifecycle) — **Proposed**, not a credential-pool or refresh-service setup guide.
@@ -88,10 +88,10 @@ sequencing; ADR-0019/0025 give their current action/mode contract first.
 - [ADR-0026: Sandbox runtime selection](/docs/hive/adr/0026-sandbox-runtime-selection) (Accepted — phase 1 implemented, runtime opt-in)
 - [ADR-0027: Hybrid wire and transcript cost accounting](/docs/hive/adr/0027-hybrid-wire-and-transcript-cost-accounting) — **Proposed**, design only; no phase is started.
 - [ADR-0028: Position on interoperable context](/docs/hive/adr/0028-interoperable-context-position) — **Proposed**, documentation and vocabulary only; no format ships until a normative external schema exists.
-- [ADR-0029: An enforcing review gate requires review fan-out](https://github.com/hivecommons/hive/blob/v6/src/docs/adr/0029-enforcing-review-requires-fanout.md) — enabling `review.require_approval` implies `review.fan_out`; a gate reason that depends on another subsystem must carry a live signal or self-report.
+- [ADR-0029: An enforcing review gate requires review fan-out](/docs/hive/adr/0029-enforcing-review-requires-fanout) — enabling `review.require_approval` implies `review.fan_out`; a gate reason that depends on another subsystem must carry a live signal or self-report.
 
 ### v6-only ADRs (`0100`+)
 
 - [ADR-0100: Spek continuous convergence](/docs/hive/adr/0100-spek-continuous-convergence) (v6 addendum: run-rewind semantics for recheck)
-- [ADR-0101: Post-quantum migration path for RSA and classical public-key use](https://github.com/hivecommons/hive/blob/v6/src/docs/adr/0101-post-quantum-migration.md) — **Proposed**, design only; inventory in [rsa-inventory.csv](https://github.com/hivecommons/hive/blob/v6/src/docs/adr/rsa-inventory.csv).
+- [ADR-0101: Post-quantum migration path for RSA and classical public-key use](/docs/hive/adr/0101-post-quantum-migration) — **Proposed**, design only; inventory in [rsa-inventory.csv](https://github.com/hivecommons/hive/blob/v6/src/docs/adr/rsa-inventory.csv).
 - [ADR-0102: Dashboard skins, experience layers and the skin marketplace](/docs/hive/adr/0102-dashboard-skins-layers-marketplace) — direction accepted on #22969 (AES part 1); design only, no phase has shipped. Design: [rfc-22969](https://github.com/hivecommons/hive/blob/v6/docs/rfc-22969-adaptive-experience-skins.md).

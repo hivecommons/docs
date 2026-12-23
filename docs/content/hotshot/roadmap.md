@@ -14,21 +14,24 @@ the macOS app, Linux script, and Windows helper.
 - Clipboard enrichment with image data, file URLs, and shell-escaped text paths.
 - Isolated Linux and Windows tests (with external tools replaced by test doubles) plus extracted `HotshotCore` helpers for
   shared macOS decision logic.
-- Tagged releases (v0.1.0, v0.2.0, v0.2.1) and a Homebrew install path via the
+- Tagged releases (v0.1.0, v0.2.0, v0.2.1, v0.2.2) and a Homebrew install path via the
   `hivecommons/homebrew-hive` tap (`brew install hivecommons/hive/hotshot`).
 
 ## Near term
 
 1. **Package distribution:** extend first-class install paths beyond Homebrew
-   on macOS, documenting follow-on candidates such as winget and distro
-   packages.
+   on macOS. The next channel is a Windows winget package, tracked in
+   #422 (installer artifact, release pipeline, manifest submission, docs);
+   Linux distro packages are the follow-on candidate after that.
 2. **Cross-platform parity (consistent behavior):** keep Linux Wayland/X11
    (Linux display systems) and Windows behavior aligned
    with macOS for clipboard modes, typed injection, warning paths, and safe
    fallback when helper tools are missing, such as keeping the saved image
    available even when typed injection cannot complete.
 3. **More terminal and agent targets:** expand detection and examples for
-   terminals and AI CLIs as the ecosystem changes, while keeping unknown targets
+   terminals and AI CLIs in response to recorded demand — each addition starts
+   as a [terminal or AI CLI support request](https://github.com/hivecommons/hotshot/issues/new?template=target_request.yml)
+   rather than a pre-picked list of next targets — while keeping unknown targets
    on safe, explicit fallback behavior.
 
 ## Non-goals for now

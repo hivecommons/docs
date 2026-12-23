@@ -1,8 +1,8 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/operator-reference/sweeps-and-operations.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/operator-reference/sweeps-and-operations.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Hive operator reference
 
-[Contents](https://github.com/hivecommons/hive/blob/v5/src/docs/operator-reference.md)
+[Contents](https://github.com/hivecommons/hive/blob/v6/src/docs/operator-reference.md)
 
 ## Supersession sweep (`supersession_sweep`)
 
@@ -18,6 +18,38 @@ keeps one `<!-- hive:pr-supersession-sweep -->` notice per PR, edited in place.
   candidate issue is still open the PR is live work and the sweep leaves it
   alone — no notice, no label, no close (#12349: #12322, `Fixes` open
   #12117 and `Part of` closed #12080, was escalated to `needs-human`).
+  A branch name carries only a number, so a `Refs`/`Part of` reference to
+  that number in any repository (`fix/common-1688` with
+  `Refs owner/common#1688`) means the branch is about that issue, and the
+  PR claims nothing in its own repository by branch name.
+  A dependency bot's branch (a `renovate/` head ref, or a Renovate,
+  Dependabot or mergeraptor author) never claims an issue by branch name:
+  Renovate and Dependabot name branches after the version they bump, so
+  `renovate/registry.fedoraproject.org-fedora-43` is Fedora 43, not issue
+  43, and the sweep no longer calls such a bump superseded by the PR that
+  closed that issue (projectbluefin/utah#1494). A closing keyword in the bot's own
+  PR text still counts.
+- **A claim on an issue that does not exist is skipped.** When GitHub
+  answers 404 or 410 for a claimed issue, the sweep logs `supersession
+  sweep: skipped PR whose claimed issue does not exist` and moves on to the
+  next PR. Any other error (rate limit, outage) still ends the pass, which
+  the next pass retries.
+- **A follow-up is not a duplicate.** A PR that was opened *after* the
+  merged PR landed, and whose own title or body names that merged PR (`#M`,
+  `owner/repo#M` or its pull request URL), was written knowing the issue was
+  already closed: it reverts, extends or finishes the merged change. That
+  merged PR does not supersede it, whatever the PR's wording about the closed
+  issue reads as (a body saying `the pin PR is #300 (it closed issue #299)`
+  parses as a closing claim on that issue). Both halves are required: a PR opened
+  before the merge that names it was a competing fix, and a PR opened after
+  the merge that does not name it lost the race without knowing; both are
+  still superseded. The same answer reaches the dashboard's
+  close-superseded decision and the pre-review and close-on-merge auto-close.
+- **The closer must really close the issue.** When GitHub links no merged PR
+  to the closed issue, the sweep looks up the PR behind the closing commit.
+  That PR counts only if its title, its body or the commit message closes the
+  issue outside code. A commit that merely quotes `Fixes #N` in backticks
+  also closes the issue on GitHub, but its PR supersedes nothing.
 - **Hive-authored PRs** are closed immediately at ACMM L6 when every file they
   touch was also touched by the merged PR. When they touch files the merged
   PR did not, the hive resolves the overlap itself instead of asking a person
@@ -48,7 +80,7 @@ keeps one `<!-- hive:pr-supersession-sweep -->` notice per PR, edited in place.
   on the PR, the sweep re-escalates only when the notice changes (a different
   merged PR or reason); clearing the label for an unchanged notice sticks.
 - **Human-authored PRs** get the notice and are surfaced to operators in the
-  dashboard Review Queue (below); they are never closed automatically
+  dashboard Review Queue and inbox (below); they are never closed automatically
   unless `supersession_sweep.close_contributor_prs` is set (and the repo is at L6).
   With it set, the sweep closes the PR only when **all** of these hold: every
   file it touches was also touched by the merged PR; it is
@@ -61,9 +93,27 @@ keeps one `<!-- hive:pr-supersession-sweep -->` notice per PR, edited in place.
   `<!-- hive:pr-supersession-autoclose -->` comment naming the merged PR and
   its merge time, with "reopen if that's wrong". Reopening and commenting
   keeps it open on the next pass.
+- **A reopened PR that is no longer superseded loses the close mark.** When
+  the sweep finds an open PR wearing `hive/superseded` that it does not find
+  superseded (its body was corrected, the issue was reopened, it turned out
+  to be a follow-up), it rewrites its own notice in place to say the PR is
+  open again and not superseded (keeping the issue and merged-PR lines of
+  the earlier notice) and removes the label, in one pass
+  (`supersession-sweep-cleared-superseded`). The sweep's notice is the
+  attribution: a `hive/superseded` with no sweep notice beside it came from
+  another close (adoption, re-author, duplicate-fix) and is left to that
+  path. A held PR, a paused repository and a contributor's PR the write-back
+  gate refuses keep the mark. A reopened PR the sweep still finds
+  superseded is handled as before.
 - Every human-authored PR the sweep detects as superseded — whether or not
   automatic closure is on — is tagged `superseded` in the dashboard Review
-  Queue with a link to the merged PR. When auto-close is active the
+  Queue with a link to the merged PR, and the inbox recommends **CLOSE**
+  (reason code `superseded_recommended_close`). A PR that also touches files
+  the merged PR did not is shown as **REVIEW** instead (reason code
+  `superseded_extra_files_review`, Review Queue reason
+  `superseded_extra_files`), naming the extra files and recommending keep
+  open; the sweep records which case it found as `reason=subset` or
+  `reason=extra-files` (with `extra_files=`) in its audit detail. When auto-close is active the
   entry also shows when the grace window ends; otherwise there is no
   countdown. An owner can **Close now** (same comment, label and close as the
   sweep) or **Keep open**, which adds `hive/keep-open`; the sweep never
@@ -96,8 +146,10 @@ and reason class, edited in place for a new head or changed reason (re-nudged
 once after `governor.labels.stage.contributor_nudge.renudge_interval`,
 default = `auto_merge.nudge_repeat_after`, 72h; cap 2 per reason) and, for a contributor whose relay heartbeat is
 within `governor.labels.stage.presence_window` (default 15m), pushes a `fix-pr`
-interrupt to their relay session, bounded by the per-contributor fix budget
-(`contribute.max_parallel_fixes` / `contribute.min_focus_window`).
+interrupt to their relay session, bounded by the fix budget:
+`contribute.max_parallel_fixes` caps the fix sub-sessions each relay
+connection may hold (a contributor running several relays can hold that many
+on each), while `contribute.min_focus_window` stays per contributor.
 `governor.labels.stage.contributor_nudge.enabled: false` turns the nudge and
 the relay task off. The nudge and the adoption below apply to `author/clanker`
 PRs only; human- and hive-authored PRs just wait at 072. A red PR whose author
@@ -114,13 +166,16 @@ regardless of the owner's repo role
 decision on hivecommons/hive#14524 — the PR a contributor's clanker opened is the
 hive's to stand in for when that hive disconnects, maintainer or not).
 `ask` holds a maintainer's PR for an owner: the activity monitor row says
-"waiting on @author (maintainer, offline 26h) — adopt?" and offers **Adopt**
-(decision API `adopt`, which sets `adoption/supersede` for the next sweep);
+"waiting on @author (maintainer, offline 26h) — adopt?" and offers **Adopt now**
+(decision API `adopt`, which sets `adoption/supersede` for the next sweep; on a
+row whose takeover clock has also run out, the one **Adopt now** offered is the
+takeover's below, `adopt` + `force: true`, when that offer is live — switched
+off or already spent, the ask's own `adopt` entry is the one that survives);
 `never` keeps the earlier hands-off rule and releases any existing adoption
 of a maintainer's head. Human-authored PRs stay unadopted under all three.
 Dashboard: Settings → Labels → "When the PR author maintains the
 repository". Whatever the policy and the clocks say, the row's ⋯ menu on a
-072 / 071 clanker PR offers the operator **Adopt now — hive takes it over**
+072 / 071 clanker PR offers the operator **Adopt now**
 (decision API `adopt` + `force: true`: supersede adoption on the next nudged
 sweep, bypassing presence, grace, `maintainer_policy` and an earlier
 Approve's admission; `hold` still stops it; marker `hive:adopted
@@ -130,14 +185,32 @@ earlier Approve* in [App self-merge sweep](/docs/hive/operator-reference/readme#
 **Reroute to another clanker** (decision API `reroute` + `to: <login>|any`:
 the follow-up work goes to an online contributor clanker's fix queue as a
 `fix-pr` interrupt — the same mechanism as the 072 nudge — with a
-`hive:rerouted` note on the PR). A rerouted task the target relay has not
+`hive:rerouted` note on the PR), and **Release to the fix queue**
+(decision API `release-queue`, hivecommons/hive#25040): the takeover-free
+alternative, which clears the adoption request, a queued Adopt now and a
+pending reroute, then enqueues the PR as a holder-less fix-queue item any
+relay, hive lane or person may pick up — the author keeps the PR and their
+commits, and, unlike Reroute, it needs nobody online. The release and what
+became of it are kept on the PR's stage record (hivecommons/hive#26254): a
+hive restart puts a released PR no relay had taken back in the queue at the
+next relay's `ready`, and the row says whether the item is still queued, a
+relay is working it, or a relay's run ended without a commit (then it says
+so at once and points at Adopt now or a second release; see
+[What became of a release](/docs/hive/dashboard-sections/activity-monitor#hive-activity-monitor)).
+A rerouted task the
+target relay has not
 taken within `governor.reroute.pickup_timeout` (default `30m`) falls back to
 Adopt now by itself, with a system alert and a `repo_item_reroute_fallback`
 audit entry; with no clanker online the Reroute item is disabled ("no
-clankers online — use Adopt now"). Both are also options in the
+clankers online — use Adopt now"). All three are also options in the
 Needs-human popover once the nudge grace has elapsed, and "Let hive decide"
 picks Adopt now then (hivecommons/hive#15038;
-[dashboard-sections.md](/docs/hive/dashboard-sections#hive-activity-monitor)). While
+[dashboard-sections.md](/docs/hive/dashboard-sections/activity-monitor#hive-activity-monitor)).
+The one exception is a row a live worker holds (a role-work claim, a
+worker-presence heartbeat or the live roster): it reads `Remediating`, shows
+no waiting-on pill and offers no Adopt now until the holder lapses, and the
+stall-fallback sweep still honours an adoption queued before the holder
+appeared (hivecommons/hive#25903). While
 the row waits at 071 / 072 its waiting-on pill also says whether the rework
 has been picked up — `· no response`, `· queued` (on the clanker's fix queue,
 N ahead), `· acknowledged` (activity on the PR after the request),
@@ -231,15 +304,62 @@ leaves the PR closed until a person reopens it). `close_first:
 false` keeps the earlier behaviour: the original moves to 074 and closes
 only once the superseder merges. Whether that rework reaches each agent is visible per row
 on Operations → Connected contributor agents: the relay's parallel capacity
-(`capacity N · spawn|preempt`, or *not advertised*), one line per in-flight
-item tagged **NEW** / **REWORK** with its stage label, and a red *N PRs
-awaiting rework (not yet dispatched)* line when the contributor has
+on the card's setup line (`max parallel N · spawn|preempt`, or *not
+advertised*), one item per in-flight task in the card's "Now" block tagged
+**NEW** / **REWORK** with its full title and its stage in words, and a
+*⚠ N pull requests waiting for fixes → Rework queue* line (a count and a pointer to the Rework queue card; the PRs are not listed on the contributor card), with why it is held on a muted line
+below, when the contributor has
 `stage/072` PRs the hub has not handed them (`parallel_capacity`,
 `in_flight[]`, `fix_queue_depth`, `pending_rework` on `/api/contribute/fleet`;
 see [contributor-relay.md](/docs/hive/contributor-relay#what-the-operator-sees-operations--connected-contributor-agents)). The retired `🐝 covered by PR`,
 `claimed` and `hive/in-progress` labels are removed from open items on the
 first cycle after upgrade. Full table, state diagram and migration note:
 [labels-and-control-signals.md](/docs/hive/labels-and-control-signals/stage-labels#stage-labels-stagennn--the-pipeline-state-machine).
+
+### Abandoned contributor PRs (`abandon_after`, `abandon_close_repos`)
+
+With `governor.labels.stage.abandon_after` set (off by default), the stage
+pass runs an idle clock on contributor PRs (not maintainers': owners,
+`OWNER` / `MEMBER` / `COLLABORATOR` authors, trusted bots) parked at
+`071-needs-author` or at
+an `adoption-stalled:` `085`. Past the threshold with no outside activity it
+flags the PR abandoned. The stage, the label and the recorded reason stay as
+they are. The flag shows as "abandoned Nd: <blocker>", puts the PR in the
+inbox's `CLOSE` group (`abandoned_recommended_close`), and gives the delegate
+a recommend-only rule (`abandoned-stale`). A trusted contributor's PR
+(`role/trusted` with no maintainer signal) is never flagged unless
+`governor.labels.stage.abandon_after_trusted` is set; then it follows the
+same path on that longer threshold. Details:
+[stage-labels.md](/docs/hive/labels-and-control-signals/stage-labels#abandoned-contributor-prs-the-idle-clock).
+
+Closing is a separate, per-repository opt-in. It mirrors
+`supersession_sweep.close_contributor_prs` (#11431):
+
+- only for repositories listed in `governor.labels.stage.abandon_close_repos`,
+  and only at ACMM L6 (the repository's effective level);
+- one warning notice (`<!-- hive:stage-abandoned-notice -->`) saying the PR
+  will be closed as stale unless someone comments or pushes;
+- a 24-hour grace from the notice (the supersession sweep's default grace);
+- before closing, one more read of comments and reviews. A comment or
+  review by anyone but the hive, or a push it did not make, since the
+  notice keeps the PR open and clears the flag;
+- never a maintainer's PR, which the clock never flags;
+- never with a hold label or `hive/keep-open` on the PR. Either one added
+  after the notice cancels the countdown; once it is removed, a fresh
+  notice and a full grace are needed;
+- the close comment (`<!-- hive:stage-abandoned-close -->`) says "Reopen if
+  that's wrong".
+
+Both writes pass the write-back gate as `supersession_notice` /
+`supersession_close`. The issue an abandoned PR covers is never released or
+re-implemented by the hive. It stays locked and is withheld as
+`covering_pr_stalled` until a person closes or takes over the PR.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `governor.labels.stage.abandon_after` | unset (off) | Idle time after which a parked contributor PR is flagged abandoned. `0` or empty is off. |
+| `governor.labels.stage.abandon_after_trusted` | unset (never) | Idle time, at least `abandon_after`, after which a trusted contributor's parked PR is flagged abandoned. Needs `abandon_after`. `0` or empty never flags one. |
+| `governor.labels.stage.abandon_close_repos` | empty | Repositories that close abandoned contributor PRs after a notice and a 24h grace, at ACMM L6 only. |
 
 ### Central stage engine rollout
 
@@ -279,30 +399,283 @@ someone re-runs it. The shared-CI rerun sweep
 (`src/pkg/github/shared_ci_rerun.go`) closes that gap every ~15 minutes:
 
 - It lists `[shared-ci]` issues closed in the last 72h in each watched repo,
-  ignoring ones closed as "not planned". With none, it makes no other calls.
+  ignoring ones closed as "not planned".
+- It also treats an **open** incident as over once the incident's check has
+  completed green on a base branch tip after the incident was filed. The hive
+  never closes a tracker itself, and an outside outage that ends on its own
+  (projectbluefin/utah#1336: codeberg.org stopped resolving) otherwise left
+  every PR red until a person closed the issue. The green times come from the
+  base-red gate's own reads of the base tip (no extra listing), so the open
+  incidents are listed only for a repo where such a green run was seen. A PR
+  counts the open incident as over only when the check passed on **its own**
+  base. The tracker stays open; closing it is still a person's step.
+- With no incident over, it makes no other calls.
 - For each open PR whose newest shared-CI marker names one of those incidents,
-  it re-runs the failed jobs (`POST .../actions/runs/{id}/rerun-failed-jobs`)
+  or that the incident's tracker body lists (the hive tracker's "Open pull
+  requests failing it" line, or an agent's "Affected PRs:" line; only a
+  tracker one of the hive's own accounts wrote, since anyone can open an
+  issue under that title), it re-runs
+  the failed jobs (`POST .../actions/runs/{id}/rerun-failed-jobs`)
   of the newest run per workflow on the PR head when that run concluded
   `failure` or `timed_out`, using the hive's App/daemon credential. A newest
   run that concluded `cancelled` — how a job cut off by its `timeout-minutes`
   is recorded, the shape of the `mutation` incident #17463 — is red too and
   is re-run whole (`POST .../actions/runs/{id}/rerun`), since it has no
   "failed" job for the other endpoint (hivecommons/hive#17500). It pushes
-  nothing to the branch, so it applies to every author; PRs with a hold or
-  `do-not-merge` label are skipped.
+  nothing to the branch, so it applies to every author, Renovate, Dependabot
+  and contributor branches at `stage/072-returned-to-contributor` included;
+  PRs with a hold or `do-not-merge` label are skipped. A PR whose newest
+  marker names an incident that is not over is still deferred there and is
+  left alone.
 - It then posts one comment, *Shared-CI incident #N closed — re-running
-  `<check>`*, carrying `<!-- hive-shared-ci-rerun-<n> -->` and
+  `<check>`* (for an open incident: *#N (still open; `<check>` has passed on
+  the base branch since it was filed) is over*), carrying `<!-- hive-shared-ci-rerun-<n> -->` and
   `<!-- hive-shared-ci-lifted-<n> -->`; either marker keeps the PR to one
   re-run per incident. A PR with nothing red on its
   head gets no comment. At most 10 PRs are re-run per pass; each re-run is
   logged as `shared-ci rerun repo=… pr=… incident=#…` and audited as
   `shared-ci-rerun`.
+- Until that comment lands, the PR still counts as deferred to the incident
+  for up to 30 minutes after the close: the head is red only because the
+  failed jobs have not run again yet, so the stage pass does not hand it
+  back to its author (072) and the kick builders do not list it for repair
+  in that window. A "not planned" close gets no re-run and releases the PR
+  at once. Once the rerun comment is on the PR its deferral is lifted even
+  while the incident stays open: the re-run happened after the base
+  recovered, so a red that survives it is the PR's own.
 - It is an unstick step (`shared_ci_rerun` in `api_budget.unstick_steps`): it
   keeps running in `conserve` and is shed only in `critical`.
 
 | Key | Default | Meaning |
 |---|---|---|
-| `shared_ci_rerun.enabled` | `true` (unset) | Set `false` to stop re-running PRs when a `[shared-ci]` incident closes. |
+| `shared_ci_rerun.enabled` | `true` (unset) | Set `false` to stop re-running PRs when a `[shared-ci]` incident closes or its check passes on the base again. Settings → Features → Quality loops & release health → **Shared-CI recovery**, or the admin MCP `governor.feature_settings` field `sharedCiRerunEnabled`. |
+
+## Shared-CI tracking issues (`shared_ci_issues`)
+
+The `[shared-ci] <check> failing across <owner/repo>` incident issue is what
+the red-main breaker, the PR-request refusal, the kick builders and the rerun
+sweep above all key on. Agents file it when they triage a red PR with
+`hive-baseline-check.sh`, but when no agent picks one of the red PRs up (they
+are all contributor or bot PRs, or forks the hive may only comment on),
+nothing is filed and the same red check can sit on a dozen PRs for a day. The
+shared-CI issue sweep (`src/pkg/github/shared_ci_issues.go`) files it from the
+governor's own snapshot every ~15 minutes:
+
+- It groups the open PRs (held ones included) by repository and failing
+  check. A check failing on `min_prs` or more PRs (default 3, the same
+  threshold the baseline helper uses) is a shared failure. So is a required
+  check that has tripped the red-main breaker (`red_main_threshold`), even
+  with no red PR. A fork-publication guard check, red on every fork PR by
+  design, is not counted.
+- Those PRs must also agree on the failure. The cluster is filed only when
+  at least `min_prs` of its PRs carry the same failing-run annotation line;
+  a roll-up check such as `test` or `coverage` that is red because each PR
+  fails a different shard or test is several PR-local failures, not one
+  shared incident. When fewer than `min_prs` PRs have an annotation to
+  compare, the check-name rule stands. A red-main fact always files.
+- A PR cluster must last 30 minutes before an issue is filed, so a burst of
+  runner errors that clears on the next run files nothing. A red-main check
+  is filed at once: the breaker already waited.
+- When no open `[shared-ci]` issue names the check, it files one under that
+  exact title, labelled `agent/ci-maintainer` and `kind/bug` with origin
+  `governor`. The body names the check, the failing PRs, whether the check
+  is red on the base branch, and up to ten distinct lines from the failing
+  runs' annotations. A new red-main issue is recorded as the breaker's
+  tracking issue straight away.
+- An open incident it filed (body marker `<!-- hive-shared-ci-tracker -->`)
+  is edited in place when the PR list or the evidence changes; edits do not
+  notify, and an unchanged failure costs no write. An incident an agent or a
+  person filed is left alone: it has already reached the triage queue.
+- It never comments on the PRs, never stamps the `<!-- hive-shared-ci-<n> -->`
+  deferral marker and never closes the issue. Close it once the cause is
+  repaired; a PR that closes it counts as a fix for a red default branch.
+- After an incident for the same check closes it waits 24 hours before
+  filing again (7 days after a "not planned" close).
+- It reads nothing per PR. Only a repository with a shared failure costs
+  calls: one open-issue listing per pass, one closed-issue listing before a
+  filing, and the write itself. At most 5 writes per pass. Every write goes
+  through the write-back gate as `issue_file` and is audited as
+  `shared-ci-issue-filed` or `shared-ci-issue-updated`.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `shared_ci_issues.enabled` | `true` (unset) | Set `false` to stop filing `[shared-ci]` tracking issues. |
+| `shared_ci_issues.min_prs` | `3` (unset) | Open PRs that must fail the same check before it counts as shared; values below 2 are raised to 2. |
+
+## Stale-red base refresh (`stale_red_base_refresh`)
+
+A PR that went red on a check its base branch also broke stays red after the
+base is fixed: re-running the check reuses the old merge ref, so only a new
+head picks the fix up. On projectbluefin/actions#544 `pytest` failed on a
+baseline pin that main fixed in #734; the PR sat red and behind for six hours
+until a person pressed "Update branch", and `pytest` then passed. The
+automerge lanes already refresh PRs the hive adopted (stage 074); the eval
+cycle's stale-red base refresh (`src/cmd/hive/stale_red_base_refresh.go`,
+`src/pkg/github/stale_red_base_refresh.go`) covers every other open PR, also
+in repositories with auto-merge off:
+
+- A candidate is red on named checks with CI settled, not deferred to an open
+  `[shared-ci]` incident, not red on the base too, and behind its base. Every
+  check that failed on its head must have completed green on the current base
+  tip; a check the base never runs, or has not finished yet, does not count.
+  No guess is made about which files a check depends on.
+- A PR is skipped when every required check passed and only non-required
+  checks are red (skip reason `only-non-required-checks-red`): GitHub does not
+  block its merge, and a base merge cannot clear an advisory check that judges
+  the PR's own diff, so an update would only restart CI and review. Every
+  required check must have completed with success, neutral or skipped; a
+  required check that timed out, was cancelled, failed to start or is still
+  pending is not a pass, and such a PR is handled as before. When the required
+  set is unknown, empty or not fully reported on the head, any failing check
+  counts. A dependency bot's branch keeps its rebase request as before.
+- It merges the base in with `update-branch`, pinned to the evaluated head
+  (the same merge commit the "Update branch" button makes). It posts nothing.
+- It skips drafts, held and exempt PRs, fork PRs with "allow edits by
+  maintainers" off, PRs at
+  `stage/074-adopted-by-hive` (the adoption recovery owns them) and fork PRs
+  whose every failing check is a fork guard (skip reason `fork-guard`): such a
+  check is green on the base only because the base is not a fork, and the
+  maintainer's run that turns it green proves one exact head, which a merge
+  of the base would discard (projectbluefin/utah-packages#1258 was merged
+  over this way). Repositories
+  in `auto_merge.require_current_base` are left to the automerge preparation
+  front.
+- It never updates a dependency bot's branch (a `renovate/*` head or a
+  dependency-bot author): Renovate stops rebasing a branch once another
+  identity has committed to it, and with `rebaseWhen: "conflicted"` it does
+  not rebase a branch that is merely behind either, so such a PR used to stay
+  red for good (projectbluefin/actions#775: `pytest` red on the head, green on
+  main for two days, 33 hours at 070). Where the pass would update the
+  branch, it asks the bot to rebase instead, through the dependency-bot
+  sweep's own request (write-back kind `bot_rebase_request`: it ticks
+  Renovate's rebase/retry box), at most once per (PR, head, base tip). It
+  also asks once per head for a failing check the base tip never runs (a
+  PR-only check, projectbluefin/utah#1471), when that check's failing run is
+  older than `governor.dependency_bot_rebase_after_s` (4 hours) and the base
+  tip was committed after the run; a later base move on the same head asks
+  nothing. The bot's rebase is a new head, so every check runs again on the
+  current base.
+  - Each new head would allow a new request, so the pass also keeps the last
+    request per PR (`dependency-bot-conflicts-stale-red.json`). When the
+    bot's next head fails any of the same checks again, the bump breaks
+    them: the pass does not ask again, whatever the base does, and the
+    dependency-bot sweep's red-CI hand-off runs on its usual 4-hour grace
+    (on a PR already parked by that hand-off, see below, the PR keeps its
+    label and comment and no new hand-off is posted).
+    A different failing check, or a red head after a green one (a green head
+    clears the note), may be asked about once more. A bump that breaks a
+    check therefore costs one extra CI run.
+  - It never asks when the branch carries a commit that is neither the bot's
+    nor a merge, or when the commit list cannot be read: the bot's
+    regeneration would drop that commit. Such a PR is left to the sweep's
+    hand-offs.
+  - Whether `bot_rebase_request` would allow the request is decided before
+    the base tip is read, without an API call, so a hive where the gate
+    refuses spends nothing on bot PRs (a debug log line says so).
+  - These requests count against the same caps, are logged as
+    `stale-red refresh: asked dependency bot to rebase` and audited as
+    `stale-red-base-refresh` with `action=bot_rebase_request`. Dependabot is
+    never asked (it refuses commands from apps): its branch is skipped as
+    before. Bot PRs labelled `needs-human`, `hold` or `do-not-merge`, or at
+    074, are skipped, with one exception: a `needs-human` that the
+    dependency-bot sweep's own red-CI hand-off added (red on the same head
+    for 4 hours) is no barrier once every failing check is green on the base
+    tip, because the bot's rebase is the fresh run that hand-off asks a
+    person for. The sweep's ledger (`dependency-bot-conflicts.json`) must
+    show that hand-off (reason `red-ci`) for the current head with the label
+    added by the sweep; otherwise the label still blocks. Right before the
+    request the pass reads the PR's label events once, and asks only when
+    the newest `needs-human` event is the App's own `labeled`: a person who
+    took the label off and put it back means no request on that head, and a
+    failed read means no request on that pass (the next pass reads again). A `needs-human` a person added, one from any other
+    hand-off, or one recorded for an older head blocks as before, and the
+    PR-only trigger never applies to such a PR. Such a PR is asked at most
+    once per head, whatever the base does next (the request is in the
+    ledger, so a restart does not ask again). The sweep skips a PR labelled
+    `needs-human`, so the `stale-red-bot-did-not-rebase` hand-off below
+    never comes for it: it keeps the red-CI hand-off's label and comment,
+    and no new hand-off is posted. The label comes off when CI is green;
+    when the bot's new head is red again the label stays and the record
+    names the old head, so it is not asked again.
+  The request is recorded in `dependency-bot-conflicts-rebase.json`; if the
+  head has neither moved nor gone green one window later, the dependency-bot
+  sweep hands a PR without `needs-human` to a person (one comment plus `needs-human`, reason
+  `stale-red-bot-did-not-rebase`), and takes that label off once the head
+  moves or CI is green. See
+  [the dependency-bot sweep](/docs/hive/operator-reference/readme) for the rest of that hand-off.
+- PRs at `stage/072-returned-to-contributor` are candidates. The update only
+  happens when the base fixed every failing check, so the red is the base's,
+  and the 072 nudge asked the contributor to fix something nobody tells them
+  to merge in: projectbluefin/actions#765 and #766 stayed red at 072 for ten
+  hours after main fixed their checks, until a person pressed "Update
+  branch". The update is pinned to the evaluated head, so a push from the
+  contributor (or their hive) wins.
+- Each update goes through the write-back gate as `base_refresh`: allowed on
+  hive-authored PRs, and on other PRs at L6 with the opt-in label by default.
+  `writeback.kinds.base_refresh.unlabeled_min_level: 6` lets it reach every
+  PR at L6.
+- A pass runs at most every 5 minutes and makes at most 2 updates per
+  repository and 6 in all. A (PR, head, base tip) it has settled is not tried
+  again until the head or the base moves. A conflict, an already-current
+  branch or a GitHub refusal (fork not editable, a workflow file the App may
+  not push) is logged and left for a person. Each update is logged as
+  `stale-red base refresh` and audited as `stale-red-base-refresh`, and the
+  stuck-PR reaper does not kick a fixer for that PR in the same cycle.
+- It is an unstick step (`stale_red_base_refresh` in
+  `api_budget.unstick_steps`): it keeps running in `conserve` and is shed only
+  in `critical` and on cached-snapshot cycles.
+
+## Missing-check base refresh (`missing_check_base_refresh`)
+
+When a repository makes a new check required, a PR that was already open
+never gets that check: its head predates the workflow, so nothing reports it,
+and the merge gate skips the PR as `required-check-missing:<check>` every
+cycle. A missing check is not a failure, so the stale-red base refresh never
+touches such a PR, and a re-run or a close and reopen reuses the PR's old
+merge ref. Only a new head picks the workflow up from the current base. On
+projectbluefin/testsuite#1245 `dashboard-build` became required while the PR
+was open; it waited about 29 hours until a person pressed "Update branch",
+and the check started within seconds on the new head. The eval cycle's
+missing-check base refresh (`src/cmd/hive/missing_check_base_refresh.go`,
+`src/pkg/github/missing_check_base_refresh.go`) runs right after the
+stale-red base refresh and works the same way:
+
+- A candidate has a required check with no check run and no commit status at
+  all on its head, in any state. Its other checks are settled and green, and
+  it is not conflicting. A check that is queued or running on the head is
+  slow, not missing, and is left alone.
+- There must be evidence that the check runs today: a run in any state on
+  the base tip, or on another open PR's head against the same base. The hive
+  does not read workflow files. A check nothing reports anywhere is left
+  alone.
+- It merges the base in with `update-branch`, pinned to the evaluated head,
+  only when the head is behind the base tip. It posts nothing.
+- It skips drafts, held and exempt PRs, PRs parked on a decision
+  (`stage/085-needs-decision`), PRs waiting on workflow approval (GitHub
+  holds the head's runs; an update would only make a new head whose runs
+  are held again, as on projectbluefin/server#686), fork PRs
+  with "allow edits by maintainers" off, dependency-bot branches (the bot
+  rebases them), and PRs at `stage/072-returned-to-contributor` or
+  `stage/074-adopted-by-hive`. Repositories in
+  `auto_merge.require_current_base` are left to the automerge preparation
+  front.
+- It uses the same write-back kind (`base_refresh`), interval and caps as the
+  stale-red base refresh, with its own count: at most every 5 minutes, at
+  most 2 updates per repository and 6 in all per pass.
+- A PR is updated at most once per head and base tip, and at most once per
+  set of missing checks: one update marks every check missing at the time,
+  so a PR missing twelve checks is updated once, not twelve times. If the new
+  head still does not run them (a path filter, or a PR whose pushes do not
+  trigger workflows, see
+  [#11877](https://github.com/hivecommons/hive/issues/11877)), the hive does
+  not update it again for them when the base moves; a check that becomes
+  required later still gets its one update. These records are in memory, so
+  a restart allows one more update. Each update is logged as
+  `missing-check base refresh` and audited as `missing-check-base-refresh`.
+- It is an unstick step (`missing_check_base_refresh` in
+  `api_budget.unstick_steps`), shed with the stale-red base refresh. A
+  candidate costs one read of its base tip (shared by every PR on that base
+  in the pass), one compare and one update.
 
 ## Open-PR dispatch guard and duplicate-fix sweep (`scanner`)
 
@@ -326,7 +699,14 @@ between. Two mechanisms close that gap
   logged as `claim skipped: open PR already linked` with the PR number, URL
   and author, and the tracker's withheld list shows *An open pull request
   already links this issue (claim skipped)* with the PR as evidence
-  (reason `open_pr_linked`). A failed listing fails **open**: the
+  (reason `open_pr_linked`). The label comes off once the PR is gone: the
+  issue stage-label sweep asks the same listing for every open issue
+  wearing it and, when the listing succeeds and no open PR links the issue
+  any more (the PR merged or closed), removes it in the same write as the
+  stage, with no comment. A failed listing keeps it, and with the guard off
+  the sweep leaves it alone. The hive removes it once per linking PR: if it
+  comes back while still no PR links the issue, another writer owns it and
+  the hive logs that once and leaves it. A failed listing fails **open**: the
   ledger-backed guards still apply, and a flaky listing must not stall every
   claim. The gate also refuses an issue the confirming read says is already
   **closed** (`issue closed`), so an issue closed between enumerations is
@@ -354,7 +734,7 @@ between. Two mechanisms close that gap
   The same open delivery also **preempts a fixer already at work**
   ([#15469](https://github.com/hivecommons/hive/issues/15469)): the
   `/contribute` hub releases every in-flight contributor task on the
-  covered issue whose session is not the PR's own author (reason
+  covered issue whose session is not the PR's own author, unless the PR is a contributor relay's own, opened with the hive's app token (reason
   `preempted: open PR #N by @login already covers this issue`) and hands
   the session other work, exactly as a claim takeover does. Before this
   the ledger stopped *offering* the issue but never told the contributor
@@ -390,7 +770,12 @@ between. Two mechanisms close that gap
   (no update for 24h) **and** the later PR is green does the hive ask the
   owner: the later PR is parked `needs-human` → `stage/085-needs-decision`
   with a comment naming both PRs and the check states
-  (`duplicate-fix-escalated`). A closed issue is left to the supersession
+  (`duplicate-fix-escalated`). That park clears with its cause: once the
+  keeper PR the notice named closes or merges, the pick it asked for is
+  answered on the forge and the supersession release lifts the hive's own
+  `needs-human` (with `hive/supersession-pending`) on a later pass, exactly
+  as it does for its own escalation
+  ([#25966](https://github.com/hivecommons/hive/issues/25966)). A closed issue is left to the supersession
   sweep, held / `do-not-merge` PRs are skipped, a PR already carrying the
   sweep's `<!-- hive:duplicate-fix -->` marker is never written to again,
   and at most 10 writes are made per pass. A stage-074 **adoption pair** is
@@ -406,7 +791,7 @@ between. Two mechanisms close that gap
 | `governor.max_open_hive_prs` | `0` (unset, off) | Backpressure on filing ([#21371](https://github.com/hivecommons/hive/issues/21371)). While the open hive-authored PR count is at or above this value, the governor withholds the cadence kicks of non-reviewer agents; reviewer-lane, fix and workflow hand-off kicks still go out, and withheld kicks resume once merges bring the count under the limit. |
 | `governor.auto_close_superseded` | `true` (unset) | At ACMM L6, a **hive-authored** PR whose closing targets are all closed, one of them by a different merged PR, and whose head conflicts with the base (or whose files are a subset of that PR's) is closed by the hive itself as superseded — `hive/superseded`, one notice naming the superseding PR — in the self-authored auto-merge lane (before any review cycle), the supersession sweep, and close-on-merge of the superseding PR. Human-authored PRs are never auto-closed. Set `false` to report the refusal once and leave the PR for a person, as before ([#14965](https://github.com/hivecommons/hive/pull/14965)). See [labels-and-control-signals.md § Supersession](/docs/hive/labels-and-control-signals/stage-labels#supersession-closed-issue-another-merged-pr). |
 | `governor.review.auto_decide_questions` | `true` (unset) | A review perspective that ends with a **question** rather than a finding used to park the PR at 085 "Needs human decision" on its wording alone. The dashboard now classifies the ask. **Policy sign-off** stays a person's: the PR edits `.github/workflows/*` or `.github/actions/*`, regardless of PR origin; touches OWNERS / CODEOWNERS / SECURITY / rulesets / secrets / key material; adds or removes `auto_merge`, `human_merge_paths` or `self_authored_decision_policy` config; or the ask names an owner-only guard (sentinel, GitHub/App permissions, unauthorized, tokens / secrets / credentials, branch protection). **Scope / follow-up question** — "should we also…", "merge ahead of…", "apply X from the PR body", "confirm Y is acceptable" — on a hive-authored (or hive-adopted) PR with CI green and no unresolved finding on the head runs the existing *Let hive decide* pipeline with the hive as requester: an approve verdict admits the PR to the merge queue and files the question as a `follow-up: …` issue linked to the PR; a direction verdict routes the fixer (070); an owner-only or recommend-only verdict keeps the 085 park with the hive's recommendation on the row ("needs your sign-off"). At most one auto-decide per head (a new push asks again), one INFO line `reviewer question auto-decided` per run, and `review_questions_autodecided_1h` on `/api/status`. Set `false` to park every reviewer question for a person, as before. |
-| `decisions.delegate.requires_human_default_approve` | `enabled: false` (unset, off) | Opt-in ([#22003](https://github.com/hivecommons/hive/issues/22003)). Extends the owner-delegate default-approve to a PR parked at 085 on the review swarm's `requires_human` verdict when nothing is left for a person to answer. The same sweep as `governor.review.auto_decide_questions` runs *Let hive decide* with the hive as requester only when ALL hold: the review on the current head has no findings, no backed decision finding, no `changes_requested`/`reject` perspective and no open question (no decision question, no note phrased as a question); the author is `role/trusted`; checks are green; DCO passes (`dco`); the head has no live sentinel alert; the security review did not route it to a person; no review note is a provenance or licence call; and the verdict has stood for `soak` (default `1h`), or `sensitive_soak` (default `4h`, never shorter than `soak`) when the head changes a sentinel or `security.sensitive_paths` path. A re-review restarts the soak and a new push asks again. Each run is recorded like other delegated decisions: a *Let hive decide* operator action with note `auto: verified requires_human ...`, the once-per-head marker (class `requires-human-verified`) and one INFO line `requires_human default-approved by delegate`; heads kept for a person log the reason at DEBUG. `decisions.delegate.enabled` / `repos.<owner/repo>.enabled` still gate it. Unset or `false` keeps every `requires_human` verdict waiting for a person, as before. |
+| `decisions.delegate.requires_human_default_approve` | `enabled: false` (unset, off) | Opt-in ([#22003](https://github.com/hivecommons/hive/issues/22003)). Extends the owner-delegate default-approve to a PR parked at 085 on the review swarm's `requires_human` verdict when nothing is left for a person to answer. The same sweep as `governor.review.auto_decide_questions` runs *Let hive decide* with the hive as requester only when ALL hold: the review on the current head has no findings, no backed decision finding, no `changes_requested`/`reject` perspective and no open question — a decision question or a note phrased as a question counts as answered once the recorded approval of a person other than the pull request's author stands on the head after the verdict that asked it ([#25370](https://github.com/hivecommons/hive/issues/25370)); the pull request is not the owner's own: an owner-authored PR always stays a person's, question or no question, because GitHub refuses the owner's own Approve review and the delegate default-approving would stand in as the second trusted account with no second human involved, so the ownership pass waits on a person instead ([#25460](https://github.com/hivecommons/hive/pull/25460)); the author is `role/trusted`; checks are green; DCO passes (`dco`); the head has no live sentinel alert; the security review did not route it to a person; no review note is a provenance or licence call; and the verdict has stood for `soak` (default `1h`), or `sensitive_soak` (default `4h`, never shorter than `soak`) when the head changes a sentinel or `security.sensitive_paths` path. A re-review restarts the soak and a new push asks again. Each run is recorded like other delegated decisions: a *Let hive decide* operator action with note `auto: verified requires_human ...`, the once-per-head marker (class `requires-human-verified`) and one INFO line `requires_human default-approved by delegate`; heads kept for a person log the reason at DEBUG. `decisions.delegate.enabled` / `repos.<owner/repo>.enabled` still gate it. Unset or `false` keeps every `requires_human` verdict waiting for a person, as before. |
 
 ## Overlap-label sweep (`overlap_label`)
 
@@ -434,7 +819,7 @@ PR.
 ## What hive writes to GitHub, and when
 
 Besides the writes an agent asks for through the relay (see
-[github-write-surface.md](https://github.com/hivecommons/hive/blob/v5/src/docs/github-write-surface.md)), the hive writes to GitHub
+[github-write-surface.md](https://github.com/hivecommons/hive/blob/v6/src/docs/github-write-surface.md)), the hive writes to GitHub
 on its own schedule. Every such *unsolicited* write — a comment, label,
 review, issue edit or close on an item hive did not open and nobody opted in
 on — passes through one gate, `writeback.Allowed(repo, item, kind)` in
@@ -442,7 +827,7 @@ on — passes through one gate, `writeback.Allowed(repo, item, kind)` in
 hive's own PRs and issues, replies to explicit `/hive …` commands, work the
 operator started from the dashboard, or agent kicks on items already
 labelled for hive — with one exception: a repo under an operator pause
-([repo-pause.md](https://github.com/hivecommons/hive/blob/v5/src/docs/repo-pause.md)) refuses **every** kind, own items included,
+([repo-pause.md](https://github.com/hivecommons/hive/blob/v6/src/docs/repo-pause.md)) refuses **every** kind, own items included,
 with reason `repo-paused`. The pause also silences the advisory digest
 (`advisory digest skipped: repo paused`, once per update interval), which is
 not a gate kind but a write all the same. Below the gate the sweeps still *scan*: sentinel findings
@@ -454,14 +839,21 @@ the foreign PR.
 The gate is per write-back *kind*. Each kind has a minimum ACMM level and
 whether the review opt-in label (`review.require_labels`, default
 `hive-review`) is required on the PR; both are overridable per kind under
-`writeback.kinds.<kind>.{min_level, require_label, unlabeled_min_level}`.
+`writeback.kinds.<kind>.{min_level, require_label, unlabeled_min_level, own_only}`.
+`unlabeled_min_level` is the level from which the kind also writes on an
+item without the opt-in label; `own_only` keeps it to hive-authored items.
+An owner changes all four in the per-kind matrix under Settings → Features
+(columns *Min level*, *Opt-in label*, *Without label*, *Hive-authored only*;
+saving keeps every field nobody changed on the page), or with the admin MCP
+operation `writeback.kind_policy`, which keeps the overrides of kinds it
+does not name ([admin-mcp.md](/docs/hive/admin-mcp#registered-operations)).
 The rationale for each default is the same question: does the hive have, at
 that level, the power the write-back exists to govern?
 
 | Path (code) | Trigger | What it writes | Target set | Gate kind → default |
 | --- | --- | --- | --- | --- |
 | Sentinel sweep + webhook (`pkg/github/sentinel_sweep.go`, `pkg/sentinel`) | 15-min reconcile; `pull_request` webhook | `<!-- hive-sentinel -->` "maintainer review required" comment + `sentinel-alert` label | every open PR in `project.repos`, human or bot | `sentinel` → L5 with opt-in label, L6 without; below: dashboard/API finding only |
-| Hold guard (`cmd/hive/main_helpers.go` hold-drift, `maintainHeldPRMergeability`) | each governor eval | "⚠️ Hold-gate mergeability" / drift comment, re-applied `hold` label, **branch push** merging base | every `hold`-labelled PR, incl. human prow-held ones; the base-merge push and conflict notice skip dependency-bot branches (`renovate/*` head, or a Renovate/Dependabot/Mergeraptor author), which the bot rebases itself | `hold_gate_notice` → hive-authored PRs only, L≥4; never foreign PRs |
+| Hold guard (`cmd/hive/main_helpers.go` hold-drift, `maintainHeldPRMergeability`) | each governor eval | "⚠️ Hold-gate mergeability" / drift comment, re-applied `hold` label, **branch push** merging base | every `hold`-labelled PR, incl. human prow-held ones; the base-merge push and conflict notice skip dependency-bot branches (`renovate/*` head, or a Renovate/Dependabot/Mergeraptor author), which the bot rebases itself, and a `dirty` contributor PR (`author/clanker`, not parked with `needs-human` / `do-not-merge*`), which the stage route returns to its contributor (072, nudge and fix queue) instead | `hold_gate_notice` → hive-authored PRs only, L≥4; never foreign PRs |
 | Stage labeler (`pkg/github/stage_labeler.go`, `stage_writer.go`, `pkg/stagelabels`) | stage engine reconcile | `stage/NNN-*` add/remove, `hive:stage-needs-decision` comment, role/author labels | every tracked PR and issue | `stage_label`, `needs_decision_comment` → L5 + opt-in label on foreign PRs; issue stage labels follow the issue filter, not this gate |
 | Supersession sweep (`pr_supersession_sweep.go`, `_autoclose.go`, `_resolve.go`) | hourly sweep | supersession notice comment, `hive/superseded` close, `needs-human` label | contributor PRs overlapping a hive PR | `supersession_notice` → L5 + label; `supersession_close` → L6 + label |
 | Duplicate-fix sweep (`pr_duplicate_fix_sweep.go`, `open_pr_links.go`) | hourly sweep | `hive:duplicate-fix` comment, `has-open-pr` label, `hive/superseded` close | PR pairs fixing one issue | `duplicate_fix_notice` → L5 + label |
@@ -472,10 +864,20 @@ that level, the power the write-back exists to govern?
 | Adoption close-first (`automerge/automerge_adoption_close_first.go`) | auto-merge sweep, when a supersede adoption opens the hive's copy; close-first poll | close-first note, `hive/superseded` label and close on the original; reopen, copy-failed note and label removal when the copy fails | the contributor's original PR | `contributor_adopt` → L6 + label (an agent-authored original closes without the label, `adoption.close_superseded: on_adopt`); refused: the original stays open until the copy merges, and a due reopen waits for the next poll |
 | Claims (`prclaims.go`, `claimed_by_label.go`, `cmd/hive/claimswire.go`, `claimescalation.go`) | claim ledger changes | `claimed-by:*` labels, claim/escalation comments | claimed issues | `claim_comment` → L4 + label (hive-claimed issues are own items) |
 | Issue close / task-list / decomposed parents (`issue_close.go`, `task_list_sweep.go`, `decomposed_parents.go`, `close_on_merge.go`, `tracking_issue.go`) | merges, sweeps | close, body edits (checkbox ticks), `Refs` rewrites | issues linked from hive PRs | `issue_close`, `parent_issue_edit` → L5 + label; hive-filed issues are own items |
-| Gate comments (`pkg/scheduler/clarity_gate.go`, `prior_art_gate.go`, `triage.go`, `issue_blocked.go`, `issue_recheck_soak.go`) | scheduler intake | clarity/prior-art/triage questions, `blocked` labels | issues admitted by the issue filter | `gate_comment` → L5 + label; items carrying the intake label are opted in |
+| Gate comments (`pkg/scheduler/clarity_gate.go`, `prior_art_gate.go`, `triage.go`, `verdict_blocker.go`, `pr_blocked_depends_on.go`, `issue_recheck_soak.go`) | scheduler intake | clarity/prior-art/triage questions, `blocked` labels | issues admitted by the issue filter | `gate_comment` → L5 + label; items carrying the intake label are opted in |
+| Blocked repair (`pkg/github/issue_blocked.go`) | blocked sweep (every 5 min) and the blocked reconcile after each stage-label sync | `needs-human` added, `blocked` removed, one `<!-- hive:unblocked -->` note asking a maintainer to name the dependency or re-queue the issue | open issues whose `blocked` the hive's own bot applied and that name nothing they wait on (no blocked-on marker, deadline, ops-tracking marker or native "blocked by" link; not a review-backlog item) | `blocked_repair` → L1, no opt-in label and no backfill guard, because the hive already wrote the label being repaired; a pause, `per_repo.mode` `off` / `issues-only` / `labels-only` and a raised `min_level` still refuse it. Refused: the issue keeps `blocked` and the hold is logged once per issue and reason |
+| Park re-check (`pkg/github/issue_park_recheck.go`) | hard-suppress reconcile cadence (`issues.hard_suppress_reconcile_interval`, default 30m) | one `<!-- hive:park-recheck -->` note listing the work a decision park waits on that has since merged or closed, edited in place as more moves; never a label change | open issues at the needs-decision label | `needs_decision_comment` → L5 + opt-in label. On a park the hive applied itself (every label parking the issue on a person is the hive's: the label event the park is dated from and the newest `labeled` event of each hard-suppress label on the issue were made by the hive's own accounts, as when a contributor relay parks an issue; a park resting on a person's `needs-spec` or re-added park label is not): L5, no opt-in label and no backfill guard, because the hive's label is already on the issue, and the note lists only changes the park text names or pull requests merged in the project's own repositories; a pause, `per_repo.mode` `off` / `issues-only` / `labels-only`, `own_only` and a raised `min_level` still refuse it. Refused: no note, and the hold is logged once per issue and reason (`park re-check note held by writeback gate`) |
 | Welcome / outreach (`pkg/gfi`, `gfi_forge.go`, `pr_clanker_requested.go`) | good-first-issue selection | welcome comment, `good first issue` label | issues hive advertises | `welcome_comment` → L5 with label, L6 without |
 | Issue filing (`pkg/upstreamwatch/github_filer.go`, `advisory.go`, scanner/deps/regression agents, `dedupe_advisory_close.go`) | agents, advisory digest, upstream watch | **new** issues hive authors, pinned advisory issue + comments | `project.repos` | `issue_file` → L3, no label (this is what listing a repo opts in to; `per_repo.mode: issues-only` keeps only this) |
-| Shared-CI rerun (`shared_ci_rerun.go`) | CI failure watcher | `rerun-failed-jobs`, `hive-shared-ci-rerun-<n>` comment | PRs with failed shared workflows | `ci_rerun` → L6 + label |
+| Code scanning sweep (`pkg/github/code_scanning.go`, `pkg/codescanning`) | hourly sweep (`code_scanning`, opt-in per repo) | **new** grouped issues from code scanning alerts, alert-table body edits, one closing comment + close when every alert is fixed or dismissed | the hive's own `hive/code-scanning` issues in repos with `code_scanning` on | `issue_file` → L3, no label (own items); see [code-scanning.md](/docs/hive/code-scanning) |
+| Shared-CI tracking issues (`shared_ci_issues.go`) | 15-min sweep (`shared_ci_issues`) | **new** `[shared-ci] <check> failing across <owner/repo>` issue, body edits of its own issue | repos where one check fails on `shared_ci_issues.min_prs`+ open PRs or trips the red-main breaker | `issue_file` → L3, no label (own items) |
+| Shared-CI rerun (`shared_ci_rerun.go`) | CI failure watcher | `rerun-failed-jobs`, `hive-shared-ci-rerun-<n>` comment | PRs deferred to or listed by a `[shared-ci]` incident that closed or whose check passed on their base again | `ci_rerun` → L6 + label |
+| Transient-CI rerun (`transient_ci_rerun.go`) | eval cycle, before the stuck-PR reaper | `rerun-failed-jobs`, once per head, no comment | hive-authored and `auto_merge.trusted_bot_authors` red PRs whose every failing run carries `hive-ci-transient` (a contributor PR with the same triage is re-run from its stage-072 nudge instead, once per head; see [stage labels](/docs/hive/labels-and-control-signals/stage-labels)) | `ci_rerun` (own items: allowed unless the repo is paused, off or issues-only; trusted-bot PRs: L6 + label, or `writeback.kinds.ci_rerun.unlabeled_min_level`; a refused re-run hands the bot PR to a person with the reason) |
+| Stale-red base refresh (`cmd/hive/stale_red_base_refresh.go`, `pkg/github/stale_red_base_refresh.go`) | eval cycle, before the stuck-PR reaper, at most every 5 min | **branch push** (`update-branch` merge of the base), once per head and base tip, no comment | red PRs behind their base whose every failing check is green on the base tip, not skipped when every required check passed and only non-required checks are red (bot branches excepted), 072 included; not drafts, held, non-editable forks or 074. A dependency bot's branch is never updated: the bot is asked to rebase instead (next row's `bot_rebase_request`), once per head and base tip, or once per head for a PR-only check that failed over 4h before a base move; not again when the bot's next head fails the same checks, nor over someone else's commit; never Dependabot | `base_refresh` → hive-authored PRs, else L6 + label |
+| Missing-check base refresh (`cmd/hive/missing_check_base_refresh.go`, `pkg/github/missing_check_base_refresh.go`) | eval cycle, after the stale-red base refresh, at most every 5 min | **branch push** (`update-branch` merge of the base), once per head and base tip and once per set of missing checks, no comment | PRs behind their base, otherwise green, whose head has no run at all for a required check that runs on the base tip or another open PR; not drafts, held, parked, waiting on workflow approval, non-editable forks, dependency-bot branches, 072 or 074 | `base_refresh` → hive-authored PRs, else L6 + label |
+| Dependency-bot rebase request (`cmd/hive/dependency_bot_rebase_request.go`, `pkg/github/dependency_bot_rebase.go`) | governor eval, in the dependency-bot hand-off sweep | ticks Renovate's rebase/retry checkbox (only that line of the PR description changes); once per head, no other comment. Never asks Dependabot, which refuses commands from apps: a stranded Dependabot PR is handed to a person at once | dependency-bot PRs behind or conflicting with their base past `governor.dependency_bot_rebase_after_s` (4h) whose bot stopped rebasing them; never a branch carrying someone else's non-merge commit. The stale-red base refresh also asks through it for a red bot branch (row above), and a head unmoved and still red one window later is handed to a person. A bot head the merge queue rejected for being behind its base (the native-queue lanes' mark, also after a restart) is asked about at once, without the window and whether GitHub says `behind` or `blocked` ([native-merge-queue.md](/docs/hive/operations/automation-and-review/native-github-merge-queues#a-dependency-bots-rejected-behind-head)) | `bot_rebase_request` → L6 + label; refused: the PR is handed to a person instead (see [README](/docs/hive/operator-reference/readme)) |
+| Dependency-bot adoption request (`cmd/hive/dependency_bot_adopt.go`) | governor eval, in the dependency-bot hand-off sweep, where the red-CI hand-off would fire; only with `auto_merge.dependency_bot_adopt.enabled` (default off) | `adoption/supersede` label (the dashboard Adopt decision's label); once per head, no comment | red dependency-bot PRs by a `trusted_bot_authors` bot whose head the review swarm marked `changes_requested`; never held, human-merge-labelled or `human_merge_paths` PRs, or with stage adoption off | `contributor_adopt` → L6 + label; refused: the PR gets the usual person hand-off |
+| Dependency-bot red-CI issue (`cmd/hive/dependency_bot_red_issue.go`, `pkg/github/dependency_bot_red_issues.go`) | governor eval, in the dependency-bot hand-off sweep, where the red-CI hand-off fires and adoption did not apply, or once for a newer red head of a PR its own earlier hand-off parked; only with `auto_merge.dependency_bot_red_issue.enabled` (default off); at most 3 PRs evaluated per pass, never holding a hand-off | **new** issue asking for the repository change a red bump needs, once per PR and failing check set (first-line marker in the body); one note on that issue when the PR merges, closes or goes green; the hand-off comment gains a line naming it | red dependency-bot PRs whose failure never passed on the head and reproduced in-suite (on a head containing the base tip, a failing re-run after an earlier failing attempt finished, or the transient re-run failed again) or across heads (the same checks failed, never passing, on the previous head, and the newer head contains a base commit the previous head lacks, on which every failing check passed), on checks no other open PR fails, every one concluding `success` on the base tip in a run newer than the failure, with failure-level error annotations; also once for the newer red head of a PR still parked by its own earlier hand-off, or again for the hand-off's head after a temporary answer (at most 3 attempts per head; a lasting 4xx is final), only while its needs-human is the App's own (issue only); never a red or unknown base, an in-suite head behind a passing base, a pending bot rebase, an open `[shared-ci]` incident, or a transient, external or shared-CI triage | `issue_file` → L3, no label (own items); checked before any read; refused: the hand-off posts without an issue |
 | Prow merge-gate self-satisfaction (`automerge/automerge_self_satisfy.go`) | auto-merge sweep | `lgtm` + `approved` labels only (never a merge; Tide merges) | green, clean, soaked, non-draft PRs by `author/hive` or `role/trusted` on the default branch; no `do-not-merge/*`, `hold`, `needs-human`, 045/085, `conflicts-with-open-pr`, WIP, ADOPTERS or llm-d | `self_satisfy_approval` → L6 |
 | Level hold, self-authorization & reporter-trust releases (`pr_level_hold.go`, `automerge/self_authorization_release.go`, `reporter_trust_release.go`) | PR watcher | `hold` label add/remove | agent PRs | own items (hive-authored) — not gated |
 | Migrations & retirements (`hive_hold_migration.go`, `hive_id_label_retire.go`, `claimed_by_human_migration.go`, `origin_labels.go`) | boot, one-shot | label renames | items carrying hive labels | opted in by carrying hive labels |
@@ -515,11 +917,30 @@ and the backfill banner. `/api/status` carries the same state under
 
 The gate persists `first_seen` per repo in `/data/metrics/writeback.json`
 (`HIVE_WRITEBACK_STATE_PATH`), and records the moment a repo first answers
-2xx after 403/404s as `writable_at`. Items created before the later of the
-two are never written to unsolicited while `backfill: false`. The sweep logs
-one line — `writeback: skipped N pre-existing items on <repo> (backfill
-off)` — and the dashboard shows "hive can now write to `<repo>`; N existing
-PRs were left untouched — enable backfill to process them".
+2xx after 403/404s as `writable_at`. A 2xx with no 403/404 before it does
+not set `writable_at`: the repo was writable all along, so `first_seen` alone
+is the cut-off (a `writable_at` an older hive stamped that way is cleared at
+startup, logged as `writeback: cleared writable_at …`). Items created before
+the later of the two are never written to unsolicited while
+`backfill: false`. The sweep logs one line — `writeback: skipped N
+pre-existing items on <repo> (backfill off)` — and the dashboard shows
+"hive can now write to `<repo>`; N existing PRs were left untouched —
+enable backfill to process them".
+
+The guard keeps the hive from *starting* to write on old items. Three
+writes on an item the hive has already written to are upkeep of its own
+state, so the guard does not apply to them: the blocked repair of a
+`blocked` the hive applied (`hive-applied-block`), the park re-check note on
+a park the hive applied (`hive-applied-park`), and a stage-label move on a PR
+whose `stage/*` labels the hive applied (`hive-applied-stage`). For the last,
+the stage labeler reads the PR's timeline once the guard would hold the
+write (and again when its stage labels change, or after 30 minutes): every
+`stage/*` label it carries must have been applied last by one of the hive's
+own accounts. A stage label a person applied, or a PR with none, stays under
+the guard. Only the guard is lifted: the opt-in label, the level, a pause,
+the repo mode and `own_only` still decide the write as they would for a
+newer PR. Such a write is not counted among the pre-existing items left
+untouched.
 
 ### Duplicate-write suppression
 
@@ -527,10 +948,12 @@ Policy decides whether a kind may write to an item; the content layer under
 `writeback.dedupe` decides whether *this* write is worth making. It applies
 only to comment kinds whose body the caller handed the gate as the preview
 (`sentinel`, `needs_decision_comment`, `supersession_notice`,
+`person_takeover_notice`,
 `duplicate_fix_notice`, `reporter_trust_hold`, `contributor_adopt`,
-`claim_comment`, `gate_comment`, `welcome_comment`); `Allowed()` without a
-preview — labels, closes, hold-gate upkeep, task-list edits — stays
-policy-only. Three checks run after the policy gate allows a write:
+`claim_comment`, `gate_comment`, `welcome_comment`, `blocked_repair`);
+`Allowed()` without a preview — labels, closes, hold-gate upkeep, task-list
+edits — stays policy-only. Three checks run after the policy gate allows a
+write:
 
 | Check | Key | Suppression reason | Default |
 |---|---|---|---|
@@ -588,6 +1011,9 @@ not what it records:
   tier is the card's `stage-ready` line (hivecommons/hive#18606). A merge
   that waits on a specific step from a person (every 085 needs-decision
   entry, and a held or manual-merge 090) still posts a comment of its own.
+  The trusted-human 071 section is dropped from the card once the PR
+  leaves `stage/071-needs-author`, whatever stage it moved to, so the card
+  never says the PR is held at 071 next to a later stage's line.
   On the issue side the stage note naming the covering PR
   (`issue-pr-link`) is a section of the issue's card in quiet mode too.
 - **No "no findings" reviews.** A reviewer whose whole body is the clean
@@ -658,6 +1084,10 @@ re-post never carried information the previous comment lacked:
   cycle has its existing entry comment rewritten, with an `Updated <ts>`
   line, instead of receiving a new one. Only the hive's own comment is
   reused; a stranger's comment carrying the marker is ignored.
+  When the PR leaves `stage/085-needs-decision` the hive edits that comment
+  once more to say it is superseded and name the stage the PR is at now
+  (for example `stage/090-ready-for-human-merge`), so it no longer asks for
+  a decision that is not pending.
 - **Sentinel alert** (`<!-- hive-sentinel --> <head>`): a new push rewrites
   the hive's existing sentinel comment for the new head rather than
   stamping the PR again. The label is what blocks; one explanation per PR
@@ -759,7 +1189,7 @@ push re-arms it.
 
 | Behavior | Fires when |
 |---|---|
-| `sensitive_path` | Any changed file matches a sensitive-path glob. Two path kinds are read hunk by hunk ([#22233](https://github.com/hivecommons/hive/issues/22233)): a modified `package.json` whose changed lines are all plain entries in the top-level `scripts` block, none a lifecycle hook (`preinstall`, `install`, `postinstall`, `prepare`, `prepublish`, ...) and none fetching, installing or running remote content (`curl`, `wget`, `\| sh`, a URL or git spec, `npm install`, ...), does not fire; a dependencies, devDependencies, peerDependencies, optionalDependencies, overrides, resolutions or any other field change does. A modified `.github/workflows/*.yml` whose changed lines all sit under `jobs` (steps, `run` scripts, `if`, `needs`, timeouts) does not fire; a hunk touching `permissions`, `secrets`, `on:` triggers, `uses`/`with`, `runs-on`, `container`, `services`, `environment`, `env`, `GITHUB_ENV`/`GITHUB_PATH` or network egress does. Anything the classifier cannot read confidently stays path-granular: an added, removed or renamed file, a binary or missing patch, a truncated hunk, a hunk whose enclosing block is not visible, or any other file kind. The behavior rules below still read the same lines. |
+| `sensitive_path` | Any changed file matches a sensitive-path glob. Two path kinds are read hunk by hunk ([#22233](https://github.com/hivecommons/hive/issues/22233)): a modified `package.json` whose changed lines are all plain entries in the top-level `scripts` block, none a lifecycle hook (`preinstall`, `install`, `postinstall`, `prepare`, `prepublish`, ...) and none fetching, installing or running remote content (`curl`, `wget`, `\| sh`, a URL or git spec, `npm install`, ...), does not fire; a dependencies, devDependencies, peerDependencies, optionalDependencies, overrides, resolutions or any other field change does. A modified `.github/workflows/*.yml` whose changed lines all sit under `jobs` (steps, `run` scripts, `if`, `needs`, timeouts) does not fire, and neither do YAML comment lines (outside a risky block, without a `${{` expression) or `concurrency` blocks, top-level or `jobs.<id>.concurrency`, holding only `group` and `cancel-in-progress` and no `secrets`, `$(`, backtick or URL ([#23064](https://github.com/hivecommons/hive/issues/23064)); a hunk touching `permissions`, `secrets`, `on:` triggers, `uses`/`with`, `runs-on`, `container`, `services`, `environment`, `env`, `GITHUB_ENV`/`GITHUB_PATH` or network egress does. Anything the classifier cannot read confidently stays path-granular: an added, removed or renamed file, a binary or missing patch, a truncated hunk, a hunk whose enclosing block is not visible, or any other file kind. The behavior rules below still read the same lines. |
 | `owner_self_nomination` | The PR author adds their own login to an OWNERS/CODEOWNERS/MAINTAINERS file. |
 | `permission_escalation` | A workflow/CI file widens `permissions:` (`write-all`, `contents: write`, `id-token: write`, …), or a role/RBAC manifest grants `*`/cluster-admin. |
 | `secret_exposure` | Added lines look like credentials (PEM blocks, AWS/GitHub/Slack tokens, `password=`), or a workflow echoes/uploads `secrets.*`. |
@@ -772,8 +1202,9 @@ push re-arms it.
 |---|---|---|
 | `sentinel.enabled` | **on** when unset | `false` disables the sweep entirely. |
 | `sentinel.label` | `sentinel-alert` | Label added to untrusted flagged PRs (created red if missing). Neutral on purpose: it means "look closely", not "malicious". This configured label is also added to Hive's hold/exclude set and blocks Hive approval plus every auto-merge lane until a human removes it. |
-| `sentinel.trusted_authors_block` | `false` | When `false`, trusted author findings are notice-only: audit/dashboard record, no label, no approval/merge block. The notice is the `sentinel` section of the PR's `hive:status` card in `github.notifications.mode: quiet` (the default) and its own comment in `normal` mode. Set `true` to add the blocking label and post the alert comment for trusted authors too. |
+| `sentinel.trusted_authors_block` | `false` | When `false`, trusted author findings are notice-only: audit/dashboard record, no label, no approval/merge block. The notice is the `sentinel` section of the PR's `hive:status` card in `github.notifications.mode: quiet` (the default) and its own comment in `normal` mode. Set `true` to add the blocking label and post the alert comment for trusted authors too. A PR the hive opens to supersede an adopted contributor PR (body line `Supersedes #N (…; original commits by @login preserved).`) is judged by the adopted PR's author, not by the App: its code is that author's, so an untrusted author's flagged head gets the label on the App's PR too. A maintainer who removed the label from the adopted PR at the same head is not asked again; any later head is judged afresh. |
 | `sentinel.sensitive_paths` | shipped defaults (`sentinel.DefaultSensitivePaths`) | Glob list (same syntax as `intent.guardrail_path_patterns`; `**` crosses directories) that **replaces** the defaults when set. Defaults cover OWNERS/CODEOWNERS/MAINTAINERS, SECURITY.md, GOVERNANCE.md, `.github/workflows/**`, actions, dependabot, codeql, rulesets, CI config, Makefile/Justfile, pre-commit hooks, `policies/**`, `hive.yaml*`, `gh-wrapper*`, proxy rules, Dockerfiles, `install.sh`, dependency manifests and lockfiles, release workflows, `.env*`/key material, `deploy/**`, Terraform, Helm/k8s manifests. |
+| `project.repo_policies[].sentinel_sensitive_paths` | unset = `sentinel.sensitive_paths` | One repository's own sensitive-path list. It replaces the hive-wide list for that repository's pull requests only, stricter or looser, and a change to `sentinel.sensitive_paths` does not reach it. `[]` matches nothing. Set in hive.yaml, in Settings → Security (**Sensitive files per repository**) or with the admin MCP `sentinel.settings` `repo_sensitive_paths`; clearing it returns the repository to the hive-wide list. Like any Sentinel setting, it applies to heads Sentinel evaluates after the change. |
 | `sentinel.disabled_behaviors` | empty | Rule names from the table above to switch off. Unknown names are rejected. |
 | `sentinel.exempt_logins` | empty | GitHub logins never flagged (e.g. a release bot). Use sparingly. |
 | `sentinel.repos` | empty = all watched repos | Optional `owner/repo` allow-list. |
@@ -782,6 +1213,40 @@ push re-arms it.
 | `sentinel.auto_refine.enabled` | `false` | Opt-in automatic refinement ([#22248](https://github.com/hivecommons/hive/issues/22248)): once maintainers have released holds of the same `{path, shape}` at `min_releases` distinct heads, the pair is refined without a per-pair confirmation. Off means nothing is refined automatically and no journaled automatic refinement applies. |
 | `sentinel.auto_refine.min_releases` | `3` | N: releases at **distinct heads** required. Re-releasing one head counts once. At least `2`. |
 | `sentinel.auto_refine.max_shapes` | `5` | Hard cap on how many `{path, shape}` pairs auto-refinement may suppress at once; pairs past it wait for a maintainer's confirmation. Never above `20`. |
+
+**Branch-promotion pull requests.** Where the promotion merge lane runs
+(the self-authored sweep: `auto_merge.self_authored` on, at its ACMM level),
+a pull request an `auto_merge.promotions` rule names (its base is the rule's
+`target`, its author one of the rule's `authors`, its head ref starts with
+`head_ref_prefix`, and its head branch is in the same repository) is checked
+against GitHub when `sensitive_path` fires. The pull request is read again
+after its files were listed, and a head that moved keeps every finding. Its
+`source` branch must take changes only through a pull request (classic
+protection requiring pull request reviews without force pushes, or an
+active ruleset `pull_request` rule), its head commit's tree must equal the
+current tip tree of `source`, and the head must be that tip or one of its
+ancestors, or a single commit on the live `target` tip. When that holds, `sensitive_path` alone is not
+raised again: the log line reads `sentinel: promotion of already-reviewed
+content, tree == main at <sha>`, and a `promotion_decision` audit entry
+(`decision=sentinel-exempt`) records the head, source tip and tree. Every
+other behavior still applies (`permission_escalation`,
+`remote_code_execution`, `ci_gate_weakening`, `secret_exposure`,
+`security_policy_edit`, `test_removal`, `owner_self_nomination`): the source
+may carry such content without the sentinel having judged it, and the
+target is often the more privileged branch. An exempted head is not
+remembered as evaluated, so every pass checks it again. A `source` that only
+moved on keeps the exemption while the tip the head matched is still on it
+(one compare); a removed rule, a retarget, a `source` that no longer
+requires pull requests, or a rewritten `source` is flagged. A
+tree that differs, a head with a commit the source lacks, an unprotected
+source, or any read error leaves every finding in place. An alert label
+already on the pull request is never removed by the hive: only a person
+clears it. Where the lane does not run, nothing is exempted, so a person who
+merges the promotion by hand sees every finding. The check costs one to
+three REST calls plus the pull request re-read, and only for a pull request
+a rule names on which `sensitive_path` fired. See
+[hive-merge.md](/docs/hive/operations/automation-and-review/hive-merge#branch-promotion-pull-requests) for the
+merge side.
 
 Owners edit all of this from **Settings → Security → Suspicious Activity**;
 the dashboard writes the owner-only `/api/config/governor/security` overlay.
@@ -853,29 +1318,29 @@ comment are not red.
 
 ## Image provenance and tags
 
-Pre-built images are published by [`.github/workflows/docker.yml`](https://github.com/hivecommons/hive/blob/v5/.github/workflows/docker.yml) to `ghcr.io/hivecommons/hive` (plus `hive-contributor` and `hive-hub`) and nowhere else. The old `ghcr.io/kubestellar/*` packages are no longer mirrored and stopped updating on 2026-12-01; a spoke still pinned to them must be repointed at `ghcr.io/hivecommons/*`.
+Pre-built images are published by [`.github/workflows/docker.yml`](https://github.com/hivecommons/hive/blob/v6/.github/workflows/docker.yml) to `ghcr.io/hivecommons/hive` (plus `hive-contributor` and `hive-hub`) and nowhere else. The old `ghcr.io/kubestellar/*` packages are no longer mirrored and stopped updating on 2026-12-01; a spoke still pinned to them must be repointed at `ghcr.io/hivecommons/*`.
 
 A build of a release line publishes, in one multi-architecture manifest operation:
 
 - `ghcr.io/hivecommons/hive:<line>-latest` — the rolling tag for the current HEAD of that branch: `v4-latest` on `v4`, `v5-latest` on `v5`, `v6-latest` on `v6`;
 - `ghcr.io/hivecommons/hive:<git-short-sha>` — immutable per-commit tags;
-- that line's moving **release channel**, if it owns one — `v6` merge builds own `:candidate` and `:edge`; `v5` and `v4` are maintenance lines and publish **no** channel, only `v5-latest`/`v4-latest` and short-SHA tags ([#7721](https://github.com/hivecommons/hive/issues/7721) Phase 1). Channels are retags of the same digest; see [release-channels.md](/docs/hive/release-channels).
+- that line's moving **release channel**, if it owns one — `v6` merge builds own `:candidate`, and `v7` merge builds own `:edge`; `v5` merge builds publish **no** channel, only `v5-latest` and short-SHA tags (they stopped retagging `:candidate` with [#23194](https://github.com/hivecommons/hive/pull/23194) and writing `:latest` with [#25615](https://github.com/hivecommons/hive/pull/25615)); `v4` is a maintenance line and publishes **no** channel, only `v4-latest` and short-SHA tags ([#7721](https://github.com/hivecommons/hive/issues/7721) Phase 1). Channels are retags of the same digest; see [release-channels.md](/docs/hive/release-channels).
 
-> **`:latest` follows `v6` `:stable`.** No release line moves `:latest` on a merge build (the include-latest argument to `publish-image-tags.sh` is `false` in `docker.yml` on every line); `promote-stable.sh` on `v6` moves it together with `:stable` ([#25245](https://github.com/hivecommons/hive/issues/25245)). The cross-line ambiguity previously tracked in [#6711](https://github.com/hivecommons/hive/issues/6711) — where `:latest` alternated between lines depending on which run finished last — was first resolved by the [#7721](https://github.com/hivecommons/hive/issues/7721) Phase 1 channel remap. To follow the v5 line, use `:v5-latest`; for production, still prefer a named channel (`stable`) or a digest over `:latest`.
+> **`:latest` follows the `v6` `stable` digest.** The stable-promotion workflow moves `:stable` and `:latest` (hive, hive-contributor, hive-hub) together by digest, and it reconciles `:latest` even when `:stable` already carries that digest, so a stale `:latest` is repaired on the next hourly pass. No line's `docker.yml` writes `:latest` since [#25615](https://github.com/hivecommons/hive/pull/25615) ([#25245](https://github.com/hivecommons/hive/issues/25245)); `hive-mx:latest` is no longer written by anything (promotion does not move it) and stays frozen at its last v5 build. For production, still prefer a named channel (`stable`) or a digest over `:latest`.
 
 Channel ownership is deliberately **per-line**: without the split, every merge to one line would silently re-point another line's channel back onto its own build minutes after a deliberate promotion (`src/scripts/publish-image-tags.sh`). Two consequences follow that are easy to get backwards:
 
-- `:stable` is **not** published by a branch build at all. The separate stable-promotion workflow advances it by digest to the newest `v5` build that crossed the 24-hour line, after the [soak gate](/docs/hive/operations/stable-soak-and-promotion-policy) passes.
-- `:edge` rides `v6`, so it is an **active-development build of the next line**, not a fresher `:stable`. It is the newest build, not the most proven one.
+- `:stable` is **not** published by a branch build at all. The separate stable-promotion workflow advances it (and `:latest`) by digest to the newest `v6` build that crossed the 24-hour line, after the [soak gate](/docs/hive/operations/stable-soak-and-promotion-policy) passes.
+- `:edge` rides `v7` (v6+crux), so it is an **active-development build of the next line**, not a fresher `:stable`. It is the newest build, not the most proven one.
 
 PR and short-lived branch builds compile the image as a CI gate, but only the long-lived release lines (`v4`, `v5`, and `v6`) push tags. Before tagging, the workflow verifies its SHA is still branch HEAD, so a stale queued build cannot move a rolling tag backward.
 
-> **Note:** `v2-latest` was the rolling tag of the retired `v2` branch. Do not use it for new deployments — prefer `stable` for production, or pin a digest. (`src/docker-compose.yaml` was bumped off it in #4206; standalone image references now come from one source of truth, [`src/deploy/standalone-images.sh`](https://github.com/hivecommons/hive/blob/v5/src/deploy/standalone-images.sh).)
+> **Note:** `v2-latest` was the rolling tag of the retired `v2` branch. Do not use it for new deployments — prefer `stable` for production, or pin a digest. (`src/docker-compose.yaml` was bumped off it in #4206; standalone image references now come from one source of truth, [`src/deploy/standalone-images.sh`](https://github.com/hivecommons/hive/blob/v6/src/deploy/standalone-images.sh).)
 
 ### One source of truth for standalone assets
 
 Standalone deployment assets do not carry their own image references. They take
-them from [`src/deploy/standalone-images.sh`](https://github.com/hivecommons/hive/blob/v5/src/deploy/standalone-images.sh),
+them from [`src/deploy/standalone-images.sh`](https://github.com/hivecommons/hive/blob/v6/src/deploy/standalone-images.sh),
 which names the Hive, gateway, and auto-update-profile images in fully
 qualified form. Change a reference there rather than in an individual asset.
 
@@ -887,7 +1352,7 @@ prefix — the contract test compares the normalized forms, so the two spellings
 are equal as long as they name the same image. Digest pins are carried through
 unchanged and are checked for as well.
 
-[`src/deploy/test_standalone_image_refs.sh`](https://github.com/hivecommons/hive/blob/v5/src/deploy/test_standalone_image_refs.sh)
+[`src/deploy/test_standalone_image_refs.sh`](https://github.com/hivecommons/hive/blob/v6/src/deploy/test_standalone_image_refs.sh)
 runs in CI and fails the build when an asset stops agreeing with that file,
 when a digest pin is dropped, or when the retired `v2-latest` tag reappears. It
 already covers the Podman asset paths, so drift detection switches on by itself
@@ -942,6 +1407,7 @@ A hub-instructed upgrade is a short state machine, and both dashboards expose it
 
 - Agent cadences are evaluated from persisted state: the last-kick map lives in `/data/hive-state.json` and is honored across pod restarts — a Deployment roll does **not** re-kick every cadenced agent at boot ([#3817](https://github.com/hivecommons/hive/pull/3817)). A fresh install (no persisted state) still kicks every cadenced agent on the first eval. There is no global default interval; a zero/absent interval means the agent is never cadence-kicked.
 - Continuous mode is a generic per-mode cadence value for any configured agent: set a mode cell to `continuous`, optionally with `continuous_cooldown` (default `60s`) and `continuous_budget_pct` (default `80`); `scanner` is only a common first user, not a special case. The legacy `agents.<name>.continuous: true` bool remains a shorthand for every non-QUIET mode. Continuous uses the agent manager's existing turn-end signal — the CLI is back at its input prompt and no work marker is active — to schedule `nextKick = ended_at + cooldown`; the run loop wakes on that time (at most one early eval per 30s, backing off 1m→15m while the eval cycle keeps skipping a due agent for a dashboard pause, first-scan deferral, provider-budget gate, or upgrade drain) instead of waiting for the next cadence eval tick, and status exposes `lastKickEnd` / `idleSince` for the gap. Enabling continuous on an idle agent, including entering a mode whose cadence is `continuous`, schedules its first continuous kick after one cooldown; entering a mode where the agent is not continuous clears pending continuous kicks and status reports `continuousBlocked: "not_in_mode"`. It supersedes interval cadence while active, but only after an observed session end or idle enablement. It never types into a busy session and still respects `enabled: false`, operator/fleet-breaker pause, governor-mode `pause`/`off` (including QUIET), on-demand, non-kick channels, provider rate-limit/quota backoff, budget/provider holds, and upgrade/restart holds. The continuous budget guard stops re-kicks once the current token-budget window reaches `continuous_budget_pct` of `governor.budget.total_tokens`; normal cadence resumes until the window falls below the threshold or resets. Failed deliveries back off exponentially (capped) and `/api/status` exposes `continuous`, `continuousModes`, `continuousBlocked`, any `continuousBackoff`, and per-agent `continuousKicks` / `continuousTokens` counters. If a kicked turn never reports an end (missed pane turn-end signal), `continuous_turn_ceiling` (default `45m`, `-1` disables) presumes it over, logs `continuous turn never reported an end`, and re-arms after the cooldown rather than idling until a pod restart; a non-zero `presumedTurnEnds` in status means turn-end detection is missing for that agent. Operators set per-mode `Continuous` values in the agent settings **Cadences** form; the Governor cadence table is read-only and shows an `∞ continuous` chip in each continuous mode cell.
+- **No-progress kicks escalate instead of backing off forever** ([#22337](https://github.com/hivecommons/hive/issues/22337)). The governor's delivery backoff is capped at 30 minutes, but a model that answers the *same* prompt against the *same* head with the *same* non-progressing outcome used to be re-kicked at that cap indefinitely. The governor now keeps a bounded per-agent ring of `(prompt hash, head SHA, outcome kind)` and, after `governor.kick_no_progress.escalate_after` identical non-progressing outcomes in a row (default `3`), labels each item the stuck kick named `needs-human` with one comment naming the repeated key and outcome, and withholds an identical kick until the prompt or head changes. A new head (a PR push), a new prompt, or a progressing outcome resets the run, and a later run can escalate again. The knob defaults on; `enabled: false` (or a negative `escalate_after`) turns it off. The ring and its parked keys are held in memory, so a hive restart forgets them and a resumed loop escalates once more. The prompt hash strips the scheduler's random canary header, so two otherwise-identical kicks compare equal.
 - Manual dashboard/API kicks that rely on Hive's generated work list wait for the first governor scan after boot. Until that scan populates the scheduler snapshot, `POST /api/kick/{agent}` returns `202` with `status: "deferred"` and Hive delivers one deduplicated kick for that agent as soon as the first scan completes.
 - Kick-visibility conditions surfaced on the dashboard include `copilot-question-form`, which means the Copilot CLI asked an unattached human for clarification; Hive dismisses that form with Escape and retries delivery instead of dropping the kick.
 - The governor token budget uses a rolling window of `governor.budget.period_days` (default 7 days), with a soft warning at `governor.budget.critical_pct` (default 90%). When spend reaches the limit, kicks are suppressed for all agents except those explicitly budget-exempt.
@@ -978,7 +1444,7 @@ Every kick is typed into the agent's terminal after a `/clear`, so the whole pro
 | 302 / 302 (the [#7368](https://github.com/hivecommons/hive/issues/7368) backlog) | 100 / 50 | 63.4 KiB | 30.5 KiB (issues 11.5, PRs 6.9, merge-eligible 4.8, CI-failing ≈ 7) |
 | 302 / 302 | 40 / 20 | 47.0 KiB | 14.1 KiB |
 
-The fixed cost — the policy text and the mandatory seams — is 32.9 KiB: 52 % of the worst-case kick and ~85 % of a typical one. Lowering the caps to `40` / `20` saves nothing until a repo set has more than 40 open issues or 20 open PRs, and at most ~16 KiB (≈ 40 s of typing) at the 302-PR extreme. It would also make the merge-eligible list drain a 100-PR automerge queue in five kicks instead of two, which at a 10-minute cadence is the starvation the caps were sized against ([`docs/scale-envelope.md`](https://github.com/hivecommons/hive/blob/v5/src/docs/scale-envelope.md)). The lever that actually moves kick size is the policy itself, not the list caps.
+The fixed cost — the policy text and the mandatory seams — is 32.9 KiB: 52 % of the worst-case kick and ~85 % of a typical one. Lowering the caps to `40` / `20` saves nothing until a repo set has more than 40 open issues or 20 open PRs, and at most ~16 KiB (≈ 40 s of typing) at the 302-PR extreme. It would also make the merge-eligible list drain a 100-PR automerge queue in five kicks instead of two, which at a 10-minute cadence is the starvation the caps were sized against ([`docs/scale-envelope.md`](https://github.com/hivecommons/hive/blob/v6/src/docs/scale-envelope.md)). The lever that actually moves kick size is the policy itself, not the list caps.
 
 **Watch it rather than guess.** Each rendered kick logs one line:
 
@@ -996,6 +1462,14 @@ level=INFO msg="knowledge: injected 3900 bytes from 7 entries (skipped 3 for cap
 
 `injected_bytes` / `entries` are the rendered `# Relevant Knowledge` block; `skipped_for_cap` counts relevant facts dropped whole because they did not fit `knowledge.primer.max_bytes` (`cap_bytes`); `agents_md_bytes` and `skills_bytes` are the repository `AGENTS.md` block and the requested-skills block that share the kick. A zero line (`primed=true`, 0 entries) means priming ran and found nothing relevant — the signal that the store lacks entries for that lane's work. The line is not emitted when knowledge is disabled or there was nothing to prime, so a hive without a knowledge store does not log a zero on every kick. Read it against `src/docs/knowledge-entries.md` when deciding whether a fact belongs in `AGENTS.md` (paid on every kick) or in a scoped entry (paid only when it matches).
 
+A contributor's role guidance (a role-delegated task, or donated standby work) is primed from its one assigned issue, and the same `knowledge: injected` line names only the role. So that render also logs where its knowledge came from:
+
+```text
+level=INFO msg="role guidance knowledge: primed from issue projectbluefin/docs#12 (query=\"sidebar anchor links broken\", hits=3)" agent=scanner repo=projectbluefin/docs number=12 source=issue query="sidebar anchor links broken" hits=3 entries=3 skipped_for_cap=0 injected_bytes=812
+```
+
+`query` is the whole search: the issue's labels, its complexity tier when set, and the words of its title (never its body or its repository). `hits` is how many entries matched before the byte cap. When nothing is primed, the line says why, with `source=none`: the issue gave no title or labels to search on, or no entry matched the query. There is no fallback to general entries, so a guidance section that looks off-topic was primed from the issue; read its `query` to see which words picked those entries.
+
 **Maintainer notes in the kick.** When a maintainer has left [notes](/docs/hive/dashboard/dashboard-page-reference#maintainer-notes) on an item the kick lists, the scheduler appends one `# Maintainer notes` section — a `## owner/repo#N` block per noted item, newest note first, each capped at 1 KiB with "… and N more note(s) on the dashboard" when the rest did not fit. The notes come from the spoke's `/data/maintainer-notes.jsonl`, never from GitHub, and the section is omitted entirely when no listed item has any, so an unused feature costs no bytes.
 
 ### What consumes tokens while agents are paused
@@ -1010,10 +1484,26 @@ Spoke GitHub App installations share one core REST bucket across the scan loop a
 | Mode | Condition | Default behavior |
 | --- | --- | --- |
 | `normal` | `remaining >= github.api_reserve` | Full eval fan-out. Optional sweeps run every `governor.optional_sweep_every_n_cycles` cycles (default `1`). |
-| `conserve` | `remaining < github.api_reserve` (default `800`) | Critical paths and unstick steps (escalation, SHA hold, supersession sweep, shared-CI rerun) continue; optional advisory/recommendation/duplicate/review-thread/collector enrichment sweeps are skipped. Eval interval is multiplied by `governor.conserve_interval_multiplier` (default `2`). |
+| `conserve` | `remaining < github.api_reserve` (default `800`) | Critical paths and unstick steps (escalation, SHA hold, supersession sweep, shared-CI rerun, stale-red base refresh) continue; optional advisory/recommendation/duplicate/review-thread/collector enrichment sweeps are skipped. Eval interval is multiplied by `governor.conserve_interval_multiplier` (default `2`). |
 | `critical` | `remaining < github.api_critical` (default `250`) | Same shedding as conserve plus the unstick steps, with the eval interval stretched by `4x`. |
 
 Mode exits use hysteresis: Hive leaves conserve/critical only after quota rises above the threshold plus 100 calls or after the reset time passes. The effective interval is capped by `governor.eval_interval_max_s` (default `1800`). `/api/status` and `/api/gh-rate-limits` expose `api_budget` with the mode, remaining/limit/reset, mode `since`, `skipped_steps`, `unstick_steps` and `enrichment_steps`; the dashboard shows an API budget pill beside the GitHub rate-limit display.
+
+A sweep worker the budget mode sheds logs `governor sweep skipped for the GitHub API budget` (with `sweep`, `class` and `mode`) once per job per mode, not on every tick, and `governor sweep resumed after the GitHub API budget skip` (with `skipped_s`) when that job next runs.
+
+Both floors are on Settings → Forge App, and the admin MCP operation `github.settings` changes them too; its preview names a lower floor as widening ([admin MCP guide](/docs/hive/admin-mcp#registered-operations)). A changed floor applies when the hive rebuilds its GitHub client: a hive running as a GitHub App does that on the save (`reinit: ok` in the answer), and any other hive applies it at the next restart.
+
+**The modes react late; pacing acts early.** These modes start when few calls are left. To spread the hive's calls over the whole window instead, turn on `governor.api_budget_pacing` (off by default): it lengthens the eval and sweep intervals as soon as the current rate would use up the budget before the reset, and never shortens them. See [API budget pacing](/docs/hive/operator-reference/runtime-and-quota#api-budget-pacing).
+
+**After a restart the periodic sweeps start one at a time.** Each sweep checks the budget mode when it starts a pass. After a restart every in-memory cache is empty. If all the sweeps started in the same second, each would list every repo in full, and all of them would decide against the same budget reading. On 2026-11-06 a hosted hive with 20 repos used up its 7000-request hourly limit about five minutes after a restart. Now the merge sweep runs at once. The other sweeps make their first pass at evenly spaced points over the first five minutes, in a fixed order. A sweep with a short interval never waits longer than that interval. So a later sweep sees the budget mode the earlier passes left behind, and it can get free `304` answers for lists an earlier sweep already fetched. After the first pass, each sweep keeps its own interval.
+
+**The code scanning sweep runs only in a normal budget.** It is an optional sweep (`code_scanning`, opt-in per repo, hourly by default), so the scheduler skips it in `conserve` and `critical`, and the sweep checks the mode again before each repository. Its alert and issue listings carry no time filter, so an unchanged list is a free `304`. See [Code scanning issues](/docs/hive/code-scanning#github-api-budget).
+
+**Historical PR accounting waits for a normal budget.** The worker that reads each recently merged or closed PR's merger and reviews (for the throughput and review counts) runs only in `normal` mode. In `conserve` and `critical` it makes no GitHub calls; its queue is kept and drained once the budget is back to `normal`. The hive logs `historical PR enrichment paused for GitHub API budget` once when it pauses and `historical PR enrichment resumed` once when it starts again. This matters most after a restart: the 72-hour settle replay queues every recent merged or closed PR again. Every replayed PR still runs through the accounting as before, but the merger and reviews of a PR whose listing has not changed since they were read are answered from `/data/pr-terminal-enrichment.json` instead of GitHub; the rest cost about two calls each. The batch log line's `from_record` counts those answers. If the file is missing or unreadable, every replayed PR is read from GitHub again, as before.
+
+**Sweeps that read "everything since a time" round that time down to the hour.** A free `304` answer needs the request URL to match the one the hive fetched before, query string included. The un-park sweep's comment reads (comments from the last seven days), the closed-issue stage sweep and the review backlog split (issues closed since the last pass), the shared-CI rerun sweep (incidents closed in its lookback) and the same-component check when an agent files an issue all used to build that time from the current clock, so the URL changed on every pass and every pass was charged in full. Now the time sent to GitHub is rounded down to the hour, so every pass in the same hour asks for the same URL. The window only gets wider, by less than an hour, and each sweep still filters on its exact cutoff, so nothing is missed and no old command is answered again.
+
+**`/api/gh-rate-limits` names the sweep behind each call.** In `top_consumers`, the calls a periodic sweep makes are listed as `hive:<sweep name>` (for example `hive:issue_unpark` or `hive:closed_issue_stage`), the governor cycle's calls as `hive:eval_cycle` (its issue listing as `hive:enumerate_actionable`), the state cache's as `hive:forgestate`, the dashboard metrics as `hive:metrics_collector`, and the calls made while serving a dashboard request as `hive:dashboard_api`. A call that a sweep already tags more narrowly keeps that name. Plain `hive` is now only what none of these cover.
 
 - Recovery from a provider spending limit is automatic, via a probe. Withholding kicks also withholds the inference calls that would reveal the provider is serving again, so the hive suppresses only while the last refusal is recent and then lets a single kick through to test the gateway; the probe re-arms suppression the moment it is released, so at most one probe run flies per interval. A still-clipped key refuses the probe and suppression resumes for another interval; once the provider's window resets the probe succeeds, normal kicking resumes with no operator action, and a one-time recovery notification is sent (the entering notification is likewise sent once per clip, not once per cycle). Tune with `governor.provider_budget.probe_interval_s` (default 1800 — 30 minutes):
 
@@ -1117,4 +1607,21 @@ p95 and target with a 30-day sparkline of daily p50s; `7d`/`30d` toggles
 the window. **Repos ▾** expands a per-repo table (start→PR p50/p95,
 PR→merge p50/p95, merged in 7d, 30-day open→merge sparkline) and the
 stale-issue list. The same numbers are in `GET /api/status` under `sla`
-(fleet) and `repos[].sla`; see [api-reference.md](https://github.com/hivecommons/hive/blob/v5/src/docs/api-reference.md).
+(fleet) and `repos[].sla`; see [api-reference.md](https://github.com/hivecommons/hive/blob/v6/src/docs/api-reference.md).
+
+## Stack-carried PR recognition (`consolidator.stack_prs`)
+
+The consolidator's inbound half (hivecommons/hive#22620): each repository
+enumeration recognizes which open PRs an open stack PR carries - the stack
+head containing the constituent's head SHA (compare API, cached per stack
+head, bounded per sweep), a `Carries: #N` / `Stack: #N` body line on the
+stack PR, or the stack PR's own `Depends-on:` naming its constituents - and
+exposes the predicate (`Client.StackCarriedIn`) the governor's carried-PR
+skip rules and the runner-shutdown CI re-run read. Recognition is read-only
+GitHub traffic and needs no convention when the stack literally contains
+the constituents' commits; the body lines cover stacks assembled by
+rebase or cherry-pick, where the SHAs differ.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `consolidator.stack_prs.enabled` | `true` (unset) | Set `false` to stop recognizing stack-carried PRs (debug only: the detection is read-only). Settings → Features → Work intake & issue lifecycle → **Stack-carried PR recognition**, or the admin MCP `governor.feature_settings` field `consolidatorStackPRsEnabled`. |

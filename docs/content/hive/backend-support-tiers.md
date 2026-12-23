@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/backend-support-tiers.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/backend-support-tiers.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Agent-backend support tiers and acceptance bar
 
@@ -10,21 +10,21 @@ existing backends are the worked examples. Nothing here changes runtime
 behavior. Tracking issue:
 [#6231](https://github.com/hivecommons/hive/issues/6231).
 
-Companion docs: [docs/backend-setup.md](https://github.com/hivecommons/hive/blob/v5/docs/backend-setup.md) describes
+Companion docs: [docs/backend-setup.md](https://github.com/hivecommons/hive/blob/v6/docs/backend-setup.md) describes
 each backend after the fact; [sandbox-isolation.md](/docs/hive/security/sandbox-isolation)
 holds the per-backend confinement matrix; `config/backends.conf` is the
 implementation.
 
 ## The three tiers
 
-The 15 shell-known CLIs (`KNOWN_BACKENDS` in `config/backends.conf`) already
+The 23 shell-known CLIs (`KNOWN_BACKENDS` in `config/backends.conf`) already
 fall into three classes that are enforced in code. This document names them.
 
 | Tier | Meaning | Backends today | Enforcement point |
 | --- | --- | --- | --- |
 | **T1 - core (headless-pod)** | Runs unattended in a TTY-less pod from staged or env-injected credentials | `claude`, `litellm`, `copilot`, `codex`, `goose` | `HEADLESS_BACKENDS` in the `Justfile` (`contribute-k8s`) and `K8S_HEADLESS_BACKENDS` in `src/pkg/dashboard/api_contribute.go` |
-| **T2 - supported (confined)** | Has a confinement floor hive can wire on the contributor local path: an OS sandbox, or at least a host-state deny-list | `claude`/`litellm`, `codex`, `copilot`, `muse` (sandboxed); `opencode` (deny-listed) | `backend_perm_flag` and the `*_local_perm_flag_shell` helpers in `config/backends.conf` |
-| **T3 - experimental (unconfined)** | No confinement hive can wire; local mode refuses to launch without a per-backend opt-in, container mode is the default | `goose`, `agy`, `bob`, `pi`, `aider`, `kilo`, `omp`, `openhands`, `omnigent`, `freebuff` | `unconfined_local_perm_flag_shell` and `HIVE_<BACKEND>_DANGEROUSLY_RUN_UNCONFINED=1` (#4918) |
+| **T2 - supported (confined)** | Has a confinement floor hive can wire on the contributor local path: an OS sandbox, or at least a host-state deny-list | `claude`/`litellm`, `codex`, `copilot`, `muse` (sandboxed); `opencode` (deny-listed); `bob` (deny-listed, provisional pending live validation, see below) | `backend_perm_flag` and the `*_local_perm_flag_shell` helpers in `config/backends.conf` |
+| **T3 - experimental (unconfined)** | No confinement hive can wire; local mode refuses to launch without a per-backend opt-in, container mode is the default | `goose`, `agy`, `pi`, `aider`, `kilo`, `omp`, `openhands`, `omnigent`, `qwen` (headless-only, host), `crush` (headless-only, host), `droid` (headless-only, host), `codewhale` (headless-only, host), `kiro` (headless-only, host), `grok` (headless-only, host), `hermes` (headless-only, host), `openclaw` (headless-only, host) | `unconfined_local_perm_flag_shell` and `HIVE_<BACKEND>_DANGEROUSLY_RUN_UNCONFINED=1` (#4918) |
 
 Tier assignment is per launch path. `goose` is T1 on the pod path (it has a
 one-shot `goose run` and an env-key credential) and T3 on the local path (no
@@ -37,9 +37,7 @@ Upstream considers that CLI/headless path legacy and no longer actively
 maintained (OpenHands/OpenHands#18046), and Hive will not promote OpenHands
 beyond T3 on that surface.
 
-`omnigent` is T3 experimental (open-source meta-harness over Claude Code, Codex, Cursor, Pi, and custom agents). On the contributor local launch path, the bare CLI runs with no OS sandbox wired by Hive, so local launches refuse by default without `HIVE_OMNIGENT_DANGEROUSLY_RUN_UNCONFINED=1`. While Omnigent has its own internal policy engine and optional agent sandboxing (`enforce_sandbox`), Hive treats these as additive: Hive's API/egress proxy strictly decides and controls all GitHub writes (`POST /repos/{owner}/{repo}/pulls`, `PUT /repos/{owner}/{repo}/pulls/{n}/merge`, Git pushes), and Omnigent policies can never override or bypass Hive proxy denials. See [backend-omnigent-cli-contract.md](https://github.com/hivecommons/hive/blob/v5/src/docs/backend-omnigent-cli-contract.md).
-
-`freebuff` is T3 experimental, local path only (the free, ad-supported build of Codebuff). It is an interactive TUI with no one-shot mode, no `--model` flag and no sandbox, approval or deny-list flag, so local launches refuse by default without `HIVE_FREEBUFF_DANGEROUSLY_RUN_UNCONFINED=1`, and container and pod launches are not offered (the contributor image does not install it, and its browser sign-in has no unattended credential). Metering: Freebuff is free to the contributor and exposes no token or cost record Hive can read, so it is unmetered and should be blocked on budget-gated hives until a scanner exists.
+`omnigent` is T3 experimental (open-source meta-harness over Claude Code, Codex, Cursor, Pi, and custom agents). On the contributor local launch path, the bare CLI runs with no OS sandbox wired by Hive, so local launches refuse by default without `HIVE_OMNIGENT_DANGEROUSLY_RUN_UNCONFINED=1`. While Omnigent has its own internal policy engine and optional agent sandboxing (`enforce_sandbox`), Hive treats these as additive: Hive's API/egress proxy strictly decides and controls all GitHub writes (`POST /repos/{owner}/{repo}/pulls`, `PUT /repos/{owner}/{repo}/pulls/{n}/merge`, Git pushes), and Omnigent policies can never override or bypass Hive proxy denials. See [backend-omnigent-cli-contract.md](https://github.com/hivecommons/hive/blob/v6/src/docs/backend-omnigent-cli-contract.md).
 
 The T3 tier also bounds what an already-running OMP workbench may take as an
 external host (#8361 step 9, #6899): it is admissible only in report-only and
@@ -64,7 +62,7 @@ backend.
 Markdown jobs into Actions. It has **no T1/T2/T3 assignment**: it is not a new
 `KNOWN_BACKENDS` CLI. Engine overlap with Hive does not transfer confinement,
 authentication, or metering evidence. The
-[report-only sample](https://github.com/hivecommons/hive/blob/v5/src/deploy/gh-aw/README.md) lets an existing gh-aw repo use
+[report-only sample](https://github.com/hivecommons/hive/blob/v6/src/deploy/gh-aw/README.md) lets an existing gh-aw repo use
 Hive's deterministic classifier before engine judgment, keeping its existing
 workflows while adopting Hive for continuous fleet work.
 
@@ -91,7 +89,7 @@ the floor, T2 adds confinement, T1 adds the unattended-credential story.
 
 1. **List parity.** Add `<name>` to `KNOWN_BACKENDS`, `backend_binary`, and
    `backend_perm_flag` in `config/backends.conf`, and to `CLIBackends` in
-   `src/pkg/config/config.go`, in the same PR. The guard is
+   `src/pkg/config/backends.go`, in the same PR. The guard is
    `TestShellAndGoCLIBackendListsAgree` in
    `src/pkg/config/backend_list_parity_test.go`; a name that legitimately
    lives on one side only goes in `cliBackendExceptions` with a reason, and
@@ -118,7 +116,7 @@ the floor, T2 adds confinement, T1 adds the unattended-credential story.
    the CLI can authenticate; if the binary exits 0 with no credential at all,
    probe the credential instead (the `codex_is_authenticated` pattern).
 5. **Documentation.** A row in the CLI backends table of
-   [docs/backend-setup.md](https://github.com/hivecommons/hive/blob/v5/docs/backend-setup.md), a row in the
+   [docs/backend-setup.md](https://github.com/hivecommons/hive/blob/v6/docs/backend-setup.md), a row in the
    [per-backend confinement matrix](/docs/hive/security/sandbox-isolation#per-backend-confinement-on-the-contributor-local-path),
    and the `AGENT_BACKEND` row in [contributor-relay.md](/docs/hive/contributor-relay),
    at the same level of detail as the neighbouring rows: auth mechanism,
@@ -165,7 +163,7 @@ sandbox, no deny-list, and no unattended-credential story still lands here.
      `CLAUDE_HOST_DENY_TOOLS` (privilege escalation plus the boot/deployment
      tools named in #4918), with a `HIVE_<NAME>_DANGEROUSLY_ALLOW_HOST_STATE`
      opt-out. `TestOpencodeLocalModeDeniesHostStateCommands` and
-     `TestShellAndGoDenyListsAgree` (`src/pkg/agent/host_state_deny_test.go`)
+     `TestShellAndGoDenyListsAgree` (`src/crux/agent/host_state_deny_test.go`)
      are the templates. The local-mode banner must not call a deny-listed
      backend "confined" (`TestLocalModeBannerNeverCallsOpencodeConfined`).
 
@@ -186,12 +184,12 @@ sandbox, no deny-list, and no unattended-credential story still lands here.
     the preflight still refuses them because their OAuth state directories
     are unverified in a pod, and `agy`, `opencode`, `kilo`, and `muse` are kept
     out of the allowlist until their credentials are verified in a fresh pod (see
-    [Backends excluded from the headless K8s allowlist](https://github.com/hivecommons/hive/blob/v5/docs/backend-setup.md#backends-excluded-from-the-headless-k8s-allowlist)).
+    [Backends excluded from the headless K8s allowlist](https://github.com/hivecommons/hive/blob/v6/docs/backend-setup.md#backends-excluded-from-the-headless-k8s-allowlist)).
 12. **Allowlist touchpoints.** Update all three together: `HEADLESS_BACKENDS`
     in the `Justfile`, `K8S_HEADLESS_BACKENDS` in
     `src/pkg/dashboard/api_contribute.go` (the `/contribute` page), and the
     excluded-backends section of `docs/backend-setup.md`. Consider adding a
-    lane to the [backend smoke](https://github.com/hivecommons/hive/blob/v5/src/docs/backend-smoke.md) when a credential can exist
+    lane to the [backend smoke](https://github.com/hivecommons/hive/blob/v6/src/docs/backend-smoke.md) when a credential can exist
     in CI.
 
 ## Tier movement
@@ -210,7 +208,7 @@ The three tiers above are the CLI-agent acceptance bar (`KNOWN_BACKENDS`) and do
 not apply to the OTHER on-ramp: OpenAI-compatible model gateways (`vllm`,
 `llm-d`, `litellm`, `watsonx`, and named Model Gateways such as `openrouter` or
 a self-hosted `kind: custom` endpoint — see
-[docs/inference-backends.md](https://github.com/hivecommons/hive/blob/v5/docs/inference-backends.md)). A gateway is
+[docs/inference-backends.md](https://github.com/hivecommons/hive/blob/v6/docs/inference-backends.md)). A gateway is
 not an agent binary; it is a routing target that the built-in Anthropic-to-
 OpenAI translator (`pkg/proxy/anthropic_translate.go`, "inference translation
 server") calls on behalf of the Claude CLI running in bare mode. That
@@ -227,7 +225,7 @@ symptom: [#6489](https://github.com/hivecommons/hive/issues/6489).
 | Model inference (chat) | **Guaranteed** | The whole point of the path: `forwardToInference` translates the Anthropic Messages request to OpenAI Chat Completions, forwards it to `route.Endpoint` + `/v1/chat/completions`, and translates the response (or SSE stream) back. This is what the hermetic canary in `pkg/proxy/gateway_path_canary_test.go` asserts. |
 | Model picker / model discovery | **Guaranteed, with unverified fallback** | Hive probes `GET /v1/models` on the gateway (`pkg/dashboard/gateways.go`), with bearer auth when a key is configured. If discovery fails, the dashboard falls back to a static or configured model list and marks entries unverified (`docs/inference-backends.md#model-discovery`) — the picker never simply goes empty, but an unverified entry is not proof the model is reachable. |
 | Login flow | **Not applicable — no CLI-style login exists** | Gateway auth is `api_key_env` / `api_key_file` (or, for `watsonx`, an IBM Cloud API key exchanged for a short-lived IAM bearer, `pkg/watsonx`) resolved from `config.GatewayConfig.ResolveAPIKey`. There is no device-flow or interactive `/login` button for a gateway backend the way there is for `copilot`/`claude` — the operator configures the key once in **Governor Config → Model Gateways** or YAML, and a stale/missing key surfaces as a `401` from the gateway itself, not as a login prompt. |
-| Token metering | **Guaranteed for the translator path itself; per-kind claim otherwise** | `InferenceSink` (`pkg/tokens/inference_sink.go`) records usage from the OpenAI usage block on every translator response regardless of which gateway kind served it — `vllm`, `llm-d`, `litellm`, `watsonx`, and any named `custom` gateway all flow through the same `forwardToInference` call and the same sink, so the sniff genuinely covers the translator path, not just the two backends historically named in [docs/token-tracking.md](https://github.com/hivecommons/hive/blob/v5/src/docs/token-tracking.md). The gap is upstream of the sink: a gateway that never emits an OpenAI `usage` block on its response (some third-party proxies omit it, especially on non-streaming errors) yields zero recorded tokens for that call — see `docs/token-tracking.md`'s "zero consumed" diagnostics table for how that failure is surfaced instead of silently invoicing nothing. Budget-gated hives should treat a newly-added named gateway as unmetered until a real response with usage is observed. |
+| Token metering | **Guaranteed for the translator path itself; per-kind claim otherwise** | `InferenceSink` (`pkg/tokens/inference_sink.go`) records usage from the OpenAI usage block on every translator response regardless of which gateway kind served it — `vllm`, `llm-d`, `litellm`, `watsonx`, and any named `custom` gateway all flow through the same `forwardToInference` call and the same sink, so the sniff genuinely covers the translator path, not just the two backends historically named in [docs/token-tracking.md](https://github.com/hivecommons/hive/blob/v6/src/docs/token-tracking.md). The gap is upstream of the sink: a gateway that never emits an OpenAI `usage` block on its response (some third-party proxies omit it, especially on non-streaming errors) yields zero recorded tokens for that call — see `docs/token-tracking.md`'s "zero consumed" diagnostics table for how that failure is surfaced instead of silently invoicing nothing. Budget-gated hives should treat a newly-added named gateway as unmetered until a real response with usage is observed. |
 | Terminal access | **Guaranteed** | Terminal handoff (`pkg/dashboard/terminal_handoff.go`) requires a non-empty `terminalassert.SigningKey()` plus a configured hive ID (`canMintTerminalAssertion`). `SigningKey()` resolves, in order: `HIVE_TERMINAL_KEY` (hub-injected), a self-derived key from `HIVE_HUB_SECRET` + `HIVE_ID`, or — since [#6489](https://github.com/hivecommons/hive/issues/6489) — a persisted per-instance key a standalone/compose spoke auto-provisions with `crypto/rand` under `/data/.hive/terminal-key` (override the directory with `HIVE_TERMINAL_KEY_DIR`); a hub-provisioned hive always resolves through one of the first two lanes and never touches the fallback file. This is independent of the gateway path itself (terminal access never touches the translator). One caveat: on a read-only `/data` mount the fallback key cannot persist, so it degrades to the pre-#6489 static allowlist rather than the signed path (safety-preserving, not a hard failure). |
 
 ### What a gateway smoke check must prove
@@ -269,7 +267,7 @@ backends. This section records the decision
 gap analyses:
 
 - Claude Managed Agents:
-  [backend-gap-claude-managed-agents.md](https://github.com/hivecommons/hive/blob/v5/src/docs/backend-gap-claude-managed-agents.md)
+  [backend-gap-claude-managed-agents.md](https://github.com/hivecommons/hive/blob/v6/src/docs/backend-gap-claude-managed-agents.md)
   ([#14106](https://github.com/hivecommons/hive/issues/14106)).
 - OpenAI Agents API: the note proposed in
   [#14130](https://github.com/hivecommons/hive/pull/14130)
@@ -287,7 +285,7 @@ Neither existing on-ramp fits a hosted runtime:
 
 What does fit is the `pkg/extwork` external-host contract that Flue, OMP and
 vibe-kanban already use (see
-[design/external-workflow-admission.md](https://github.com/hivecommons/hive/blob/v5/src/docs/design/external-workflow-admission.md)):
+[design/external-workflow-admission.md](https://github.com/hivecommons/hive/blob/v6/src/docs/design/external-workflow-admission.md)):
 start keyed by execution key, observe by status, cancel, and a receipt fetched
 by artifact path and checked against a declared digest. So a hosted runtime
 gets its own tier, **hosted execution**. It has no T1/T2/T3 assignment and is
@@ -507,12 +505,122 @@ exists. This ties directly to the ccusage sourcing RFC
 ccusage for the nine covered CLI backends, tier assignment should prefer that
 shared parser over adding one-off scanners.
 
+## Advisor lane
+
+The advisor lane ([design](/docs/hive/design/advisor-lane), epic
+[#9638](https://github.com/hivecommons/hive/issues/9638)) has a second model
+review each agent's finished turn and speak up; it never acts. Hive registers
+one turn-end hook per backend at launch, so advisor support is per backend.
+Enabling the advisor for an agent on a backend without support is not an error:
+the agent launches normally and the dashboard Settings view, the agent page and
+`GET /api/advisor/records?agent=` report the advisor as *not active on this
+backend* for it, with no records produced.
+
+"Synchronous" means the hook holds the turn until the verdict (or the advisor
+timeout) arrives, so an interjection reaches the model before it continues.
+Every supported backend records the same fields: one record per review,
+including a skipped review, carrying agent, turn reference, advisor model, reasoning effort,
+severity, text, whether it interjected, delivery mode, tokens, cost and skip
+reason. Those records feed the agent page, the aggregated advisor spend beside
+agent spend, and the `advisor_records` admin MCP tool.
+
+| Backend | Advisor supported? | Synchronous? | What is recorded |
+| --- | --- | --- | --- |
+| `claude` | Yes: `Stop` hook in the launch settings JSON (phase 1, [#9722](https://github.com/hivecommons/hive/issues/9722)) | Yes | Full record; the turn reference is the Claude Code session id |
+| `omp` | Yes: `session_stop` extension passed with `--extension`, plus a roles overlay passed with `--config` (phase 2, [#9723](https://github.com/hivecommons/hive/issues/9723)) | Yes | Full record |
+| `copilot` | Yes: `agentStop` hook under `COPILOT_HOME` (phase 3, [#9724](https://github.com/hivecommons/hive/issues/9724)) | Yes; the CLI force-ends a turn after 8 consecutive blocks, so the block limit must stay below 8 | Full record |
+| `codex` | Yes: `Stop` hook enabled with `-c features.hooks=true` (phase 3, [#9724](https://github.com/hivecommons/hive/issues/9724)) | Yes | Full record |
+| `goose` | No | n/a | Nothing; reported not active |
+| `pi` | No | n/a | Nothing; reported not active |
+| `bob` | No | n/a | Nothing; reported not active |
+| `aider` | No | n/a | Nothing; reported not active |
+| `gemini` | No | n/a | Nothing; reported not active |
+| `agy` | No | n/a | Nothing; reported not active |
+| `cline` | No | n/a | Nothing; reported not active |
+| `opencode` | No | n/a | Nothing; reported not active |
+| `kilo` | No | n/a | Nothing; reported not active |
+| `muse` | No | n/a | Nothing; reported not active |
+| `openhands` | No | n/a | Nothing; reported not active |
+| `omnigent` | No | n/a | Nothing; reported not active |
+| `qwen` | No | n/a | Nothing; reported not active |
+| `crush` | No | n/a | Nothing; reported not active |
+| `droid` | No | n/a | Nothing; reported not active |
+| `codewhale` | No | n/a | Nothing; reported not active |
+| `kiro` | No | n/a | Nothing; reported not active |
+| `grok` | No | n/a | Nothing; reported not active |
+| `hermes` | No | n/a | Nothing; reported not active |
+| `openclaw` | No | n/a | Nothing; reported not active |
+| `vllm` | No: inference backend, no turn-end hook | n/a | Nothing; reported not active |
+| `llm-d` | No: inference backend, no turn-end hook | n/a | Nothing; reported not active |
+| `litellm` | No: inference backend, no turn-end hook | n/a | Nothing; reported not active |
+| `watsonx` | No: inference backend, no turn-end hook | n/a | Nothing; reported not active |
+
+A backend moves into a "Yes" row only with an adapter that answers the hook in
+the backend's own format and a test that the launch carries it.
+
+## Repeated-failure check
+
+The repeated-failure check ([#14550](https://github.com/hivecommons/hive/issues/14550))
+records each shell command an agent runs and notes on the agent's dashboard row
+when the same command keeps failing the same way. It never pauses the agent and
+is off by default (`repeat_failure.enabled`, see
+[Agent-runtime blocks](https://github.com/hivecommons/hive/blob/v6/src/docs/operator-reference.md#agent-runtime-blocks-configagentruntimeconfig)).
+Hive needs a way to see each backend's commands, so support is per backend.
+
+A backend is **covered** only when a committed, re-runnable harness made its
+real CLI produce a correct command record, and the evidence includes the CLI's
+own `--version` output. Hand-written test data does not count. Every other
+backend is **not covered**: with the check on, its agent rows say
+"repeat-failure check not available for this backend". The shell-activity
+signal is what the "not receiving data" safeguard watches for a covered
+backend, or "safeguard unavailable" where the backend has none.
+
+This table is generated from the code table in
+`src/crux/agent/repeat_failure_coverage.go`;
+`TestRepeatFailureCoverageDocsMatchCode` fails when a backend is missing or a
+row here differs from the code.
+
+| Backend | Route | Status | Evidence | Shell-activity signal | Follow-up issue |
+| --- | --- | --- | --- | --- | --- |
+| `claude` | BASH_ENV (neutral), unwraps `eval '…'` | Not covered: BASH_ENV route installed while the check is on, but no committed real-run harness evidence yet (C4) | None | n/a | [#14559](https://github.com/hivecommons/hive/issues/14559) |
+| `copilot` | Hive reads `events.jsonl`: shell `tool.execution_complete` (`shellExecution.exitCode`) | Covered | real-run `events.jsonl` (`record.sh`), `copilot --version`: GitHub Copilot CLI 1.0.91 | shell `tool.execution_start` / `tool.execution_complete` | — |
+| `goose` | BASH_ENV (neutral) | Not covered: BASH_ENV route installed while the check is on, but no committed real-run harness evidence yet (C4) | None | n/a | [#14559](https://github.com/hivecommons/hive/issues/14559) |
+| `codex` | BASH_ENV (neutral), one record across `exec /bin/bash -c` | Not covered: BASH_ENV route installed while the check is on, but no committed real-run harness evidence yet (C4) | None | n/a | [#14559](https://github.com/hivecommons/hive/issues/14559) |
+| `pi` | BASH_ENV (neutral) | Not covered: BASH_ENV route installed while the check is on, but no committed real-run harness evidence yet (C4) | None | n/a | [#14559](https://github.com/hivecommons/hive/issues/14559) |
+| `bob` | BASH_ENV (neutral) with `SHELL=/bin/bash` (documented shell change: dash → bash) | Not covered: BASH_ENV route installed while the check is on, but no committed real-run harness evidence yet (C4) | None | n/a | [#14559](https://github.com/hivecommons/hive/issues/14559) |
+| `aider` | guarded `~/.bashrc` line (`aider_bashrc`) sourcing the BASH_ENV script, Hive-managed homes only, with `SHELL=/bin/bash`; the no-tty `/bin/sh -c` path reads no rc file and is not covered | Not covered: interactive `$SHELL -i -c` ignores BASH_ENV; `aider_bashrc` route installed while the check is on, but no committed real-run harness evidence yet (C4) | None | n/a | [#14559](https://github.com/hivecommons/hive/issues/14559) |
+| `gemini` | BASH_ENV (neutral), unwraps the `{ …; }; __code=$?` wrapper | Not covered: BASH_ENV route installed while the check is on, but no committed real-run harness evidence yet (C4) | None | n/a | [#14559](https://github.com/hivecommons/hive/issues/14559) |
+| `agy` | `agy-turn` `run_command` steps (headless launch only; the TUI launch has none) | Not covered: route built, but no committed real-run harness evidence yet (C4): agy 1.4.0 needs a Google login no harness can provide (tried 2026-10-27: `authentication required`) and takes no stub model provider | None | n/a | [#14559](https://github.com/hivecommons/hive/issues/14559) |
+| `cline` | none yet; planned: `cline-turn` command-result records | Not covered: `cline-turn` is not wired to the repeat-failure recorder and has no committed real-run harness evidence (C4) | None | n/a | [#14559](https://github.com/hivecommons/hive/issues/14559) |
+| `opencode` | BASH_ENV (neutral) with `SHELL=/bin/bash` | Not covered: BASH_ENV route installed while the check is on, but no committed real-run harness evidence yet (C4) | None | n/a | [#14559](https://github.com/hivecommons/hive/issues/14559) |
+| `kilo` | BASH_ENV (neutral) with `SHELL=/bin/bash` | Not covered: BASH_ENV route installed while the check is on, but no committed real-run harness evidence yet (C4) | None | n/a | [#14559](https://github.com/hivecommons/hive/issues/14559) |
+| `muse` | Hive reads the session logs (`$XDG_DATA_HOME/muse/sessions/*/*/*/*/session.jsonl`): `bash` call in `assistant_tool_calls_committed`, `exit_code` in its `tool_result_batch_committed` result | Covered | real-run `session.jsonl` (`run.sh`, stub provider), `muse --version`: Muse Code 1.4.1 (1.4.1-R4503.1) | `bash` `assistant_tool_calls_committed` / `tool_result_batch_committed` | — |
+| `omp` | Hive-owned `tool_result` extension (`--extension`), `details.exitCode` | Covered | stub-provider harness `run.sh`, `omp --version`: omp/18.13.1 | safeguard unavailable | — |
+| `openhands` | Hive reads the saved conversation events (`~/.openhands/conversations/*/events`): `terminal` `ObservationEvent` (`observation.exit_code`) | Covered | real-run saved events (`run.sh`, stub provider), `openhands --version`: OpenHands CLI 1.16.0 | `terminal` `ActionEvent` / `ObservationEvent` | — |
+| `omnigent` | none yet; planned: tool-call policy checkpoint (`ALLOW`/`DENY` verdicts) or saved session events | Not covered: meta-harness driving Claude Code, Codex or Pi through its own policy engine; commands never reach the BASH_ENV route and the backend-specific route is not built yet | None | n/a | [#14559](https://github.com/hivecommons/hive/issues/14559) |
+| `qwen` | none yet; planned: headless turn records | Not covered: headless-only backend with no committed real-run harness evidence yet (C4) | None | n/a | [#14559](https://github.com/hivecommons/hive/issues/14559) |
+| `crush` | none yet; planned: headless turn records | Not covered: headless-only backend with no committed real-run harness evidence yet (C4) | None | n/a | [#14559](https://github.com/hivecommons/hive/issues/14559) |
+| `droid` | none yet; planned: headless turn records | Not covered: headless-only backend with no committed real-run harness evidence yet (C4) | None | n/a | [#14559](https://github.com/hivecommons/hive/issues/14559) |
+| `codewhale` | none yet; planned: headless turn records | Not covered: headless-only backend with no committed real-run harness evidence yet (C4) | None | n/a | [#14559](https://github.com/hivecommons/hive/issues/14559) |
+| `kiro` | none yet; planned: headless turn records | Not covered: headless-only backend with no committed real-run harness evidence yet (C4) | None | n/a | [#14559](https://github.com/hivecommons/hive/issues/14559) |
+| `grok` | none yet; planned: headless turn records | Not covered: headless-only backend with no committed real-run harness evidence yet (C4) | None | n/a | [#14559](https://github.com/hivecommons/hive/issues/14559) |
+| `hermes` | none yet; planned: headless turn records | Not covered: headless-only backend with no committed real-run harness evidence yet (C4) | None | n/a | [#14559](https://github.com/hivecommons/hive/issues/14559) |
+| `openclaw` | none yet; planned: headless turn records | Not covered: headless-only backend with no committed real-run harness evidence yet (C4) | None | n/a | [#14559](https://github.com/hivecommons/hive/issues/14559) |
+| `vllm` | follows `claude` (drives Claude Code) | Not covered: follows `claude`, which is not covered | None | n/a | [#14559](https://github.com/hivecommons/hive/issues/14559) |
+| `llm-d` | follows `claude` (drives Claude Code) | Not covered: follows `claude`, which is not covered | None | n/a | [#14559](https://github.com/hivecommons/hive/issues/14559) |
+| `litellm` | follows `claude` (drives Claude Code) | Not covered: follows `claude`, which is not covered | None | n/a | [#14559](https://github.com/hivecommons/hive/issues/14559) |
+| `watsonx` | follows `claude` (drives Claude Code) | Not covered: follows `claude`, which is not covered | None | n/a | [#14559](https://github.com/hivecommons/hive/issues/14559) |
+
+The BASH_ENV route is described in
+[the shell route](/docs/hive/agent-configuration#repeat-failure-check-the-shell-route-repeat_failure).
+A backend moves to "Covered" only together with its committed harness evidence.
+
 ## Deprecation path
 
 A backend can be demoted or removed when its upstream CLI breaks Hive's contract
 and no maintainer or community owner repairs it within the grace period.
 
-1. **Detection.** The scheduled [backend smoke](https://github.com/hivecommons/hive/blob/v5/src/docs/backend-smoke.md) workflow is the
+1. **Detection.** The scheduled [backend smoke](https://github.com/hivecommons/hive/blob/v6/src/docs/backend-smoke.md) workflow is the
    primary canary. Its `latest` lane detects incoming vendor drift before Hive's
    pinned image moves; its `pinned` lane detects breakage in the contributor
    image operators already use. Matrix/list-parity tests catch repository-local
@@ -545,7 +653,7 @@ PR [#6379](https://github.com/hivecommons/hive/pull/6379) (Muse Code, carrying
 forward [#6222](https://github.com/hivecommons/hive/pull/6222)) is now recorded
 retroactively as **local path T2** and **pod path not T1**. The merged diff added
 `muse` to `KNOWN_BACKENDS` and `backend_perm_flag` in `config/backends.conf`, to
-`CLIBackends` in `src/pkg/config/config.go`, and to the local posture matrix as
+`CLIBackends` in `src/pkg/config/backends.go`, and to the local posture matrix as
 `postureSandboxed` in
 `src/pkg/dashboard/contribute_local_mode_backend_matrix_test.go`. Its local
 path is T2 because `muse_local_perm_flag_shell` keeps Muse Code's own OS
@@ -563,3 +671,42 @@ verified. The images pin Muse Code by `MUSE_VERSION` and per-architecture
 scanners/sinks for Claude, Copilot, Bob, and inference proxy usage, but no Muse
 scanner, so budget-gated hives must treat Muse as unmetered or blocked until a
 scanner/sink is added.
+
+## Bob and the T2 bar
+
+Bob is **T2 (provisional, pending live validation by the App Connect team)**
+(#24445): every row except 9b below is met. The local deny-list is built and
+unit tested, but it has not been run against a live Bob session, and this
+page does not claim live verification. A failing bypass case in the validation
+kit drops Bob back to T3.
+
+Bob is not sandboxed: no OS sandbox is documented in Bob Shell. The T2 claim is
+the *deny-listed* form of criterion 9. The local launch writes the host-state
+denials into the workspace `.bob/settings.json` (`deniedCommands`) and a
+`PreToolUse` hook, `hive-bob-guard`, that parses the command so `bash -c`,
+`xargs`, chains and env prefixes do not slip past a prefix match. It fails
+closed, shares its code with the hub path
+([restricting a Bob agent](/docs/hive/bob-agent-restrictions)), and the local-mode
+banner says "denylisted", not "confined". Operator state is not touched: the
+files are written into the agent's work directories, not `~/.bob`.
+
+| # | Criterion | Status | Evidence |
+| --- | --- | --- | --- |
+| 1 | List parity | Met | `bob` is in `KNOWN_BACKENDS`, `backend_binary`, `backend_perm_flag` and `CLIBackends` |
+| 2 | Declared local posture | Met | `localBackendPostures["bob"] = postureDenylisted` |
+| 3 | Flag-honoring proof | Met on Bob 1.0.6, unproven on 2.x | `bob --approval-mode bogus -p hi` exits 1 with `Choices: "default", "auto_edit", "yolo"`, and `--auth-method bogus` exits 1 (run on 1.0.6 while writing this change). The 2.x `chat --auto-approve` form is probed by `scripts/bob-guard-validate.sh` |
+| 4 | Honest credential detection | Met | `detect_cli` probes the credential the entrypoint itself requires (`BOB_API_KEY`, or the 1.x `BOBSHELL_API_KEY` alias) instead of `bob --version`, which exits 0 with no key; pinned by `TestDetectCliBobRefusesBareVersionProbe` |
+| 5 | Documentation rows | Met | backend-setup, sandbox-isolation matrix and contributor-relay rows updated |
+| 6 | Pinned install | Met | the `bobshell` layer in `src/Dockerfile.contributor` and `src/Dockerfile` |
+| 7 | Changelog fragment | Met | `changelog.d/added-24445-bob-local-deny-guard.md` |
+| 8 | Refusal gate | Replaced | Bob no longer needs one; it left `unconfined_local_backend_env_var` |
+| 9 | Deny-listed floor wired and tested | Wired and unit tested; live behavior unverified | `bob_local_guard_install`, `src/crux/bobguard` tests, `TestBobLocal*` matrix tests, the lists-agree test, and `HIVE_BOB_DANGEROUSLY_ALLOW_HOST_STATE` as the opt-out |
+| 9b | Live proof that a denied command is refused | **Not done** | needs a Bob session and API key; run [the validation kit](/docs/hive/bob-guard-validation) |
+
+Criterion 4 was the last code-scoped gap: `detect_cli` now probes the
+credential, not just `bob --version`, so the provisional T2 label above is
+applied while row 9b stays open for the App Connect team.
+
+Unknowns the kit settles: whether Bob honors the workspace `.bob/` hook and
+`deniedCommands`, whether launching below the root still loads it, and what
+folder trust does (a folder marked untrusted silently skips workspace hooks).

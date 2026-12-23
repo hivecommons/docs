@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/research/preregistration-2026-10.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/research/preregistration-2026-10.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Pre-registration: does Hive improve outcomes, and at what cost? (2026-10)
 
@@ -8,7 +8,7 @@ Amendments go in a new, dated file in this directory that references this one.
 **Registered by:** Andy Anderson (Hive owner/operator).
 **Collaborators:** Tamar Eilam, Fabio Oliveira (IBM Research).
 **Tracking:** RFC hivecommons/hive#12062 and its child issues.
-**Run plans (navigation only, not amendments):** [`ablation-plan-2026-10.md`](https://github.com/hivecommons/hive/blob/v5/src/docs/research/ablation-plan-2026-10.md) for §Experimental arms.
+**Run plans (navigation only, not amendments):** [`ablation-plan-2026-10.md`](https://github.com/hivecommons/hive/blob/v6/src/docs/research/ablation-plan-2026-10.md) for §Experimental arms.
 
 ## Why pre-register
 

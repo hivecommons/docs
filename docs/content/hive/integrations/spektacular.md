@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/integrations/spektacular.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/integrations/spektacular.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Spektacular and Project Inception
 
@@ -20,7 +20,35 @@ A **lease** records temporary ownership of one workflow stage. An **artifact** i
 
 Run triage admits a `spec`-classified issue into a long-running run when Spektacular support is enabled (Inception approval was a second admission path until the inception API was retired). The stage runner is installed at boot only when that same config flag is true (`src/cmd/hive/spektacularwire.go:19`).
 
-Spektacular owns artifact state; Hive owns the workflow lease. Hive polls Spektacular for `spec` and `plan` artifacts, advances leases on final documents, and imports final plan tasks into Hive's planner (`src/pkg/spektacular/adapter.go:97`). The dashboard side stays decoupled through the stage lease interface and `SetStageRunner` (`src/pkg/dashboard/stage_leases.go:87`).
+Spektacular owns artifact state; Hive owns the workflow lease. Hive polls Spektacular for `spec` and `plan` artifacts, advances leases on final documents, and imports final plan tasks into Hive's planner (`src/pkg/planengine/adapter.go:114`). The dashboard side stays decoupled through the stage lease interface and `SetStageRunner` (`src/pkg/dashboard/stage_leases.go:87`).
+
+## Selecting an engine
+
+Which planning engine observes those stages is named by `runs.engine`
+(ADR-0021). Unset means `spektacular`, which is the CLI contract described
+below, so existing `runs.spektacular` configs need no edit:
+
+```yaml
+runs:
+  engine: spektacular        # default; the name of a registered engine
+  spektacular:
+    enabled: true
+```
+
+- Each engine reads its own `runs.<engine>` block; the `spektacular` engine is
+  built from `runs.spektacular.binary` (`src/pkg/spektacular/register.go:17`),
+  and the selected engine's `enabled` switch still gates the runner
+  (`src/cmd/hive/spektacularwire.go:56`).
+- An unknown name fails config validation rather than silently falling back:
+  `ValidateEngine` rejects any name no engine registered
+  (`src/pkg/config/runs_config.go:201`). If an unregistered name does reach
+  boot, Hive installs no stage runner at all
+  (`src/cmd/hive/spektacularwire.go:56`).
+- Receipts, stage status and imported epics name the engine that produced
+  them, so mixed-engine history stays auditable.
+
+Adding an engine is a Go change, not a config one: see [Writing a planning
+engine](/docs/hive/operations/automation-and-review/spektacular-stage-runner#writing-a-planning-engine).
 
 ## Interface
 
@@ -95,30 +123,31 @@ Final-plan task list: the same report's `plan.tasks`, mapped to `Plan`/`PlanTask
 
    Put these in the Hive configuration described above. These fields are `SpektacularConfig` and default off (`src/pkg/config/runs_config.go:137`); restart Hive to install the runner.
 2. Ensure the binary prints the `status <name> --format json` report above and serves `plan file read <name> plan`; the per-kind `spec status` / `plan status` verbs were removed upstream in 0.25.0.
-3. Use the bare artifact name as the CLI address. Hive normalizes `<name>.md` and `<name>/plan.md` to `<name>` with `ArtifactKey` (`src/pkg/spektacular/runner.go`).
+3. Use the bare artifact name as the CLI address. Hive normalizes `<name>.md` and `<name>/plan.md` to `<name>` with `ArtifactKey` (`src/pkg/spektacular/runner.go:65`).
 4. Let Hive own stage leases. `RunStageLeaseAccessor` lists pending stages as work items when `run_stages: true` is enabled (`src/pkg/worksource/run_stage.go:37`).
 5. Let Hive import final plan tasks. `ImportRunPlan` admits exported tasks as a draft Hive plan; implement work is listed only after approval (`src/pkg/dashboard/stage_leases.go:485`).
 
 ## Example flow
 
-1. Run triage classifies an issue as `spec`; when Spektacular is enabled, Hive admits it as a `spec` run (see [Runs](https://github.com/hivecommons/hive/blob/v5/src/docs/runs.md)).
+1. Run triage classifies an issue as `spec`; when Spektacular is enabled, Hive admits it as a `spec` run (see [Runs](https://github.com/hivecommons/hive/blob/v6/src/docs/runs.md)).
 2. The runner polls `spektacular status <name> --format json` until the spec is final (`Runner.Status`).
-3. Hive writes a stage receipt and advances the lease to `plan` (`src/pkg/spektacular/adapter.go:97`).
+3. Hive writes a stage receipt and advances the lease to `plan` (`src/pkg/planengine/adapter.go:114`).
 4. The runner polls the same report for the plan; on final it imports the plan's tasks (`Runner.ExportPlanWithFallback`).
 5. Hive exposes implement work as run-stage items after plan approval (`src/pkg/worksource/run_stage.go:62`).
 
 ## Testing
 
-Use `pkg/spektacular/testdata/spektacular-fake/spektacular`, which implements the CLI scenarios documented by the runner page. Tests cover no direct file access, status parsing (including recorded output of the pinned release in `status_recorded_test.go`), stale/final transitions, retries/escalations, the plan document fallback, the single-install pin guard (`pin_test.go`), and dashboard lease integration (`src/pkg/spektacular/adapter_test.go`, `src/pkg/dashboard/spektacular_runner_test.go`).
+Use `pkg/spektacular/testdata/spektacular-fake/spektacular`, which implements the CLI scenarios documented by the runner page. Tests cover no direct file access, status parsing (including recorded output of the pinned release in `status_recorded_test.go`), stale/final transitions, retries/escalations, the plan document fallback, the single-install pin guard (`pin_test.go`), and dashboard lease integration (`src/docs/spektacular.md:277`, `src/pkg/planengine/adapter_test.go:128`, `src/pkg/dashboard/spektacular_runner_test.go:153`).
 
 ## Operational notes
 
 - Auth and secrets: Hive invokes a local binary; any Spektacular backend credentials belong to that tool's own environment, not to Hive's dashboard token.
 - Rate limits: tune `poll_interval_s`; every active `spec` or `plan` stage is polled at that cadence (`src/pkg/config/runs_config.go:145`).
-- Failure modes: missing artifacts become typed not-found errors; stale/replaced documents are refused rather than silently rebound; expired leases retry until `max_stage_retries` then escalate (`src/pkg/spektacular/runner.go`, `src/pkg/spektacular/poll.go`).
+- Failure modes: missing artifacts become typed not-found errors; stale/replaced documents are refused rather than silently rebound; expired leases retry until `max_stage_retries` then escalate (`src/pkg/spektacular/runner.go:300`, `src/pkg/spektacular/runner.go:520`).
 - What is exposable: the status report, run-stage work items and stage receipts. (The `/api/campaigns` projection was retired with inception campaigns.)
-- What is not exposable: Hive does not open Spektacular files directly, does not provide a generic planning-engine registry, and does not let a third-party engine mutate Hive's leases except through the configured runner boundary.
+- What is not exposable: Hive does not open Spektacular files directly, and no engine may mutate Hive's leases — an engine only answers questions about documents (`src/pkg/planengine/engine.go:20`). Engines are registered in-process; there is no remote/HTTP engine transport.
 
 ## Gaps
 
-- A different inception/planning engine can work only by behaving like the Spektacular CLI or by adding new Hive code. There is no named `runs.<engine>` registry for Project Inception yet; tracked in [#10175](https://github.com/hivecommons/hive/issues/10175).
+- A planning engine other than Spektacular is now a registered Go package selected by `runs.engine`, so it no longer has to behave like the Spektacular CLI ([Writing a planning engine](/docs/hive/operations/automation-and-review/spektacular-stage-runner#writing-a-planning-engine)). What [#10175](https://github.com/hivecommons/hive/issues/10175) still leaves open is an out-of-process engine: the boundary is compile-time, so an engine Hive does not link must either emulate the baseline CLI through `runs.spektacular.binary` or wait for a later ADR that defines a remote engine.
+- Document authoring stays Spektacular-specific: the hub executor and design-mode paths write documents rather than observe them, and they are not part of the engine interface.

@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/dashboard-sections/workflow-and-agents.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/dashboard-sections/workflow-and-agents.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Dashboard sections explained — Projects, review, experiments and agents
 
@@ -17,7 +17,11 @@ One card per repository Hive looks after, listing its open issues and pull reque
 - Small pills on each item show signals, such as a hold, a failing check or no recent activity.
 - A `🔗` pill on an issue means Hive has verified an open or merged pull request covers it. Hover it: "closes via PR #N" means merging the PR closes the issue; "covered by PR #N (partial)" means the PR says `Refs #N` and merging it does not close the issue. The pill comes from Hive's own PR-claim evidence, so it appears on every issue labelled `🐝 covered by PR` — including ones Hive has parked in the "covered by PR" group because an outside PR already fixes them — and never depends on GitHub having a closing link.
 - A red pull-request pill means the sentinel flagged it for a possible security override, privilege escalation or codebase damage. Hive will not merge it until a maintainer reviews it and removes the sentinel label. Pull requests from trusted authors usually get a sentinel comment instead of the label, so they are usually not red.
-- The **needs-human** count in the header counts open pull requests that need a person to review or decide. Needs-human means waiting on a person.
+- A ☐ marker before an item's chip means it is your turn: Hive is stuck on a person and no agent will move it until you act. Hover or focus it for the verb and reason, or click it for a menu of what you can do. The verbs are `DECIDE`, `STEER`, `SPEC`, `REVIEW`, `TRIAGE`, `ADMIT`, `INSPECT` and `CLOSE`.
+- The **Your turn** strip above the cards lists every your-turn item of the repositories shown, grouped by verb, with the reason and the same menu. Its header reads "Your turn · N", plus "· M to close" when items are waiting to be closed.
+- The counter beside the Projects title reads "· N your turn · M to close" and matches the strip. It is hidden only when both numbers are zero.
+- The band called **Parked** holds issues carrying a parking label. The band called **Gated** holds held pull requests and pull requests carrying a human-gate label such as `needs-human`. Both titles describe the item's state. Only the ☐ marker says it is your turn.
+- Hold sources, the level table that decides whose turn it is at each autonomy level, and the safety net that surfaces forgotten items are described in [Dashboard](/docs/hive/dashboard/dashboard-page-reference#your-turn-decision).
 - Each card ends with a collapsible **Filter** section. Press **🔎 Filter** in the Projects toolbar to open the facet bar: tick labels (every label present on the repo's open issues and pull requests is offered, with a live count), add free-text terms (`"rate limit"` matches as a phrase, unquoted words must all appear, `-term` excludes; matching is case-insensitive over title, number and labels), and narrow by type (issue / PR), state (claimed, unclaimed, parked, covered by PR) or author kind (hive / human / bot). Labels and terms match **any** by default; switch to **all** for AND. The section lists the matching items for that repo — number, title linked to GitHub, one pill per label, age, and the PR icon for pull requests — and is collapsed by default only while it is empty; its open/closed state is remembered per repo.
 - The same selection applies to every card. Name it and press **Save** to keep it; saved filters appear as chips next to the built-in presets and can be renamed, updated or deleted inline (no browser dialogs). Presets cannot be deleted but can be hidden. **Needs human** is the default preset: issues and pull requests carrying the hard-suppress labels (`needs-direction`, `needs-decision`, `needs-spec`, `needs-human` — honouring `issue_filter.hard_suppress_labels` overrides), `needs-signal`, a hold label (`hold`, `on-hold`, `hold/review`, the hive's own hold label), `stage/071-needs-author` (a human author must act on their red or blocked PR), the sentinel alert label (`sentinel-alert` by default — a maintainer must review the flagged PR and remove the label before the hive merges it) or the reporter-trust awaiting label (`needs-triage` by default — a maintainer must triage before the hive may pick it up), sorted in that priority order so operator decisions come first. The label set comes from the server (`labelPresets[]` on `/api/status`), so it never drifts from the labels Hive itself parks on (ADR-0019). Saved filters, the active selection and hidden presets are stored in the browser's localStorage per hive (`hive-label-filters:<hiveId>`).
 - Any saved filter or preset can be **pinned to the sidebar** (☆ Pin to sidebar in the facet bar). Pinned filters appear in a **Filters** group at the bottom of the left navigation, each with a live count of matching items across every project. Clicking one opens a **cross-repo view** in place of the project cards: one list of matching issues and pull requests grouped by repository (groups collapse and remember their state), with the facet bar on top so you can refine and re-save. **Needs human** is pinned by default; unpin it from the facet bar. Choosing any other sidebar entry, or **← Project cards**, returns to the cards. Pin state is stored with the saved filter.
@@ -99,7 +103,7 @@ A searchable record of everything Hive has done, newest first. The collapsed “
 
 **When it appears.** Always. People without enough access see an error instead of events.
 
-**Settings that change it.** How long events are kept depends on the audit log settings. See the [Audit log guide](https://github.com/hivecommons/hive/blob/v5/src/docs/audit-log.md).
+**Settings that change it.** How long events are kept depends on the audit log settings. See the [Audit log guide](https://github.com/hivecommons/hive/blob/v6/src/docs/audit-log.md).
 
 ## Review
 
@@ -133,13 +137,13 @@ Every open PR across the governed repos in one deterministic rank order (GET /ap
 
 **When it appears.** Always. The Review section is empty when there are no open pull requests.
 
-**Settings that change it.** The review settings in **Settings** change the loop cap, ranking rules and which repositories are included. See [Review queue triage](https://github.com/hivecommons/hive/blob/v5/src/docs/review-queue-triage.md).
+**Settings that change it.** The review settings in **Settings** change the loop cap, ranking rules and which repositories are included. See [Review queue triage](https://github.com/hivecommons/hive/blob/v6/src/docs/review-queue-triage.md).
 
 ## Experiment Lab
 
 An experimental planner that tries out code changes in your repositories and records what it learned.
 
-**What it tells you.** The Experiment Lab (formerly the Strategy Lab) runs small experiments on your repositories' code. It lists each running experiment as a card — the same card list Inception uses — and a ledger of results.
+**What it tells you.** The Experiment Lab (formerly the Strategy Lab) runs small experiments on your repositories' code. It lists each running experiment as a card — the same card list Inception uses — and a ledger of results. Mode (Observe, Suggest, Evolve) is shown by the buttons inside the card, not in the header. The lab is repo-only: there is no scope selector.
 
 ### Create an experiment
 
@@ -161,29 +165,30 @@ Each question has its own card, scope pills, status and next-stage line: *collec
 
 The baseline bar **N / 672** measures observations, not completed code changes. At four snapshots an hour, 672 is about seven days; the adjacent ⓘ explains it. A new lab having **0 Principles** is normal: principles are durable lessons distilled from judged experiments.
 
-In Suggest/Evolve mode, a ready card says *ready — the experiment loop is not running on this hive* when the external loop has written nothing for 24 evaluation cycles. Hive itself designs no proposals. Check [The experiment loop](https://github.com/hivecommons/hive/blob/v5/src/docs/strategy-lab.md#the-experiment-loop), rather than waiting for the card to advance by itself.
+In Suggest/Evolve mode, a ready card says *ready — the experiment loop is not running on this hive* when the external loop has written nothing for 24 evaluation cycles. Hive itself designs no proposals. Check [The experiment loop](/docs/hive/experiment-lab#the-experiment-loop), rather than waiting for the card to advance by itself.
 
 ### Observation reference
 
 There is no lab-wide progress bar. The whole-Hive snapshot count is a total, not progress toward one experiment. The muted **Data collection** note under the cards shows *Observation history: N snapshots since <date>*, what each snapshot records, the cadence (four an hour) and retention (24 hours raw, then hourly buckets for 30 days).
-
 **What it is good for.** Try it only if you want Hive to propose code changes on its own. You approve or stop each experiment.
 
 **Example.** You add the experiment "Can we cut CI time by 20 %?" scoped to `acme/api`; its card reads 0 / 672 and *collecting baseline*. A week later it reads *ready — generate proposals*; you press the button, the lab proposes splitting a slow test package across two CI jobs, you approve it, and the ledger records the result. Meanwhile a second card, "Fewer flaky tests?", runs on `acme/web` — but a third one on `acme/api` is refused until you pause the first or narrow its scope.
 
-**When it appears.** Only when the Experiment Lab setting is on and the autonomy level is L4 or above. The autonomy level is how much Hive may do on its own, from L1 to L6.
+**When it appears.** Only when the Experiment Lab setting is on and the autonomy level is L3 or above. The autonomy level is how much Hive may do on its own, from L1 to L6. Turning the setting on adds the **Experiment Lab (nous)** sidebar entry and section on the next status refresh, without a page reload (#12076); the toggle's helper text names the L3 requirement. The parenthetical is the codename of the planner behind it, the same way the Inception entry reads "Inception (spektacular)".
 
-**Settings that change it.** `dashboard.experiment_lab: true` turns it on (`dashboard.strategy_lab` is a deprecated alias for one release). See [Experiment Lab](https://github.com/hivecommons/hive/blob/v5/src/docs/strategy-lab.md).
+**Settings that change it.** `dashboard.experiment_lab: true` turns it on (`dashboard.strategy_lab` is a deprecated alias for one release). See [Experiment Lab](/docs/hive/experiment-lab).
 
 ## Inception (spek)
 
 Named terminal sessions where a command-line AI agent runs inside Hive; everyone who can see a session watches it live, one person at a time holds the keyboard, and people with write access can join in.
 
-**What it tells you.** A tab strip lists each session, grouped under headings you choose, with the CLI it runs and how many browsers are attached; a tab's tooltip names who holds the keyboard and who is watching, and the workspace (the hive's shared checkout of the project repo, with its spek skills) the session runs in. The tab strip holds sessions only: the **Campaigns** tab (the campaigns and Jam view carried over from the removed Inception wizard) was retired; start a session for new inception work and use [Runs](https://github.com/hivecommons/hive/blob/v5/src/docs/runs.md) for Spektacular runs. The selected tab shows a live terminal; its header reads `keyboard: andy · watching: bob, carol` and offers **Take keyboard** or **Release keyboard**; a viewer without the keyboard sees `watching`. Ended sessions show their last output and a **Resume** button.
+**What it tells you.** A tab strip lists each session, grouped under headings you choose, with the CLI it runs and how many browsers are attached; a tab's tooltip names who holds the keyboard and who is watching, and the workspace (the hive's shared checkout of the project repo, with its spek skills) the session runs in. The tab strip holds sessions only: the **Campaigns** tab (the campaigns and Jam view carried over from the removed Inception wizard) was retired; start a session for new inception work and use [Runs](https://github.com/hivecommons/hive/blob/v6/src/docs/runs.md) for Spektacular runs. The selected tab shows a live terminal; its header reads `keyboard: andy · watching: bob, carol` and offers **Take keyboard** or **Release keyboard**; a viewer without the keyboard sees `watching`. Ended sessions show their last output and a **Resume** button.
 
 **How the numbers are worked out.** The attached count is the number of browsers currently attached to that terminal. Only the keyboard holder's terminal accepts typing (everyone else is attached read-only), so typing is attributed to the holder of record; the creator holds the keyboard first, owners and the creator can take it at any time, and another writer can take it once it is released or the holder has been idle for a minute. Text from the input bar under the terminal (Send, Send and run, Attach file) is **queued** and typed only when the CLI prompt is idle, so two people's sends never interleave; the button reads `Send · queued behind N`, the list under the bar shows whose turn it is with Cancel on your own items, and each delivery is attributed to whoever queued it in the audit log.
 
 **What it is good for.** Use it to run a CLI agent without leaving the dashboard, hand a long task to a teammate by sharing a tab and passing them the keyboard, or let someone who logs in later follow along. People with the `read` role watch a shared session's live terminal read-only (and can read its scrollback) but never type, Send or upload. Only `owner` and `read-write` roles can start sessions, hold the keyboard, Send or upload.
+
+**Copying out.** A plain drag in the terminal is the CLI's own selection and does not reach your clipboard: a session is never allowed to write to a viewer's clipboard. The hint under the terminal says what works: hold Shift (Option on macOS) while you drag, then press Ctrl+Shift+C (⌘C on macOS). For anything longer than a screen, such as a finished spec, **View as text** next to the hint opens the session's last 5000 lines of scrollback as plain text to select or copy whole. Every role that can see the session has both. See [Copying text out of the browser terminal](/docs/hive/troubleshooting#copying-text-out-of-the-browser-terminal).
 
 **Voice notes.** In browsers with the Web Speech API (Chrome, Edge), people who can Send also see a **Voice** button in the input bar: click it, speak, and click again (or pause) to stop. The words appear live under the bar while you speak, and the final transcript is added to the Send text box for you to edit; nothing is sent until you press Send or Send and run. Transcription is done by your browser vendor's speech service (Chrome sends the audio to Google), not by Hive, and a one-line notice says so next to the button until you first use it. The dictation language follows your browser's language. Browsers without the API (for example Firefox) do not show the button. If the microphone permission is denied, nothing was heard, or the speech service is unreachable, a toast says so.
 
@@ -231,6 +236,17 @@ Voice recordings and dictations waiting for you to file them as an RFC or keep a
 - Under the source chips, **Works today** and **Neural input (coming soon)** list input methods. They are not sources: a chip only shows a short explanation ([Input methods and the Inbox](/docs/hive/inbox-input-methods)).
 - **Send to this inbox**, under the toolbar, is the hive's email address (`hive@<dashboard host>`) as a link that opens a new mail, with a **Copy** button: email or forward a recording, document or note to it and it lands here. Owner and read-write users see it. On a hive that mail cannot reach it says **Not set up yet** and links to the setup guide.
 - **🗑 Delete** removes an item for good; tick several and use **Hive (n) ▾ → Delete…** to delete them together. The dialog says what goes: the file or recording this hive stores and its transcript record, or only the Inbox item for a synced source (which does not come back on the next sync) and for a meeting (its record stays in Meetings). The Knowledge copy is kept unless you tick the box. Owner and read-write users.
+- **Ordering.** The list is newest first, always. Items with the same timestamp tie-break on the item's last real activity timestamp, then on `(source, id)`, so the order never depends on which source answered first. Every item carries a date: one the source never dated (a just-recorded note Plaud has not stamped yet, where the connector falls back to the file's created, then modified, time; a meeting record with no start time) is dated by the time this hive first listed it, labelled as an ingest time rather than a recording time, and sorts by that date among the others. That holds for every source, whether the item comes straight from the connector or from its synced fact. For a synced fact the ingest date is the fact's own `synthesized` time, or failing that the fact file's modification time on this hive, so it survives a restart but follows the file if the fact is rewritten; an item with neither is dated the first time this hive process lists it, held in memory, so a restart re-dates it. Within one process the date does not move with later refreshes. The list groups items under **Today**, **Yesterday**, then the date; an **Earlier** group appears only for a payload from an older hive that carries no usable timestamp at all.
+- **Folders.** Owner and read-write users create, rename and delete folders in the left rail (**＋**, **⋯**). Each item sits in at most one folder; unfiled items are the Inbox. Deleting a folder returns its items to the Inbox and deletes nothing. Folder state is per login (one browser with several accounts never shares folders), stored as sidecar state next to the item state (`_inbox-folders.json`), never inside a fact. A read-only viewer sees folders and counts but no write controls.
+- **Filing an item.** Drag it onto a folder in the rail (on a phone, press and hold to start the drag; a drag never blocks scrolling), or use the **Move to folder** action on the item, which opens the same list as an accessible menu, so filing never needs a pointer. The move is optimistic; a failure rolls it back and says so. The rail collapses per group and remembers that, per login.
+- **Sorting.** The **Sort** control above the list offers Newest (the default), Oldest, Title and Source. Newest and Oldest are decided by the hive (`GET /api/inbox?sort=`), so the order a page loads is the order it keeps; Title and Source are re-ordered in the browser only. The choice is remembered per login.
+- **Reading pane.** Click an item's title (or focus it and press Enter) to read it in the right pane: the full summary, transcript and highlights, the audio player (playback lands here while the item is open) and the item's actions. **Esc** or **✕** closes the pane; on a phone the pane takes over the screen. An older hive without folders still gets the list and reading pane, just no rail.
+- A hive whose payload carries no folders (an older hive) renders the single implicit Inbox with no folder UI; the payload change is additive.
+- **Who sees the Inbox at all.** Only the owner, mergers and read-write users. Every inbox route (the list included, which used to be open to every authenticated role) refuses read-only and view-only callers with a 403 that leaks nothing, and the section and its nav item are hidden for those roles through a role attribute no viewer preference can undo. A deep link shows an explicit "not available for your role" panel instead of a list.
+- **Mail actions.** Opening an item marks it read; ☆ flags it. **🗄 Archive** moves an item out of the way, **🗑 Trash** holds items on their way out: restore returns either to the Inbox, and the permanent delete (with its dialog about what goes) only exists inside the Trash view. The rail counts Archive and Trash. Multi-select gains a **Mailbox** group in the bulk menu (move, mark read/unread, archive, trash), and shift-click selects a range. The Inbox is a reader and organizer: there is no compose or send surface.
+- **Search.** The box above the list searches on the hive, so it spans every folder and not just the loaded page. Operators: `from:`, `subject:`, `has:attachment`, `is:unread`, `in:<folder>`, `before:`/`after:` (a date or RFC3339 timestamp), plus plain words and "quoted phrases".
+- **Keyboard shortcuts**, Apple Mail's idiom: j/k or arrows move, Enter opens, e archives, # trashes, s flags, x selects, / searches, Esc closes the reading pane, and ? shows the list. They never fire while you are typing in a field.
+- Items that carry a real thread id (an email thread) collapse into one conversation block; nothing groups items that have no thread id.
 
 **What it is good for.** Record an idea on your recorder, then turn it into an RFC with child issues (🔗 Share → Hive → RFC…), send it to dibs (DIBS), or just keep it searchable (Knowledge) without leaving the dashboard. See [Inbox and voice sources](/docs/hive/inbox-voice-sources).
 
@@ -238,7 +254,31 @@ Voice recordings and dictations waiting for you to file them as an RFC or keep a
 
 **When it appears.** Always.
 
-**Settings that change it.** Knowledge sources, shared sources and imports are managed inside the section. See the [knowledge curator guide](https://github.com/hivecommons/hive/blob/v5/src/docs/knowledge-curator.md).
+**Settings that change it.** Knowledge sources, shared sources and imports are managed inside the section. See the [knowledge curator guide](https://github.com/hivecommons/hive/blob/v6/src/docs/knowledge-curator.md).
+
+## Search
+
+Find past pull requests, issues, review records and findings across your projects by keyword, with a link to each one.
+
+This section exists on the v6 line only.
+
+**What it tells you.** Type words and press Enter. Hive searches its own index of review records, findings, safety-check hits, beads and learned facts for the projects this hive looks after, and lists what matches, best match first. Each result links to the pull request, issue or bead it came from.
+
+**How the numbers are worked out.**
+
+- The results come from `GET /api/search`, which reads this hive's local search index only. It never asks other hives.
+- The chips above the results count matches by kind, project, review verdict and safety-check rule. Kind and project chips run the search again for just that value; verdict and rule chips narrow the results already shown. Click a chip again to clear it.
+- A result marked **🛡 redacted** had text that looked like instructions planted for an AI. Hive hid that text; open the link to read the original.
+- **Not searched** names projects whose index could not be read. A missing result for those projects does not mean nothing matches.
+- On the **Projects** cards, a small **♥** badge next to the project name shows that project's health score out of 100 and whether it was reported. Rest the pointer on it to see each part of the score. The score is for reading only; Hive never uses it to decide anything.
+
+**What it is good for.** Use it to find an old review, a repeated finding or every pull request a safety rule stopped.
+
+**Example.** You search `flaky` and click the **sentinel** kind chip. You see the two pull requests where a safety check fired on a flaky-test change.
+
+**When it appears.** On v6 only, when search is switched on and you are an owner or merger (the `merger` dashboard role). With search off, the section and the health badges stay hidden.
+
+**Settings that change it.** `search.enabled` switches search on. See the `search` row in the [operator reference](https://github.com/hivecommons/hive/blob/v6/src/docs/operator-reference.md).
 
 ## Contributors
 
@@ -266,7 +306,7 @@ Health checks for Hive itself, such as its connections, credentials and safety s
 
 - Each tile reads the latest health data from the hive.
 - A red or amber tile explains what failed and what to try.
-- On v5, a **Platform** tile shows which code hosting service is connected and which optional services are on. On v6 this is its own section.
+- A **Platform** tile shows which code hosting service is connected and which optional services are on.
 - **Quality stats** come from the checks your quality worker is set up to run.
 
 **What it is good for.** Open it when something stops working. Fix the first red tile first.
@@ -275,7 +315,7 @@ Health checks for Hive itself, such as its connections, credentials and safety s
 
 **When it appears.** At autonomy level L3 and above. The autonomy level is how much Hive may do on its own, from L1 to L6.
 
-**Settings that change it.** Provider credentials, code hosting settings and the quality worker's stats change the tiles. See [Dashboard route and health checks](https://github.com/hivecommons/hive/blob/v5/src/docs/health-checks.md).
+**Settings that change it.** Provider credentials, code hosting settings and the quality worker's stats change the tiles. See [Dashboard route and health checks](https://github.com/hivecommons/hive/blob/v6/src/docs/health-checks.md).
 
 ## Agent Logs
 
@@ -351,6 +391,15 @@ More about the line:
 - **Updates.** The line updates with each worker update, every 10 seconds by default, so a change shows within about 15 seconds.
 - **Privacy.** Titles come only from the issue and pull request lists the dashboard already shows you. If it shows you no repositories' issues, the line shows no item numbers either.
 
+**The repeat-failure line.** When the repeat-failure check is on (`repeat_failure.enabled`, off by default), each card and detail panel has one more line under the blockers line. When the check is off the line is not shown at all. The check only watches: it never pauses or interrupts a worker.
+
+| The line says | What it means |
+| --- | --- |
+| `repeat-failure check on` | Hive records this worker's shell commands and will note one that keeps failing the same way. |
+| `repeat-failure check not available for this backend` | Hive cannot record this backend's shell commands yet, so repeated failures are not noticed. The [repeated-failure table](/docs/hive/operations/agent-and-governor-controls/agent-backend-support-tiers#repeated-failure-check) says why and names the follow-up issue. |
+| `repeat-failure check not receiving data` | The worker's current round of work ran shell commands, but no command record has arrived for `repeat_failure.no_data_after_s` (15 minutes by default). The backend may have changed how it runs commands. Reading and editing files alone do not count, and a command that is still running (a long build) does not start the wait. |
+| ``Repeating failure: `gh pr view 123` failed 5 times in 10 min (exit 1)`` | The same command failed the same way at least `repeat_failure.threshold` times (5) within `repeat_failure.window_s` (10 minutes). It says `(failed)` instead of an exit number when the backend gives none, and `and 2 others` when more commands are repeating; the most recent one is shown. The note clears when that command succeeds or when its last failure is older than the window. Hive logs the note once, when it appears. Commands are shown with secrets removed. |
+
 **The run line.** While a worker is working, a second line under **Now:** reads like `$0.42 · 38.1K tok · 4m 12s · tests ✓ · 3 files`. The same line is pinned in the worker's detail panel header. It is built only from figures Hive already keeps:
 
 - **`$` and `tok`** are the estimated cost and tokens of *this* round of work: the worker's cumulative token count × public list price (the same basis as the Cost section), minus what it was when Hive started the round (the last kick). Hive remembers the starting point, so a page reload does not reset the figure. `$–` means the token collector has no figure for this worker yet.
@@ -367,7 +416,7 @@ More about the line:
 
 **Turning on Run in sandbox.** The **Run in sandbox** switch on a worker's General settings tab now asks where the sandbox settings come from before it saves: the hive-wide sandbox defaults (Governor → Security) when they name an image, or a copy of another worker that already runs in a sandbox. A copy leaves out that worker's own publish checks (`publish.verify`). If there are no usable defaults and no worker to copy from, the switch shows a red message saying what is missing and the save is refused, instead of leaving a worker that fails every round. When the switch takes effect, the worker's terminal session is stopped and it waits idle for its next sandboxed round. Turning the switch off keeps the settings for next time. See [Credential-free sandbox isolation](/docs/hive/security/sandbox-isolation#current-wiring).
 
-**Example.** A card says "needs login". You click **Login** and sign in again. Another card says `Now: working — no issue or pull request yet · started 50 min ago`. That worker has changed nothing through the hive for 50 minutes, so you open its log to see what it is doing.
+**Example.** A card says "needs login". You click **Sign in Claude for all agents** and sign in again. That button is the one fleet-wide Claude sign-in, not a login for that card only, and it resumes every claude agent the login detector paused. If the card says **credential bridge broken (private stale file)** instead, the agent's link to the shared login was replaced by a private copy; the sign-in, the next credential-watchdog cycle or the agent's next restart re-links it. Another card says `Now: working — no issue or pull request yet · started 50 min ago`. That worker has changed nothing through the hive for 50 minutes, so you open its log to see what it is doing.
 
 **When it appears.** Always.
 
@@ -376,3 +425,4 @@ More about the line:
 - Each card's ⚙️ button opens its settings: schedule, model, tools and permissions. See [Agent configuration](/docs/hive/agent-configuration).
 - `governor.claims.enabled` turns reservations on. When it is off, which is the default, the line shows nothing about reservations.
 - `dashboard.agent_poll_interval_s` sets how often worker updates are sent. The default is 10 seconds.
+- `repeat_failure.enabled` turns the repeat-failure line on; `threshold`, `window_s`, `no_data_after_s` and `exclude` tune it. See [Agent-runtime blocks](https://github.com/hivecommons/hive/blob/v6/src/docs/operator-reference.md#agent-runtime-blocks-configagentruntimeconfig).

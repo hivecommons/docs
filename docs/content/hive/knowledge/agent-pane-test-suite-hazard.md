@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/knowledge/agent-pane-test-suite-hazard.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/knowledge/agent-pane-test-suite-hazard.md) during the docs build. Edit the canonical source in the Hive repository.
 
 ---
 title: Running the test suite inside an agent pane kills the agent's own session

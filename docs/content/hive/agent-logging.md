@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/agent-logging.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/agent-logging.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Agent peer-awareness logging (pluk)
 
@@ -20,11 +20,11 @@ Pluk is installed in the container image as an npm global package
 Hive-authored component; Hive only shells out to it.
 
 When the agent manager creates a tmux session for an agent
-(`pkg/agent/manager.go`), it looks up `pluk` on `PATH` and, if found, attaches
+(`crux/agent/manager.go`), it looks up `pluk` on `PATH` and, if found, attaches
 it to that session's pane with:
 
 ```text
-pluk watch <tmux-session> --cli=<backend>
+PLUK_RUN_DIR=/var/run/pluk pluk watch <tmux-session> --cli=<backend> --include-raw [--patterns-dir=/opt/hive/pluk-patterns] >> <session-log>
 ```
 
 via `tmux pipe-pane`. `<backend>` is the agent's configured CLI backend
@@ -49,7 +49,7 @@ workflow's fallback kick path.
 - The run directory (`/var/run/pluk` — `logs/` and `commands/` subdirectories)
   is created ahead of time in the image (`Dockerfile`) and re-created
   defensively before each attach by `ensurePlukRunDirs`
-  (`pkg/agent/pluk_dirs.go`). Both subdirectories are `0770` plus setgid,
+  (`crux/agent/pluk_dirs.go`). Both subdirectories are `0770` plus setgid,
   owned by the `dev` user and the shared `node` group, so any agent UID in
   that group can read another agent's log without world-readable
   permissions.
@@ -73,7 +73,7 @@ object, newline-delimited (JSONL), appended as the agent produces output.
 The file is written by a shell redirect, not by pluk. `pluk watch` classifies
 its stdin and prints events to stdout; it opens no file of its own. `tmux
 pipe-pane` feeds the pane into that command's stdin but does nothing with its
-stdout, so the publisher invocation in `pkg/agent/manager.go` has to end in
+stdout, so the publisher invocation in `crux/agent/manager.go` has to end in
 `>> /var/run/pluk/logs/<session>.jsonl` for anything to be written at all. It
 did not between [#1759](https://github.com/hivecommons/hive/pull/1759) — which
 replaced the Go `pluk-publish` binary, a publisher that wrote the log itself,
@@ -248,11 +248,16 @@ read the logs of the last several runs — not just the latest —
   output the CLI collapsed (`(N lines hidden)`) is not in it.
   `HIVE_KICK_LOG_SOURCE=transcript` (or `auto`) builds the archive and the
   live full log from the CLI's own transcript instead — Copilot CLI
-  `events.jsonl` and Claude Code session JSONL — rendered as plain text:
+  `events.jsonl`, Claude Code session JSONL, and IBM Bob (bobshell 2.x) task
+  messages from `~/.bob/db/bob.db`, read read-only through `node:sqlite` —
+  rendered as plain text:
   timestamped turns, every tool call with its full arguments (the shell
   command on a `$ ` line) and its full output. Only entries since the kick
-  started are included. A missing, stale or unparseable transcript falls back
-  to the scrollback with one warning in the hive log, and the header's
+  started are included. A Bob tool call the session stopped before running is
+  listed at the end, marked `not run`. A missing, stale or unparseable
+  transcript falls back to the scrollback with one warning in the hive log (in
+  `auto`, a Bob agent with no task store — bobshell 1.x — falls back silently,
+  like a backend without a reader), and the header's
   `source:` line says which was used. A transcript over
   `HIVE_KICK_LOG_MAX_BYTES` keeps its head and tail around a
   `[… N bytes omitted …]` marker. The default, `scrollback`, is unchanged.
@@ -300,7 +305,7 @@ read the logs of the last several runs — not just the latest —
 
 ## Related
 
-- [`src/deploy/README.md`](https://github.com/hivecommons/hive/blob/v5/src/deploy/README.md) — `hive-panes.sh` inventory
+- [`src/deploy/README.md`](https://github.com/hivecommons/hive/blob/v6/src/deploy/README.md) — `hive-panes.sh` inventory
   entry.
 - [Agent configuration](/docs/hive/agent-configuration) — where `hive-panes` is
   introduced as an agent-facing capability.

@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/adr/0026-sandbox-runtime-selection.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/adr/0026-sandbox-runtime-selection.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # ADR-0026: Sandbox runtime selection
 
@@ -201,7 +201,7 @@ Phase 1 landed in hivecommons/hive#17646 (epic #17642) as
 `sandbox.runtime: openshell`, `src/crux/sandbox/openshell.go`, configured
 under `agent_sandbox.openshell` — see
 [sandbox-isolation.md](/docs/hive/security/sandbox-isolation#running-sandboxed-kicks-in-an-openshell-sandbox)
-for the operator view and [deploy/openshell.md](https://github.com/hivecommons/hive/blob/v5/src/deploy/openshell.md) for
+for the operator view and [deploy/openshell.md](https://github.com/hivecommons/hive/blob/v6/src/deploy/openshell.md) for
 the cluster side. Writing it against the real SDK moved four assumptions in
 this record:
 
@@ -235,7 +235,7 @@ holds a SPIFFE identity issued through Kubernetes pod certificates. It was not
 in the 2026-10-25 comparison; the write-up that led here is the Substrate
 vs. crux research note, and the operator view is in
 [sandbox-isolation.md](/docs/hive/security/sandbox-isolation#running-sandboxed-kicks-in-a-substrate-actor)
-and [deploy/substrate.md](https://github.com/hivecommons/hive/blob/v5/src/deploy/substrate.md). Like OpenShell it is
+and [deploy/substrate.md](https://github.com/hivecommons/hive/blob/v6/src/deploy/substrate.md). Like OpenShell it is
 opt-in and inert unless selected.
 
 ### How it maps onto the contract
@@ -351,7 +351,7 @@ It is **opt-in per agent and off by default**; phase 2 stays the fallback.
   same reason the broker host needs a publicly trusted certificate.
 
 Configuration and the operator runbook are in
-[deploy/substrate.md](https://github.com/hivecommons/hive/blob/v5/src/deploy/substrate.md#phase-3-the-broker-opt-in-per-agent).
+[deploy/substrate.md](https://github.com/hivecommons/hive/blob/v6/src/deploy/substrate.md#phase-3-the-broker-opt-in-per-agent).
 
 ### Cluster prerequisites and which hive clusters qualify
 

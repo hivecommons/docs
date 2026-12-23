@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/design/cli-memory-drain.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/design/cli-memory-drain.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Draining CLI auto-memory into draft knowledge (#17033)
 
@@ -57,18 +57,18 @@ Nothing new is needed on the read side.
   passes `lifecycleAllowed` unless a caller opts other states in
   (`src/pkg/knowledge/lifecycle.go:88-98`). The kick primer filters with
   `FilterByLifecycle` (`src/pkg/knowledge/primer.go:144`). See
-  [Knowledge lifecycle states](https://github.com/hivecommons/hive/blob/v5/src/docs/knowledge-lifecycle.md).
+  [Knowledge lifecycle states](https://github.com/hivecommons/hive/blob/v6/src/docs/knowledge-lifecycle.md).
 - **Per-agent scope.** `knowledge.agent_scopes`
   (`src/pkg/config/knowledge_config.go:43-46`) binds an agent to layers,
   repos, types, tags and admitted states. It is resolved for the kick primer in
-  `primeKnowledge` (`src/pkg/scheduler/kick_priming.go:256-305`). See
-  [Scoped knowledge table of contents](https://github.com/hivecommons/hive/blob/v5/src/docs/knowledge-toc.md).
+  `primeKnowledge` (`src/pkg/scheduler/kick_priming.go:261-310`). See
+  [Scoped knowledge table of contents](https://github.com/hivecommons/hive/blob/v6/src/docs/knowledge-toc.md).
 - **A write path.** `POST /api/knowledge/create`
   (`src/pkg/dashboard/api.go:389`, handler at
   `src/pkg/dashboard/api_knowledge.go:577-610`) creates a fact from a
   `CreateFactRequest` (`src/pkg/knowledge/api.go:293-300`) and audits it as
   `knowledge_create_fact`. `bd kb` already talks to the dashboard API rather
-  than the local bead store ([Beads CLI](https://github.com/hivecommons/hive/blob/v5/src/docs/beads-cli.md)).
+  than the local bead store ([Beads CLI](https://github.com/hivecommons/hive/blob/v6/src/docs/beads-cli.md)).
 - **State changes and review.** `PUT /api/knowledge/entry/{id}/state` and
   `hivectl knowledge state` move a local-channel fact between states with an
   audit entry. `UpdateFactRequest` (`src/pkg/knowledge/api.go:335-344`)
@@ -78,7 +78,7 @@ Nothing new is needed on the read side.
   `Promoter.AutoPromoteCandidates` (`src/pkg/knowledge/promote.go:127`) on a
   schedule through `PromotionScheduler`
   (`src/pkg/knowledge/curator_schedule.go:31`). It is opt-in and off by
-  default. See [Knowledge promotion configuration](https://github.com/hivecommons/hive/blob/v5/src/docs/knowledge-curator.md).
+  default. See [Knowledge promotion configuration](https://github.com/hivecommons/hive/blob/v6/src/docs/knowledge-curator.md).
 
 Two gaps on the write side remain, and phase 1 closes them:
 
@@ -260,7 +260,7 @@ Semantic merge (two differently-worded entries that say the same thing) is
 **Rationale.** An exact hash is deterministic, cheap and cannot merge two
 different claims by mistake. Hive's knowledge design already prefers
 deterministic steps over using one model to verify another
-([knowledge system](https://github.com/hivecommons/hive/blob/v5/src/docs/design/knowledge-system.md#context)). The `agent:` tag count is
+([knowledge system](https://github.com/hivecommons/hive/blob/v6/src/docs/design/knowledge-system.md#context)). The `agent:` tag count is
 also a useful review signal: an entry three agents wrote on their own is worth
 reading first.
 
@@ -313,7 +313,7 @@ working another ticket to pull that information in yet."
 
 ## Relation to the knowledge-system design
 
-This resolves open question 5 of [knowledge-system.md](https://github.com/hivecommons/hive/blob/v5/src/docs/design/knowledge-system.md)
+This resolves open question 5 of [knowledge-system.md](https://github.com/hivecommons/hive/blob/v6/src/docs/design/knowledge-system.md)
 ("should `~/.claude/projects/*/memory/` be migrated into the wiki?"). The
 answer is yes: as `draft` knowledge facts, through the drain, after which the
 memory file is emptied. The destination is the project layer's local vault
@@ -335,7 +335,7 @@ Child: #17056.
   `POST /api/knowledge/create` refuses `auto-memory`-tagged requests that are
   not `draft`, and refuses tags outside the allow-list on those requests.
 - `bd create --type knowledge [--state] [--tag]…` routes to that endpoint.
-  Documented in [Beads CLI](https://github.com/hivecommons/hive/blob/v5/src/docs/beads-cli.md).
+  Documented in [Beads CLI](https://github.com/hivecommons/hive/blob/v6/src/docs/beads-cli.md).
 - `src/crux/agent/memdrain`: read a private store, split, normalise, hash, look
   up `memhash` across all states, create the draft or add the `agent:` tag,
   truncate after success, spool on failure.
@@ -464,14 +464,14 @@ Child: #17058.
   behind. Tagged `agent:shared`, never truncated without `--truncate`.
 - Operator docs: an `agents.cli_memory.drain` section in the operator
   reference, an "Auto-memory drafts" section in
-  [Knowledge lifecycle states](https://github.com/hivecommons/hive/blob/v5/src/docs/knowledge-lifecycle.md), and the status line
-  in [the design index](https://github.com/hivecommons/hive/blob/v5/src/docs/design/README.md) moved to partly shipped or shipped.
+  [Knowledge lifecycle states](https://github.com/hivecommons/hive/blob/v6/src/docs/knowledge-lifecycle.md), and the status line
+  in [the design index](https://github.com/hivecommons/hive/blob/v6/src/docs/design/README.md) moved to partly shipped or shipped.
 
 #### Phase 3 as shipped
 
 Where the shipped code differs from the plan above, the shipped code is
 authoritative. User-facing behaviour is documented in
-[Auto-memory drafts](https://github.com/hivecommons/hive/blob/v5/src/docs/knowledge-lifecycle.md#auto-memory-drafts).
+[Auto-memory drafts](https://github.com/hivecommons/hive/blob/v6/src/docs/knowledge-lifecycle.md#auto-memory-drafts).
 
 - **Marker.** The drain shipped with the tag `cli-memory` and
   `source: cli-memory` frontmatter, not `auto-memory`.
@@ -504,5 +504,5 @@ authoritative. User-facing behaviour is documented in
 - #17031 / [#17039](https://github.com/hivecommons/hive/pull/17039) — per-agent CLI homes.
 - #17032 / [#17040](https://github.com/hivecommons/hive/pull/17040) — `agents.cli_memory`: disable auto-memory, clear on kick.
 - #11102 — knowledge lifecycle states.
-- [Knowledge system design](https://github.com/hivecommons/hive/blob/v5/src/docs/design/knowledge-system.md), [knowledge lifecycle](https://github.com/hivecommons/hive/blob/v5/src/docs/knowledge-lifecycle.md),
-  [scoped knowledge TOC](https://github.com/hivecommons/hive/blob/v5/src/docs/knowledge-toc.md), [knowledge curator](https://github.com/hivecommons/hive/blob/v5/src/docs/knowledge-curator.md).
+- [Knowledge system design](https://github.com/hivecommons/hive/blob/v6/src/docs/design/knowledge-system.md), [knowledge lifecycle](https://github.com/hivecommons/hive/blob/v6/src/docs/knowledge-lifecycle.md),
+  [scoped knowledge TOC](https://github.com/hivecommons/hive/blob/v6/src/docs/knowledge-toc.md), [knowledge curator](https://github.com/hivecommons/hive/blob/v6/src/docs/knowledge-curator.md).

@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/design/crux-tool-policy.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/design/crux-tool-policy.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Crux: a generic tool policy for the MITM proxy (#14228)
 
@@ -6,8 +6,8 @@ Status: **Proposed (design only).** Spec for #14228, a child of the Crux
 stage 2/3 tracker #14138. No code changes with this record. Implementation
 is cut into the child issues listed under
 [Exit criteria](#exit-criteria-and-implementation-children). The parent
-record is [crux.md](https://github.com/hivecommons/hive/blob/v5/src/docs/design/crux.md). Its
-[Credentials and hive-provided capabilities](https://github.com/hivecommons/hive/blob/v5/src/docs/design/crux.md#credentials-and-hive-provided-capabilities)
+record is [crux.md](https://github.com/hivecommons/hive/blob/v6/src/docs/design/crux.md). Its
+[Credentials and hive-provided capabilities](https://github.com/hivecommons/hive/blob/v6/src/docs/design/crux.md#credentials-and-hive-provided-capabilities)
 section sets the engine/hive split this record relies on.
 
 Scope: the request-level policy that `crux/proxy` applies to agent traffic
@@ -424,7 +424,7 @@ This record answers questions 1–9 of #14228 and draws the pipeline once
 
 ## References
 
-- Spec issue: #14228. Tracker: #14138. Parent record: [crux.md](https://github.com/hivecommons/hive/blob/v5/src/docs/design/crux.md)
+- Spec issue: #14228. Tracker: #14138. Parent record: [crux.md](https://github.com/hivecommons/hive/blob/v6/src/docs/design/crux.md)
 - Forge pressure: #14211 (GitLab/Gitea rule table), #14116 (Forgejo smoke)
 - Code: `src/crux/proxy/rules.go`, `linear_rules.go`,
   `write_surface_enforce.go`, `agent_github_budget.go`,

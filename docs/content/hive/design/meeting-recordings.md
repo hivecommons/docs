@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/design/meeting-recordings.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/design/meeting-recordings.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Meeting recordings in the Inbox: Zoom and Microsoft Teams
 
@@ -9,7 +9,7 @@ platforms map onto the Inbox model the Plaud connector established, the auth
 model each platform forces, what becomes a fact and an Inbox item, and what
 the operator has to register. Read [`inbox-voice-sources.md`](/docs/hive/inbox-voice-sources)
 first for the shipped Inbox and
-[`knowledge-connectors.md`](https://github.com/hivecommons/hive/blob/v5/src/docs/knowledge-connectors.md#zoom-cloud-recordings-type-zoom)
+[`knowledge-connectors.md`](https://github.com/hivecommons/hive/blob/v6/src/docs/knowledge-connectors.md#zoom-cloud-recordings-type-zoom)
 for the operator steps.
 
 ## 1. Goals and non-goals

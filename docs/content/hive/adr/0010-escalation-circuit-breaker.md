@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/adr/0010-escalation-circuit-breaker.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/adr/0010-escalation-circuit-breaker.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # ADR-0010: Escalation circuit breaker for CI fix loops
 
@@ -21,7 +21,7 @@ Hive agents can repair their own failing PRs, but an unbounded retry loop can
 keep re-dispatching blind fixes without surfacing the root CI error. The
 escalation package records the incident that forced this boundary: a console
 test split kept `main` red for days while scanner fix PRs missed the one-line
-failure in shard logs ([escalation package](https://github.com/hivecommons/hive/blob/v5/src/pkg/escalation/escalation.go)).
+failure in shard logs ([escalation package](https://github.com/hivecommons/hive/blob/v6/src/pkg/escalation/escalation.go)).
 
 ## Decision
 
@@ -53,6 +53,27 @@ cadence window. The staleness clock starts when CI SETTLES — a head red on one
 check while others are still running is not yet stuck. The escalation comment
 quotes the number of kicks actually delivered.
 
+### Re-run, do not re-dispatch, a transient-triaged head
+
+A fix kick cannot repair an infrastructure failure. When every failing check
+run on a hive-authored PR's head carries an agent's `hive-ci-transient` triage
+marker, the eval cycle re-runs that head's failed jobs once
+(`rerun-failed-jobs`, through the write-back gate as `ci_rerun`), and the
+reaper and merge watcher send no fix kick and charge no budget while that
+re-run is owed. Only markers in the hive's own comments count, because a
+marker now causes a write: a comment from anyone else cannot spend Actions
+minutes or pause the fix loop. (A hive that cannot name any of its own
+accounts, meaning no App login, `ai_author` or bot login configured and `/user`
+unreachable, falls back to reading every comment, as the other
+hive-authorship checks do.) The cycle that re-runs a head's jobs sends
+it no fix kick either: the reaper, which runs next on the same snapshot,
+skips the PRs just re-run. The re-run gives the checks new run ids, so the markers go
+stale on their own: a head still red afterwards is back in the ordinary loop
+above. The re-run is recorded per head in the ledger; a person or the reviewer
+lane returning an escalated PR to the lane allows one more. Before this,
+projectbluefin/common#1647 spent all six kicks on one head whose agent had
+answered each one with "infrastructure, not this change".
+
 A head is also not re-engaged while the PR is parked at
 `stage/085-needs-decision` **and** an agent's own note on that head said it
 cannot be fixed without that decision (`Entry.DecisionBlockedSHA`,
@@ -75,6 +96,39 @@ budget. Attempts are counted per head TREE, so an empty `ci: retrigger` commit
 does not consume one. An escalation is un-parked automatically —
 `needs-human` removed, ledger reset, one comment saying why — when the head
 goes green or when the shared breakage it escalated over clears.
+
+An escalation the hive raised itself (the ledger records that when it posts
+the escalation comment) is also un-parked on a head red only on optional
+checks, when all of these hold:
+
+- the required set the hive resolved for the base branch (rulesets, classic
+  branch protection, or a declared `auto_merge.required_checks`) is known and
+  non-empty, none of the failing checks is in it, every check in it completed
+  on the head with success, neutral or skipped, and no check is still running;
+- GitHub reports the PR mergeable, with `mergeable_state` `unstable`
+  (mergeable, only checks it does not require failing);
+- the PR carries neither `reviewer-recommend-close` nor `reviewer-handoff`,
+  the reviewer verdicts that leave `needs-human` in place on purpose;
+- the newest `needs-human` label event on the PR is the hive App's own
+  `labeled`. This is one read of the PR's issue events, made only when every
+  other condition holds; a read error holds the un-park for that pass, and a
+  label a person put back last is theirs from then on and is never lifted.
+
+Such a head draws no re-dispatch from the stuck-red reaper and counts no
+attempt. The PR merges through the lane, which gates on the same resolved set.
+Where `auto_merge.required_checks` is declared, the merge-eligible classifier
+also files it as merge-eligible. In a repository with no declared set that
+classifier (which reads the declared set only) still lists the PR as CI
+failing, so its owner may still get a FIX-BEFORE-NEW nudge for the optional
+red check, exactly as when a person removes the label. The PR follow-up router
+may likewise send the owner one CI-failure follow-up for that head, as it does
+for any settled red head that is not escalated.
+Without this lift the label stayed on a PR GitHub would merge as it stands
+until a person removed it (Danathar/tududi#658). A `needs-human` a person
+applied, or one the ledger only observed, keeps waiting for a fully green head
+or a person. If the hive's own label never landed (the label call failed) and
+the head qualifies, the ledger returns the PR to the automated lane without
+adding the label at all.
 
 ### Hand off after one reviewer pass
 

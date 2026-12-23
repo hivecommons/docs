@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/design/capability-aware-assignment-boundary.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/design/capability-aware-assignment-boundary.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Capability-aware contributor task assignment: the hub/relay decision boundary
 

@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/adr/0019-escalation-over-stalling.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/adr/0019-escalation-over-stalling.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # ADR-0019: Escalate to direction, spec, signal, or meta-issue instead of stalling
 
@@ -17,8 +17,8 @@ still apply; use `hold` or GitHub branch rules when merging must stop. See
 for the enforcing review gate and trusted-human override.
 
 The current commands are implemented by `SweepIssueUnparkCommands` and
-`tryUnparkPullRequest` in [issue command handling](https://github.com/hivecommons/hive/blob/v5/src/pkg/github/issue_unpark_command.go)
-and [PR decision handling](https://github.com/hivecommons/hive/blob/v5/src/pkg/github/pr_unpark_decision.go).
+`tryUnparkPullRequest` in [issue command handling](https://github.com/hivecommons/hive/blob/v6/src/pkg/github/issue_unpark_command.go)
+and [PR decision handling](https://github.com/hivecommons/hive/blob/v6/src/pkg/github/pr_unpark_decision.go).
 The amendments below are migration history, not alternate current instructions.
 
 ## Context
@@ -45,7 +45,9 @@ escalation must choose one of four moves:
    is a maintainer decision, authority grant, risk acceptance, or product/voice
    choice. Park an **issue at `stage/045-needs-decision`**, or a **PR at
    `stage/085-needs-decision`**, and post exactly one comment to the maintainer
-   with a short question and concrete options `A`, `B`, and `C`.
+   with a short question and concrete options `A`, `B`, and `C`; with
+   `hive-open-issue comment … --needs-decision` the relay applies the park
+   label as part of the comment, so no separate label step is needed.
 2. **`needs-spec`** — Use when the issue cannot be implemented safely because
    the expected behavior, API contract, acceptance criteria, or compatibility
    rule is missing. File one issue labelled `kind/spec` and `needs-spec` that

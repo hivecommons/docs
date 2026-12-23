@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/security-model.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/security-model.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Security model: how Hive keeps autonomous agents from doing damage
 
@@ -16,7 +16,7 @@ Check the effective configuration before relying on a gate; a dashboard
 toggle alone is not evidence of enforcement.
 
 Companion pages: [security-threat-model.md](/docs/hive/security-threat-model)
-(attacker view), [security.md](https://github.com/hivecommons/hive/blob/v5/src/docs/security.md) (log scrubbing),
+(attacker view), [security.md](https://github.com/hivecommons/hive/blob/v6/src/docs/security.md) (log scrubbing),
 [securing-your-hive.md](/docs/hive/securing-your-hive) (first-time operator guide).
 
 ## Choose a reading path
@@ -76,7 +76,7 @@ are enabled on a given hive.
 | Forced egress through the proxy (iptables) | proxy bypass | `src/deploy/entrypoint.sh` | boot log; no `HIVE_PROXY_ADVISORY_OK` |
 | Tiered GitHub tokens per agent mode | blast radius of a leaked token | `src/crux/agentmode`, `src/crux/agent/manager_tokens.go` | token tier on the agent card |
 | Proxy-side credential injection (opt-in) | token theft | `HIVE_PROXY_INJECT_GH_AUTH` | `security.credentialInjection` in governor config |
-| Sandbox Job GitHub read relay (opt-in) | anonymous 60/hr API cap; token in the Job | `agent_sandbox.job.github_read_proxy` | `sandbox GitHub read relay enabled` boot line |
+| Sandbox Job GitHub read relay (on by default where configured) | anonymous 60/hr API cap; token in the Job | `agent_sandbox.job.github_read_proxy` | `sandbox GitHub read relay enabled` boot line |
 | Sandbox Job inference listener (opt-in) | gateway key in the Job | `agent_sandbox.job.inference_proxy` | `sandbox inference listener enabled` boot line |
 | Inference-key placeholder swap | provider key theft | `src/pkg/apiproxy` | agent env shows `sk-hive-<agent>` |
 | `gh` wrapper with per-agent restrictions | denied commands | `bin/gh-wrapper.sh` | `gh` resolves to `/usr/local/bin/gh` |
@@ -188,7 +188,7 @@ summaries, messages) is fenced in a nonce-tagged `<untrusted-inbox-data>`
 envelope before it reaches spektacular or an agent prompt
 ([inbox-voice-sources.md](/docs/hive/inbox-voice-sources)); canaries are planted per task and agent output is
 scanned for them. Session state is pruned and logs are scrubbed
-([security.md](https://github.com/hivecommons/hive/blob/v5/src/docs/security.md)).
+([security.md](https://github.com/hivecommons/hive/blob/v6/src/docs/security.md)).
 
 Customer profiles follow the same rule. An agent cannot read the customers
 store. When a kick is about an issue whose author, assignee or claimer is a
@@ -290,7 +290,7 @@ that gives the named person's profile the matching GitHub activity.
 
 One part of this section is a request your browser makes, not the hive. The list
 shows a GitHub picture for each person with a confirmed GitHub login. Your
-browser asks `github.com/<login>.png` over https for the people on screen. It does
+browser asks `avatars.githubusercontent.com/<login>` over https for the people on screen. It does
 this late, only for rows you can see, and it sends no referrer. GitHub learns
 your IP address and which logins were asked for. So it can tell you have those
 GitHub users in your customer list. It learns nothing else about them. The hive
@@ -326,6 +326,18 @@ file on the volume, never from `hive.yaml`, which records only paths and
 variable names. The dashboard never returns a key value. Agents using cloud
 CLI backends (Claude, Copilot, Codex, Goose) run with the provider credential
 you connected, because the CLI needs it.
+
+**GitHub webhook secret.** The HMAC secret a self-hosted hive uses to
+verify `X-Hub-Signature-256` on GitHub deliveries is per hive, never
+fleet-shared. The hive generates it itself (Settings, Generate secret) and
+stores it only at `/data/github-webhook-secret.key` (0600) on its own data
+volume; no hive reads another hive's file, and no `hive.yaml` field carries
+the value (configuration only names env vars, and a `github.webhook_secret`
+key is ignored). `GITHUB_WEBHOOK_SECRET` overrides the file and must not be
+shared across hives: one leaked value would let an attacker sign deliveries
+for every hive that uses it. Tests in `src/pkg/github/webhook_secret_test.go`
+pin both properties
+([#22449](https://github.com/hivecommons/hive/issues/22449)).
 
 **Secrets at rest.** The secret values a spoke stores on its data volume
 (the owner-only key files under `/data/secrets`, the Copilot device-flow
@@ -426,7 +438,7 @@ observation: it never refuses, delays or changes a connection, and a failed or
 slow audit write is logged locally and otherwise ignored. The audit itself adds
 no policy: without the opt-in operator policy below, the destination guard
 above is the only thing on these paths that can refuse traffic. See
-[audit-log.md](https://github.com/hivecommons/hive/blob/v5/src/docs/audit-log.md#tunnel-egress-rows).
+[audit-log.md](https://github.com/hivecommons/hive/blob/v6/src/docs/audit-log.md#tunnel-egress-rows).
 
 **Operator egress policy for uninspected tunnels (opt-in).** An operator can
 restrict where those uninspected legs may go with allow and deny patterns in
@@ -442,7 +454,7 @@ network:
 It is off by default: with no `tunnel_egress` block (or both lists empty) the
 proxy runs exactly the code it runs without the feature, so a default install
 refuses nothing it allows today. Patterns use the
-[`upstream_proxy.hosts` grammar](https://github.com/hivecommons/hive/blob/v5/src/docs/network-requirements.md#egress-through-a-corporate-forward-proxy):
+[`upstream_proxy.hosts` grammar](https://github.com/hivecommons/hive/blob/v6/src/docs/network-requirements.md#egress-through-a-corporate-forward-proxy):
 exact host, `*.domain` (subdomains only), `.domain` (domain and subdomains), IP
 literal, CIDR, or `*`. Each list matches when either the host the agent named
 or the address it resolved to matches a pattern. `deny` is checked first and
@@ -566,7 +578,7 @@ configuration, including App credentials for hosted spokes, in the response.
 
 **Authorization decision point (shadow mode).** Several gates decide whether
 a write may happen. They sit in different places, and the
-[design record](https://github.com/hivecommons/hive/blob/v5/src/docs/design/authorization-decision-point.md) proposes one shared
+[design record](https://github.com/hivecommons/hive/blob/v6/src/docs/design/authorization-decision-point.md) proposes one shared
 point for them. The first slice is a measurement, and it is off by default.
 Set `HIVE_AUTHZ_SHADOW=true` to turn it on.
 
@@ -639,8 +651,13 @@ do not.
 * **PR commands (085/070).** Bare `/hive approve` is acknowledged only.
   On an eligible Hive-authored PR, `/hive decision <instruction>` routes
   the full text to the author/fixer. `/hive decision approve <rationale>`
-  records approval for the current head and can release `requires_human`.
-  This requires repo write access or higher **and** configured merger trust.
+  records approval for the current head and can release `requires_human`:
+  on any PR at 085/070, on a workflow-path PR whose fence it releases, and
+  on any other contributor-lane PR whose verdict asks for a person, when a
+  trusted merger posts it after the head (see the review-verdict gate in
+  [hive-merge.md](/docs/hive/operations/automation-and-review/hive-merge#contributor-lane-auto-merge)). An edited comment
+  never counts. This requires repo write access or higher **and**
+  configured merger trust.
   Other authors use GitHub reviews/manual merging. Commands do not waive
   CI, holds, author admission or path fences. See
   [the exact gate contract](/docs/hive/running-at-level-6#does-the-hive-reviewer-stop-a-merge).
@@ -687,7 +704,7 @@ held the write. It writes a log line and an audit entry (`session_taint_label`,
 blocks, holds, restricts or alters a request or an action, and it stores
 labels, counts and ids only, never a credential or any content. A restart
 starts every session clean. It is a measurement step toward the design in
-[design/session-taint.md](https://github.com/hivecommons/hive/blob/v5/src/docs/design/session-taint.md); no enforcement exists, so
+[design/session-taint.md](https://github.com/hivecommons/hive/blob/v6/src/docs/design/session-taint.md); no enforcement exists, so
 it adds no protection yet and must not be read as a control. Reads Hive cannot
 see (local files, shell output, direct provider traffic) produce no label.
 
@@ -709,8 +726,8 @@ mutation, merge decision, sentinel finding and watchdog action to
 `/data/audit.jsonl`, rotated at 5 MB with three backups and a 90-day
 retention. The token-access log records which agent used a credential for
 which command. Proxy decisions, review evidence bundles and scrubbed agent
-transcripts complete the set. See [audit-log.md](https://github.com/hivecommons/hive/blob/v5/src/docs/audit-log.md) and
-[token-access-log.md](https://github.com/hivecommons/hive/blob/v5/src/docs/token-access-log.md).
+transcripts complete the set. See [audit-log.md](https://github.com/hivecommons/hive/blob/v6/src/docs/audit-log.md) and
+[token-access-log.md](https://github.com/hivecommons/hive/blob/v6/src/docs/token-access-log.md).
 
 **Budgets and caps.** A seven-day token budget warns at a configurable
 percentage and suppresses tasks on exhaustion. Fair-share scheduling spreads
@@ -1028,7 +1045,8 @@ importance:
   `HIVE_SESSIONS_AUTOSTART=false` turns it off. See
   [Startup auto-answer](/docs/hive/api-reference/sessions#startup-auto-answer).
 - **Publishing stays hive-side.** With `dashboard.sessions.publish: true`
-  (off by default; `HIVE_SESSIONS_PUBLISH` overrides the file), the session's creator can ask
+  (off by default; an owner sets it in Settings → Dashboard or with the
+  admin MCP `sessions.publish`; `HIVE_SESSIONS_PUBLISH` overrides it), the session's creator can ask
   the hive to file the session's RFC issue and child issues
   (`POST /api/sessions/{id}/publish`). The hive writes them with its own
   GitHub credential in the dashboard process; no credential is ever placed
@@ -1074,7 +1092,8 @@ found in a session home was adopted into the shared login; session id,
 trigger, the preserved file's path and, for Codex and OpenCode, the vendor and
 file, never token material), `session_created`, `session_started` (the
 outcome of the background start), `session_autostart` (how the startup auto-answer ended and which
-screens it answered), `session_closed`, `session_renamed`, `session_input` and
+screens it answered), `session_closed`, `session_renamed`, `session_archived` (an archive or unarchive of a
+finished session; detail `archived=true` or `archived=false`), `session_input` and
 `session_upload` record the user and session id (never input text).
 `session_publish` records the user, session id, repository, the branch and
 commit pushed, the issues filed and the outcome (or the refused repository).
@@ -1112,7 +1131,7 @@ check, DCO trailer checks, a documentation link check and formal-model
 checks. Image attestations are turned off because they broke
 multi-architecture manifests, and a guard workflow keeps them off. An SPDX
 software bill of materials per image is attached to each release
-([releases.md](https://github.com/hivecommons/hive/blob/v5/src/docs/releases.md)). Container images are not signed.
+([releases.md](https://github.com/hivecommons/hive/blob/v6/src/docs/releases.md)). Container images are not signed.
 `.github/CODEOWNERS` covers the security-sensitive paths but is advisory
 until code-owner review is required in branch protection.
 
@@ -1128,9 +1147,10 @@ until code-owner review is required in branch protection.
 * **PR decision parking is 085.** A trusted merger's GitHub **Approve**
   review must name the current head to clear the enforcing sweep gate.
   It can override any swarm outcome, including a request for changes;
-  the audit records who overrode what. On eligible Hive-authored PRs,
-  `/hive decision approve` can answer `requires_human`, while other decision
-  text sends work to the fixer. Bare `/hive approve` never releases a PR.
+  the audit records who overrode what. A trusted merger's
+  `/hive decision approve` can answer `requires_human` on any PR, while
+  other decision text sends work to the fixer on eligible Hive-authored
+  PRs. Bare `/hive approve` never releases a PR.
   The detailed [command boundaries](#7-contributor-trust) above still apply.
 * **Owner-only security settings.** Changes to `ioscan`, intent enforcement,
   review requirements and the agent sandbox require the `owner` role.
@@ -1139,7 +1159,7 @@ until code-owner review is required in branch protection.
   or freezing the watchdog does not stop the App from merging existing PRs.
   Use the [L6 emergency-stop table](/docs/hive/running-at-level-6#stops-smallest-to-largest)
   to choose the right boundary.
-* **Hooks** run only vetted actions from a fixed set ([hooks.md](https://github.com/hivecommons/hive/blob/v5/src/docs/hooks.md)).
+* **Hooks** run only vetted actions from a fixed set ([hooks.md](https://github.com/hivecommons/hive/blob/v6/src/docs/hooks.md)).
 * **Advisory digests** are pinned to one analysed commit; findings whose
   file no longer exists are dropped.
 
@@ -1149,7 +1169,7 @@ until code-owner review is required in branch protection.
 * **Nothing remembers what a session has read.** Pattern scanning checks each
   outgoing message on its own, so a reworded copy of something an agent read
   earlier passes. Session taint is designed for this
-  ([design/session-taint.md](https://github.com/hivecommons/hive/blob/v5/src/docs/design/session-taint.md)); only its observe-only
+  ([design/session-taint.md](https://github.com/hivecommons/hive/blob/v6/src/docs/design/session-taint.md)); only its observe-only
   recorder exists, and it does not block anything.
 * **`ioscan` does not scan tool output.** Web fetches, MCP results and files
   in cloned repositories reach the agent unscanned
@@ -1168,13 +1188,16 @@ until code-owner review is required in branch protection.
 * **DCO is policy-driven inside Hive.** Enforce it repo-side for a hard
   guarantee.
 * **Agents share one container.** Per-user separation is not per-task
-  containers. The sandbox is opt-in and two-gated.
+  containers. The sandbox is opt-in and two-gated. A separate, opt-in
+  contributor-side krun microVM (`HIVE_CONTAINER_OCI_RUNTIME=krun`, see
+  [contributor-relay.md](/docs/hive/contributor-relay) "Hardened mode") does not
+  change the isolation of the hive's own agents.
 * **Container images are not signed.**
 * **No CodeQL or container CVE scan** runs in this repo's CI.
 * **Branch protection is GitHub's.** Hive does not configure or verify it.
 * **Gate-integrity invariants are a proposal.** Refusing agent force-pushes
   and history rewrites is designed
-  ([design/gate-integrity-invariants.md](https://github.com/hivecommons/hive/blob/v5/src/docs/design/gate-integrity-invariants.md)),
+  ([design/gate-integrity-invariants.md](https://github.com/hivecommons/hive/blob/v6/src/docs/design/gate-integrity-invariants.md)),
   not enforced.
 * **Hub registration has no review step.** Any spoke with the derived keys
   can register.
@@ -1217,6 +1240,6 @@ and lists the requirements Hive cannot cover.
 
 ## Reporting vulnerabilities
 
-Follow [SECURITY.md](https://github.com/hivecommons/hive/blob/v5/SECURITY.md): use GitHub private vulnerability
+Follow [SECURITY.md](https://github.com/hivecommons/hive/blob/v6/SECURITY.md): use GitHub private vulnerability
 reporting from the repository's Security tab, or contact a maintainer
 directly. Do not open a public issue.

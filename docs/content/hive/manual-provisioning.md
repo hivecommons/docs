@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/manual-provisioning.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/manual-provisioning.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Provisioning a Hosted Hive
 
@@ -71,7 +71,7 @@ Path B, `meta.json`, placeholder pools, claiming, upgrade-via-hub) is
 
 ### What "standalone" means
 
-A standalone hive has **no hub**. In `src/pkg/config/config.go` the `hub:` block
+A standalone hive has **no hub**. In `src/pkg/config/hub_config.go` the `hub:` block
 is a `HubConfig` whose zero value has `Enabled: false`, so a config that simply
 omits `hub:` is already hub-less. Concretely, a standalone hive needs **none** of
 the hub plumbing the rest of this guide describes:
@@ -166,7 +166,7 @@ kubectl apply -k .
 > tags (`stable`, `candidate`, `edge`, `v4-latest`) and a short-SHA tag per
 > merge. A `vX.Y.Z` **image** tag exists only when the automated tagged-release
 > workflow (`.github/workflows/tagged-release.yml`, see
-> [Tagged releases](https://github.com/hivecommons/hive/blob/v5/src/docs/releases.md)) has cut that version — it retags the merge's
+> [Tagged releases](https://github.com/hivecommons/hive/blob/v6/src/docs/releases.md)) has cut that version — it retags the merge's
 > short-SHA images. That workflow landed after the `v4.0.0` git tag, so there is
 > **no `:v4.0.0` image**; `newTag: v4.0.0` is an `ImagePullBackOff`. Pin a
 > version tag only after confirming it on the
@@ -656,7 +656,7 @@ Before the first `apply -k`, verify:
 Every value below is a placeholder in the overlay. Cited location is where the
 key is defined (config struct) and where you edit it (overlay file).
 
-| Swap | Default / placeholder | Where you edit it | Config location (`src/pkg/config/config.go`) |
+| Swap | Default / placeholder | Where you edit it | Config location (`src/pkg/config/`) |
 |---|---|---|---|
 | RWX/RWO `storageClassName` | `YOUR_RWX_STORAGE_CLASS` (example uses `ocs-storagecluster-cephfs`) | `patch-pvc-storageclass.yaml` | base `hive-data` PVC (`src/deploy/k8s/pvc.yaml`) — RWO is fine for the default single replica |
 | Route host domain (OpenShift) | `hive.apps.joes-cluster.example.com` (example) | `route.yaml` `spec.host` | `route.openshift.io/v1` Route |
@@ -826,7 +826,7 @@ A standalone hive needs **no hub egress**. The minimal outbound allowlist is:
 
 Hub hosts (`hub.hivecommons.dev`) are **not** required. For the full egress matrix
 (ports, hosts, when each is needed) see
-[network-requirements.md](https://github.com/hivecommons/hive/blob/v5/src/docs/network-requirements.md); for the capability rationale
+[network-requirements.md](https://github.com/hivecommons/hive/blob/v6/src/docs/network-requirements.md); for the capability rationale
 see [net-admin-requirement.md](/docs/hive/net-admin-requirement).
 
 ### Agent backend
@@ -849,7 +849,7 @@ Swap `backend: vllm` to hit `HIVE_VLLM_ENDPOINT` directly. Hive does not
 default this to an in-cluster Service; set it only when the target cluster can
 resolve and reach that endpoint (hosted provisioning injects it from the
 cluster `inference_endpoint` setting). Verify any key against
-`src/pkg/config/config.go` before adding it.
+`src/pkg/config/` before adding it.
 
 ### Standalone completion checks
 
@@ -1289,7 +1289,7 @@ YAML
 
 > **Gotcha — `github.app_id` cannot be empty.** Config validation requires
 > **either** `github.token` **or** `github.app_id` to be set
-> (`pkg/config/config.go`: `github.token or github.app_id is required`). A hive
+> (`pkg/config/validate.go`: `github.token or github.app_id is required`). A hive
 > awaiting its real App must carry the **placeholder sentinel**
 > `app_id: 999999999` or it will refuse to boot.
 
@@ -1970,7 +1970,7 @@ kubectl --context <hub-reachable-cluster> -n hive-hub exec "$HUB_POD" -c hub -- 
 | Pod `1/1 Running` but hive shows **offline**; spoke logs `hub heartbeat rejected status=401` | No `HIVE_HUB_SECRET` in the deployment env | Add `HIVE_HUB_SECRET` (+ `HIVE_HUB_URL`) env from a working hive; the pod rolls and heartbeats |
 | Pod `1/1 Running` but hive shows **offline**; no 401, heartbeat just stopped | Heartbeat goroutine died; liveness probe on `/api/health` can't detect it | Point livenessProbe at `/api/livez`; restart to revive now |
 | Pod restarting repeatedly (`RESTARTS` climbing) while the app looks fine; hub unreachable/firewalled | Old liveness probe failed on stale *heartbeat success* — a connectivity condition a restart can't fix | Redeploy to pick up the attempt-based `/api/livez` (+ `startupProbe`); check `/api/health/deep` → `hub_heartbeat` for the real connectivity state |
-| Pod SIGKILLed (exit 137) ~2s after every start, `CrashLoopBackOff`; node reports `DiskPressure` or the `/data` PVC is near its cap | `/data` (or the node disk behind a local-path PVC) filled up; kubelet evicts the pod on every start | Before it gets there, `/api/health/deep` → `data_disk` warns at 75%/85% and fails at 95% (the fail raises a hub alert) and the governor pauses agent kicks at the same 95% threshold; see the [DiskPressure recovery runbook](https://github.com/hivecommons/hive/blob/v5/src/docs/diskpressure-recovery-runbook.md) for what is safe to delete and how to expand |
+| Pod SIGKILLed (exit 137) ~2s after every start, `CrashLoopBackOff`; node reports `DiskPressure` or the `/data` PVC is near its cap | `/data` (or the node disk behind a local-path PVC) filled up; kubelet evicts the pod on every start | Before it gets there, `/api/health/deep` → `data_disk` warns at 75%/85% and fails at 95% (the fail raises a hub alert) and the governor pauses agent kicks at the same 95% threshold; see the [DiskPressure recovery runbook](https://github.com/hivecommons/hive/blob/v6/src/docs/diskpressure-recovery-runbook.md) for what is safe to delete and how to expand |
 | Pod `CrashLoopBackOff` exit 255, SCC `restricted-v2` | `hive-anyuid` RoleBinding subject points at the wrong namespace | Set `subjects[].namespace` to the hive's own `$NS`, delete the pod |
 | Pod won't boot: `github.token or github.app_id is required` | `github.app_id` empty in the seed | Set the placeholder sentinel `app_id: 999999999` — exactly that value, see [Placeholder `app_id`](#placeholder-app_id). Any other stand-in number is treated as a real App |
 | Pod `CrashLoopBackOff` with `failed to init GitHub App auth` / `reading app key ...: no such file`, restarts climbing, hive offline on the hub, rollout stuck with two crashlooping pods | A non-sentinel placeholder `app_id` plus a real `installation_id`, and no private key at `key_file`. Older builds exited before the listener bound, so nothing was visible in the dashboard | Set `app_id` to the real App ID and install the PEM at `key_file` (or set `app_id` to the sentinel `999999999` to park the hive in dashboard-only mode). Patch `/data/hive.yaml.dashboard` and restart. Current builds boot degraded and show the reason in the GitHub App banner instead of crashlooping |

@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/troubleshooting.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/troubleshooting.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Hive troubleshooting
 
@@ -83,7 +83,7 @@ Operators without direct host shell access can read Hive's logs, auth proxy outp
 
 ## Config fails to load or save
 
-Hive reads `/etc/hive/hive.yaml` by default, or `HIVE_CONFIG`/`--config` when set. Startup logs `failed to load config` when `config.LoadWithDashboardOverlay` fails. Common validation strings in `src/pkg/config/config.go` include:
+Hive reads `/etc/hive/hive.yaml` by default, or `HIVE_CONFIG`/`--config` when set. Startup logs `failed to load config` when `config.LoadWithDashboardOverlay` fails. Common validation strings in `src/pkg/config/` include:
 
 - `project.org is required`
 - `at least one agent must be configured`
@@ -128,7 +128,7 @@ config OK: /etc/hive/hive.yaml
   files you might not have thought to look at. Overlays dropped by the
   invalid-overlay guard are already gone from the reported roster and were
   logged at `ERROR` during the load — see
-  [Config layering](https://github.com/hivecommons/hive/blob/v5/src/docs/config-layering.md#what-makes-an-overlay-valid).
+  [Config layering](https://github.com/hivecommons/hive/blob/v6/src/docs/config-layering.md#what-makes-an-overlay-valid).
 
 Run it inside the deployment that holds the real overlay files, not against a
 local copy of `hive.yaml`:
@@ -139,6 +139,10 @@ kubectl exec deploy/hive -- hive validate       # Kubernetes
 podman exec hive hive validate                  # Podman
 ```
 
+### Report configuration risks: `hive doctor`
+
+`hive doctor [-config path] [-json]` loads the config the way `hive validate` does and reports findings without gating on them (exit 1 only when the config does not load). The `review_fixer` check reports whether `review.fixer_agent` names an enabled, unpaused, push-capable agent, whether each `review.fixer_fallback_agents` entry is usable, which push-capable agents exist, why any configured fixer would be refused, and the YAML to fix it. Severity is `warn` when a red PR could go unrepaired (the same condition as the startup `review fixer config` warning), `info` when only fallbacks resolve, and `ok` otherwise. It uses the same classifier as the no-push-capable-fixer escalation comment ([hivecommons/hive#24923](https://github.com/hivecommons/hive/issues/24923)).
+
 ## GitHub credentials are missing or invalid
 
 When no token or App credentials are usable, Hive starts the dashboard but disables write-capable GitHub work. The code logs these exact messages from `src/cmd/hive/main_github_app.go` depending on the state:
@@ -147,7 +151,7 @@ When no token or App credentials are usable, Hive starts the dashboard but disab
 - `GitHub App configured without credentials — hive starting in dashboard-only mode. Install the app and provide installation_id + key to enable agents.`
 - `persisted user token is invalid or expired`
 
-Check the configured `github:` block, the `HIVE_GITHUB_TOKEN` secret/env var, or the GitHub App `app_id`, `installation_id`, and `key_file`. For App setup, use the dashboard banner or `/gh-setup`; details are in [GitHub App setup](/docs/hive/integrating-with-hive/github-app-setup). Note the dashboard calls this the **Forge App** — the app for your forge (your source control system, e.g., GitHub, GitHub Enterprise, GitLab, or Gitea) — under Governor Config → Forge App. GitLab, Gitea, and Forgejo are **not supported for running a hive** today; see [Forge setup: GitLab, Gitea, and Forgejo](https://github.com/hivecommons/hive/blob/v5/src/docs/forge-app-setup.md).
+Check the configured `github:` block, the `HIVE_GITHUB_TOKEN` secret/env var, or the GitHub App `app_id`, `installation_id`, and `key_file`. For App setup, use the dashboard banner or `/gh-setup`; details are in [GitHub App setup](/docs/hive/integrating-with-hive/github-app-setup). Note the dashboard calls this the **Forge App** — the app for your forge (your source control system, e.g., GitHub, GitHub Enterprise, GitLab, or Gitea) — under Governor Config → Forge App. GitLab, Gitea, and Forgejo are **not supported for running a hive** today; see [Forge setup: GitLab, Gitea, and Forgejo](https://github.com/hivecommons/hive/blob/v6/src/docs/forge-app-setup.md).
 
 ## Workflow-file pushes are rejected by GitHub App tokens
 
@@ -161,7 +165,7 @@ repository **Workflows** permission:
 The branch and filename vary, but the trigger is any push authenticated with a
 GitHub App installation token that creates or updates a file under
 `.github/workflows/`. The failure happens during `git push`, before
-[`hive-open-pr`](https://github.com/hivecommons/hive/blob/v5/src/docs/hive-open-pr.md) can request a PR, so an otherwise healthy
+[`hive-open-pr`](https://github.com/hivecommons/hive/blob/v6/src/docs/hive-open-pr.md) can request a PR, so an otherwise healthy
 agent may finish with local commits but no remote branch or PR.
 
 The in-repo token tiers are deliberately asymmetric:
@@ -196,9 +200,6 @@ agents must be delivered as a patch on the tracking issue for a maintainer to
 apply with their own credentials. Include the target branch, every changed
 workflow path, a complete unified diff, and the verification command/output a
 human should run after applying it.
-
-To land an approved workflow change without granting the App Workflows, see
-the [workflow applier](/docs/hive/workflow-applier).
 
 ## Hosted hive disappeared or its URL times out
 
@@ -362,7 +363,7 @@ confirming counter is `oom_kill` in `/sys/fs/cgroup/memory.events`
 
 Agents run in tmux sessions named `hive-<agent>` managed by Hive's agent manager. There is no v1 `AGENT_READY_MARKER` or `bin/supervisor.sh` loop: the manager drives each agent by delivering a *kick* (its next work prompt) directly into the session and, once running, auto-dismisses the CLI's own startup consent screens.
 
-The login detector (`scanForLoginRequired` in `src/cmd/hive/main.go`) scans recent tmux pane output for the regexes in `governor.sensing.login_patterns`. On a match it logs `login required detected`, pauses the agent, and sends a high-priority notification telling you to attach to `hive-<agent>` and run that backend's login command.
+The login detector (`scanForLoginRequired` in `src/cmd/hive/main.go`) scans recent tmux pane output for the regexes in `governor.sensing.login_patterns`. On a match it logs `login required detected`, pauses the agent, and sends a high-priority notification telling you to attach to `hive-<agent>` and run that backend's login command. For a `claude` agent running on the operator's long-lived token (`HIVE_CLAUDE_OAUTH_TOKEN` or its `_FILE` source) the notification is titled `Claude token rejected: <agent>` instead and omits the login command, since `/login` cannot fix a rejected token; follow [Replace a Claude operator token](https://github.com/hivecommons/hive/blob/v6/src/docs/backend-auth-recovery-runbook.md#replace-a-claude-operator-token) in the runbook.
 
 Useful checks from inside the Hive container/pod:
 
@@ -379,6 +380,8 @@ To recover a paused agent:
 1. Complete the CLI login for that backend outside the pause. Attach to the session (`tmux attach -t hive-<agent>`) and run the login command shown in the notification: `claude login`, `copilot auth login`, `gemini auth login`, or the backend-specific command. The picker expects an interactive OAuth/browser flow, so complete it from a terminal you control rather than leaving the unattended session blocked on it.
 2. Resume the agent from the dashboard, or `POST /api/resume/{agent}`. If the pause outlived its session, the card offers a single `▶ start & resume` instead — see [Start on the agent card, not in tmux](#start-on-the-agent-card-not-in-tmux).
 
+For `claude` agents you rarely need step 2. A successful dashboard Claude sign-in (the agent card's **Sign in Claude for all agents** button, which is one fleet-wide sign-in, not a per-agent login) resumes every claude agent that the login detector paused. It resumes only those: a pause with any other trigger, such as an operator's (`dashboard-api`), the fleet breaker's or a hook's, stays as it is. Each resume is in the Audit Log as `resume` with `trigger=claude-sign-in`, and the sign-in's `claude_auth_complete` entry lists the agents it resumed. The sign-in also re-links any agent whose credential link a token refresh had broken; such an agent's card says **credential bridge broken (private stale file)** until then (see [the agent watchdog notes](/docs/hive/operations/agent-and-governor-controls/agent-watchdog#some-claude-agents-stay-on-login-expired-after-a-sign-in)).
+
 If an agent returns to "needs login" immediately after resuming, the credentials themselves are the problem (expired token, revoked API key, or an account-level sign-out). Re-authenticate that backend's CLI as the agent user, then resume again so the fresh session is picked up.
 
 ## A permission prompt seems to block an agent
@@ -386,6 +389,8 @@ If an agent returns to "needs login" immediately after resuming, the credentials
 On the containerized runtime you normally do **not** need to configure an auto-approve phrase. Claude Code agents launch with `--dangerously-skip-permissions` (`src/crux/agent/manager_launch.go`). Hive seeds `skipDangerousModePermissionPrompt: true` into the Claude settings each agent reads (the shared `/data/home/.claude/settings.json` for `claude` agents, the per-agent HOME and `--settings` file for inference backends) so the "WARNING: Claude Code running in Bypass Permissions mode" screen does not appear at all. If it appears anyway, a kick that finds it selects "Yes, I accept" before delivering instead of restarting the CLI, and the watcher re-runs the `dismissInferencePrompts` routine for any `claude` or inference agent that stays on a consent screen for more than 30 seconds. That routine also dismisses the custom-API-key prompt and generic "Enter to confirm" menus without a hardcoded phrase list. A hive log line `stuck on consent screen, restarting before kick` means the screen could not be accepted in place.
 
 Inference backends (`litellm`, `vllm`, `llm-d`) run Claude Code with an isolated per-agent `HOME`. Hive pre-seeds that HOME's `.claude.json` with onboarding complete and workspace trust entries for `/data/agents/<agent>` and any repo/worktree directories already present below it, then repairs those entries before each Claude launch. This keeps fresh pods from stopping on Claude Code's "Quick safety check: Is this a project you created or one you trust?" dialog.
+
+`claude` agents signed in with a subscription get the same two answers in their own per-agent HOME (`/data/home/agents/<agent>/.claude.json`) before each launch, so an agent switched to the `claude` backend does not open on the "Security notes … Press Enter to continue" screen or the trust dialog. This seed only adds `hasCompletedOnboarding` and the trust entries. It keeps every other key, including the signed-in account, and the file's owner and mode. A file hive cannot read (for example an agent-owned `0600` file on a hive that does not run as root), cannot parse, or cannot replace with the same owner is left as it is, with one `claude first-run seed skipped` warning in the hive log. In that case the trust watcher still presses Enter on the security notes and answers the trust dialog with "Yes, I trust this folder". Agents with no per-agent UID, and hives using `HIVE_SHARED_AGENT_HOME=1`, are not seeded: their `.claude.json` is the hive process's own, or one file shared by the whole fleet.
 
 If an agent still looks wedged on a prompt, capture the pane (`tmux capture-pane -t hive-<agent> -p -S -80`) and check the `hive` logs. A prompt whose selected default is negative (for example "No, exit") is navigated away from before Enter is sent; a genuinely novel prompt that the routine does not recognize is the case to report, along with the captured pane text.
 
@@ -439,7 +444,7 @@ gh api "repos/<owner>/<repo>/git/ref/heads/<branch>" 2>&1 | head -3
 ls -d /data/home/agents/<agent>/* 2>/dev/null
 ```
 
-A 404 from the first command plus commits in the agent's working copy is this scenario. If the branch *is* on the remote, the problem is downstream — go to [`hive-open-pr`](https://github.com/hivecommons/hive/blob/v5/src/docs/hive-open-pr.md#diagnosing-a-pr-request-that-never-opens) instead.
+A 404 from the first command plus commits in the agent's working copy is this scenario. If the branch *is* on the remote, the problem is downstream — go to [`hive-open-pr`](https://github.com/hivecommons/hive/blob/v6/src/docs/hive-open-pr.md#diagnosing-a-pr-request-that-never-opens) instead.
 
 ### Cause 1 — the credential helper is not reachable from the agent's UID
 
@@ -499,7 +504,7 @@ A short task that never pushes successfully at all is cause 1.
 
 ### If neither fits
 
-Read what the PR-request watcher itself concluded. It probes the repository and then the head ref before blaming a push, and writes its verdict to the request's result file — the shapes and where to find them are in [`hive-open-pr`](https://github.com/hivecommons/hive/blob/v5/src/docs/hive-open-pr.md#diagnosing-a-pr-request-that-never-opens).
+Read what the PR-request watcher itself concluded. It probes the repository and then the head ref before blaming a push, and writes its verdict to the request's result file — the shapes and where to find them are in [`hive-open-pr`](https://github.com/hivecommons/hive/blob/v6/src/docs/hive-open-pr.md#diagnosing-a-pr-request-that-never-opens).
 
 ```sh
 kubectl -n hive logs deploy/hive | grep 'pr-request watcher'
@@ -592,7 +597,13 @@ Common causes:
   reporter raises the operator-action class `proxy_upstream_degraded`; check
   cluster egress, DNS and any outbound proxy toward GitHub.
 - The cache file exists but is empty, unreadable, or was not pre-created by the
-  entrypoint as `dev:hive-<agent> 0640`.
+  entrypoint as `dev:hive-<agent> 0640`. When the hive had to create the file
+  itself (owner-only `0600`, which the agent cannot read), every token write
+  for that agent logs the `not pre-created` warning (with `existing=true` on
+  the writes after the first) and `per-agent token cached ...
+  pre_created=false`. The next restart creates the file for the agent's
+  private group, as long as the entrypoint lists the name: a configured agent,
+  its declared replicas, or an autoscale lane's replicas up to the cap.
 - The GitHub App is not installed on the repo, or token minting failed for the
   installation/repository. A hosted hive whose `project.org` is still the slot
   placeholder (`available-…`) logs `app <id> has no installation for
@@ -686,6 +697,24 @@ Before [#4400](https://github.com/hivecommons/hive/issues/4400) hive read that l
 a login prompt: it badged the agent 🔑, and — because a valid token was on disk —
 auto-restarted it straight back into the same 403, which looked like the agent
 crash-looping. Hive no longer treats a 403 as a login signal; a 401 still is.
+
+## An agent shows "model … rejected by the CLI"
+
+```text
+● There's an issue with the selected model (claude-sonnet-5.5). It may not exist or you may not have access to it. Run /model to pick a different model.
+```
+
+That is Claude Code refusing the model id the agent was launched with. The agent's login is fine, which is why its AUTH badge still says logged in; the model id is the problem. Usually it is a typo, such as `claude-sonnet-5.5` where the id is `claude-sonnet-5-5`, or a model this account cannot use.
+
+What hive does about it:
+
+- The agent card shows **blocked: inference (model_rejected): model `<id>` rejected by the CLI: …**, and `/api/status` carries the same text in the agent's status evidence and `lastError`.
+- Kicks back off instead of re-sending work into the same refusal. The first wait is 2 minutes and it doubles after each refusal, using the same backoff as other provider errors (`HIVE_PROVIDER_ERROR_BACKOFF_BASE` and `HIVE_PROVIDER_ERROR_BACKOFF_MAX` in [env-vars.md](/docs/hive/env-vars)). Automatic restarts are held for the same window, because a restart relaunches with the same `--model` and cannot fix it.
+- After **3 refusals of the same id in a row** (one per kicked turn), the agent is paused with trigger `model-rejected` and the reason `model <id> rejected by the CLI 3 times in a row; set a valid model for this agent (the change resumes it)`.
+
+To fix it, set a valid model for the agent (the model picker on its dashboard card or its settings dialog, `PUT /api/config/agent/{name}/models`, or `hivectl agent model-set`). Changing the model or the backend resumes an agent with the `model-rejected` pause and restarts it on the new model, so you do not need to resume it as well; the audit log records the resume with trigger `model-change`. A change does not lift any other pause: an agent you paused yourself stays paused. Picking a different model also clears the backoff at once. If you resume without changing the model, the agent gets three fresh tries and is paused again if the CLI still refuses it, and the same happens if the new model is refused too.
+
+Before this, nothing classified the refusal. Each relaunch cleared the agent's last error, the card showed a healthy, logged-in agent, and the agent kept cycling between kicks and restarts (502 restarts in 24 hours on one hive).
 
 ## Claude agents sit at `Please run /login` although the credential file looks valid (login revoked)
 
@@ -961,12 +990,14 @@ If the status bar shows `[live]` and output really has stopped, the agent is idl
 
 The browser terminal is a live `tmux` attach rendered by ttyd/xterm.js, which means **two** things own the mouse and neither is your browser:
 
-1. **tmux mouse mode owns an ordinary drag** (it is what makes the scroll wheel page back through history). Hold **⇧ Shift** while dragging to bypass it and make a normal terminal selection.
+1. **tmux mouse mode owns an ordinary drag** (it is what makes the scroll wheel page back through history). Hold **⇧ Shift** (on macOS, **⌥ Option**) while dragging to bypass it and make a normal terminal selection.
 2. **xterm.js keeps that selection in its own model, not in the page**, so until [#9941](https://github.com/hivecommons/hive/issues/9941) the browser's Copy command had nothing of the pane to copy — ⌘C appeared to work and pasted whatever the clipboard already held, most visibly in Firefox.
 
 With the selection made, **⌘C** (macOS) or **Ctrl+Shift+C** (Linux/Windows) copies it; the terminal page now answers that gesture itself, as it does the browser's Edit ▸ Copy. A plain **Ctrl+C** is deliberately left alone — it is still SIGINT for the agent's pane. Pasting in is the browser's own: **⌘V** or **Ctrl+Shift+V**.
 
 **An ordinary drag inside an agent CLI selects in the CLI, not the terminal.** Agent CLIs turn mouse reporting on, so tmux hands a plain drag to the application, which copies its selection with an OSC 52 escape (and may toast a tmux paste hint). The browser terminal now forwards that copy to your clipboard ([#9941](https://github.com/hivecommons/hive/issues/9941)); if your browser refused the write, press ⌘C or Ctrl+Shift+C once on the terminal and the CLI's last copy is put on the clipboard from inside that keystroke.
+
+**In an Inception (spek) session a plain drag copies nothing.** Sessions keep tmux's `set-clipboard off`, so a session can never write to a viewer's clipboard, and the CLI's OSC 52 copy is dropped ([#23444](https://github.com/hivecommons/hive/issues/23444)). Select with Shift-drag (Option-drag on macOS) and press Ctrl+Shift+C or ⌘C, as the hint under the terminal says, or press **View as text** next to that hint: it opens the session's last 5000 lines of scrollback as plain text you can select or copy whole, which also reaches content that spans many screens.
 
 **For a login URL, prefer the dashboard's 🔑 *Copy login URL* button** on the agent card. It captures the pane server-side and rejoins wrapped lines, so the OAuth URL arrives whole; a Shift-drag selection of a wrapped URL copies the wrap's newlines with it and the link silently fails at the identity provider.
 
@@ -1040,7 +1071,7 @@ Full reference, including the tri-state inheritance rules:
 
 ## Switching an agent's model
 
-Model selection is a per-agent config field (`agent.<name>.model`), applied at **launch time** as the CLI's `--model` flag (`src/pkg/agent/manager.go`). There is no live in-session `/model` slash command sent over tmux; changing the model means changing the config and relaunching the agent. Do this through the supported paths, which handle the restart for you:
+Model selection is a per-agent config field (`agent.<name>.model`), applied at **launch time** as the CLI's `--model` flag (`src/crux/agent/manager.go`). There is no live in-session `/model` slash command sent over tmux; changing the model means changing the config and relaunching the agent. Do this through the supported paths, which handle the restart for you:
 
 ```bash
 # CLI
@@ -1051,7 +1082,7 @@ Or from the dashboard (which calls `POST /api/model/{agent}/{model}`). Both pers
 
 Two gotchas:
 
-- **Slug spelling is backend-specific.** The Claude CLI expects hyphens (`claude-opus-4-8`); Copilot uses dots (`claude-opus-4.8`). A mis-normalized slug is rejected by that backend. The dashboard offers candidate ids from live `/v1/models` discovery, with a static fallback list in `src/pkg/dashboard/cli_models.go`.
+- **Slug spelling is backend-specific.** The Claude CLI expects hyphens (`claude-opus-4-8`); Copilot uses dots (`claude-opus-4.8`). A mis-normalized slug is rejected by that backend. The dashboard offers candidate ids from live `/v1/models` discovery, with a static fallback list in `src/pkg/dashboard/cli_models.go`. On the `claude` backend a dotted `claude-…` id is refused when you save it (`400`, with the dashed spelling suggested); see [Model ids are checked when you save them](/docs/hive/agent-configuration#model-ids-are-checked-when-you-save-them).
 - **A change that is not operator-owned reverts on restart.** If the model appears to "come back" to the pack default, it was set through a path that did not mark it operator-owned. The `hivectl` and dashboard routes above set operator ownership precisely to prevent that reconciliation.
 
 ## Dashboard auth and access problems
@@ -1094,7 +1125,7 @@ retry after the window.
 
 ## The dashboard shows `issue request stuck` or `effect ledger op stuck`
 
-These are self-report classes (see [fleet-report.md](https://github.com/hivecommons/hive/blob/v5/src/docs/fleet-report.md)) for
+These are self-report classes (see [fleet-report.md](https://github.com/hivecommons/hive/blob/v6/src/docs/fleet-report.md)) for
 work the hive is silently not doing: a relay request file that keeps failing,
 or a journaled external effect the mutation boundary refuses to retry because
 its last attempt ended `Unknown`. Both appear on the Fleet report card and,
@@ -1235,7 +1266,7 @@ next new target gets a fresh budget, as described above.
 
 ## Podman (Quadlet) deployments: failure modes Docker does not have
 
-These are specific to running Hive as systemd units. Everything else in this guide applies unchanged; the install-side counterpart is the **Traps** section of [podman-standalone-quadlet.md](https://github.com/hivecommons/hive/blob/v5/src/docs/podman-standalone-quadlet.md).
+These are specific to running Hive as systemd units. Everything else in this guide applies unchanged; the install-side counterpart is the **Traps** section of [podman-standalone-quadlet.md](https://github.com/hivecommons/hive/blob/v6/src/docs/podman-standalone-quadlet.md).
 
 Commands are shown rootless. For a rootful install drop `--user` from `systemctl`/`journalctl`, and read `%E/hive` as `/etc/hive` rather than `~/.config/hive`. The examples below use `$CONF` for that configuration directory:
 
@@ -1285,7 +1316,7 @@ What does move is `Result=timeout` during the auto-restart window, and `NRestart
 systemctl --user show hive.service -p ActiveState -p SubState -p Result -p NRestarts
 ```
 
-For boot persistence specifically, `systemctl is-enabled` is not evidence either — it reports `generated` regardless. Use `bin/hive-podman-lifecycle-probe.sh check`; see [podman-quadlet-lifecycle.md](https://github.com/hivecommons/hive/blob/v5/src/docs/podman-quadlet-lifecycle.md).
+For boot persistence specifically, `systemctl is-enabled` is not evidence either — it reports `generated` regardless. Use `bin/hive-podman-lifecycle-probe.sh check`; see [podman-quadlet-lifecycle.md](https://github.com/hivecommons/hive/blob/v6/src/docs/podman-quadlet-lifecycle.md).
 
 ### `systemctl cat hive.service` does not show my drop-in
 
@@ -1296,13 +1327,13 @@ systemctl --user cat hive.service | grep -m1 '^ExecStart='
 ls -l ~/.config/containers/systemd/hive.container.d/
 ```
 
-This matters most when an image pin is not taking effect — [podman-quadlet-update-rollback.md](https://github.com/hivecommons/hive/blob/v5/src/docs/podman-quadlet-update-rollback.md) covers the pin, and `bin/hive-podman-update.sh status` prints the pinned digest, the running container's digest, and the unit state together.
+This matters most when an image pin is not taking effect — [podman-quadlet-update-rollback.md](https://github.com/hivecommons/hive/blob/v6/src/docs/podman-quadlet-update-rollback.md) covers the pin, and `bin/hive-podman-update.sh status` prints the pinned digest, the running container's digest, and the unit state together.
 
 ### SELinux denials on `/data` or the secrets directory
 
 On an enforcing host a mislabelled bind mount fails in ways that do not name SELinux — and a private-category denial records **no AVC at all**. The bind mounts carry `:Z` and the named volume deliberately carries **no** relabel suffix; adding `:Z` to the volume is the trap.
 
-Do not weaken SELinux to test the theory. The measured behaviour, including the restore, is in [podman-selinux-avc-evidence.md](https://github.com/hivecommons/hive/blob/v5/src/docs/podman-selinux-avc-evidence.md) and [podman-volume-persistence.md](https://github.com/hivecommons/hive/blob/v5/src/docs/podman-volume-persistence.md); `bin/hive-podman-preflight-host.sh` reports the labels and the secrets group-traverse check directly.
+Do not weaken SELinux to test the theory. The measured behaviour, including the restore, is in [podman-selinux-avc-evidence.md](https://github.com/hivecommons/hive/blob/v6/src/docs/podman-selinux-avc-evidence.md) and [podman-volume-persistence.md](https://github.com/hivecommons/hive/blob/v6/src/docs/podman-volume-persistence.md); `bin/hive-podman-preflight-host.sh` reports the labels and the secrets group-traverse check directly.
 
 ### `tar: can't open '/backup/…': Permission denied` restoring or migrating an archive
 
@@ -1312,7 +1343,7 @@ Rootless, and the archive was written by a root process — anything from Docker
 
 ### Auto-update rolled back, or is not updating
 
-Auto-update is opt-in and off by default. If it rolled back, the published image is bad and **will be retried on the next timer firing** — the unit's own state stays green throughout. If it reports success but changes nothing, a digest pin is probably in force. Both are covered in [podman-auto-update.md](https://github.com/hivecommons/hive/blob/v5/src/docs/podman-auto-update.md).
+Auto-update is opt-in and off by default. If it rolled back, the published image is bad and **will be retried on the next timer firing** — the unit's own state stays green throughout. If it reports success but changes nothing, a digest pin is probably in force. Both are covered in [podman-auto-update.md](https://github.com/hivecommons/hive/blob/v6/src/docs/podman-auto-update.md).
 
 ## Clean reset
 
@@ -1340,7 +1371,7 @@ podman volume rm hive-data
 systemctl --user start hive-gateway.service
 ```
 
-The Podman volume removal is the counterpart of `down -v`, and it is separated onto its own line for the same reason: stopping and starting the units is routine, and `podman volume rm hive-data` is not. `systemctl stop` alone does **not** delete the volume — the units can be stopped and started freely without losing state. To remove the units and every labelled resource as well, use [`bin/hive-podman-teardown.sh`](https://github.com/hivecommons/hive/blob/v5/bin/hive-podman-teardown.sh), which selects by the `io.hivecommons.hive.*` ownership labels.
+The Podman volume removal is the counterpart of `down -v`, and it is separated onto its own line for the same reason: stopping and starting the units is routine, and `podman volume rm hive-data` is not. `systemctl stop` alone does **not** delete the volume — the units can be stopped and started freely without losing state. To remove the units and every labelled resource as well, use [`bin/hive-podman-teardown.sh`](https://github.com/hivecommons/hive/blob/v6/bin/hive-podman-teardown.sh), which selects by the `io.hivecommons.hive.*` ownership labels.
 
 `/data` holds the dashboard config overlay, persisted tokens, logs, and other state; deleting it discards dashboard edits and cached credentials. Back up first if you need any of it — see [Backup & restore](/docs/hive/backup-dr).
 

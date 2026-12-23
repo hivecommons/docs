@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/design/nous-spek-source.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/design/nous-spek-source.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Nous → Spek: the winning experiment as a `spek-new` source
 
@@ -63,7 +63,7 @@ intent, and against the ledger for what it confirmed.
   `/var/run/nous/governor/`; a new row shows up after a restart. It reads
   nothing else from the work directory — not `best_found.json`, not
   `meta_findings.json`. See
-  [Experiment Lab: The experiment loop](https://github.com/hivecommons/hive/blob/v5/src/docs/strategy-lab.md#the-experiment-loop).
+  [Experiment Lab: The experiment loop](/docs/hive/experiment-lab#the-experiment-loop).
 - **Ledger rows pass through untouched.** `GET /api/nous/ledger` (dashboard
   auth) returns each row as the loop wrote it, minus Hive-self rows
   (`nousRepoOnlyLedger`). Extra keys the loop writes are already served.

@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/inbox-transcription.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/inbox-transcription.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Inbox transcription
 
@@ -389,7 +389,7 @@ playback already needs; nothing while transcription is off):
 
 `settings.transcription.egress_hosts` (for the provider `auto` resolves to)
 and the boot log line `inbox transcription enabled` name the hosts. See
-[network-requirements.md](https://github.com/hivecommons/hive/blob/v5/src/docs/network-requirements.md).
+[network-requirements.md](https://github.com/hivecommons/hive/blob/v6/src/docs/network-requirements.md).
 
 ## Upstream text wins
 

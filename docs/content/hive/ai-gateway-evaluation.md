@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/ai-gateway-evaluation.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/ai-gateway-evaluation.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Evaluation: fronting the model backend with a generic AI gateway
 
@@ -8,7 +8,7 @@ No measurements are reported on this page. The spike has not been run. Everythin
 
 ## Who this is for
 
-Operators who already run an AI gateway for metering, quotas and provider translation and want Hive's agents to use it, and maintainers deciding whether the bundled LiteLLM proxy is the right default for spend control. For the existing gateway basics read [Inference backends](https://github.com/hivecommons/hive/blob/v5/docs/inference-backends.md) first.
+Operators who already run an AI gateway for metering, quotas and provider translation and want Hive's agents to use it, and maintainers deciding whether the bundled LiteLLM proxy is the right default for spend control. For the existing gateway basics read [Inference backends](https://github.com/hivecommons/hive/blob/v6/docs/inference-backends.md) first.
 
 ## How model traffic flows today
 
@@ -42,7 +42,7 @@ Routes are installed in `src/cmd/hive/main.go`:
 2. The built-in `litellm` backend resolves in this order: `governor.litellm.local_proxy` first, then an explicit `gateways:` entry named `litellm`, then the legacy `governor.litellm` block or `HIVE_LITELLM_ENDPOINT` (`src/crux/inference/inference.go:37-57`, `src/crux/config/litellm_route.go:67-115`).
 3. `vllm` and `llm-d` use `HIVE_VLLM_ENDPOINT` and `HIVE_LLMD_ENDPOINT` and send no key (`src/cmd/hive/main.go:4350-4366`, `src/cmd/hive/main.go:4514-4520`).
 
-The `GatewayConfig` fields available today are `name`, `kind`, `endpoint`, `api_key_env`, `api_key_file`, `default_model`, `ca_bundle`, `project_id`, `region`, `key_name` and `prices` (`src/crux/config/agent_config.go:606-660`). `kind` is descriptive at runtime: the endpoint is what routes, with `watsonx` the one exception (`src/crux/config/agent_config.go:610-616`). The recognised kinds are `openrouter`, `litellm`, `watsonx` and `custom` (`src/crux/config/agent_runtime.go:762-767`).
+The `GatewayConfig` fields available today are `name`, `kind`, `endpoint`, `api_key_env`, `api_key_file`, `default_model`, `ca_bundle`, `project_id`, `region`, `key_name` and `prices` (`src/crux/config/agent_config.go:613-667`). `kind` is descriptive at runtime: the endpoint is what routes, with `watsonx` the one exception (`src/crux/config/agent_config.go:617-623`). The recognised kinds are `openrouter`, `litellm`, `watsonx` and `custom` (`src/crux/config/agent_runtime.go:762-767`).
 
 ### The bundled LiteLLM, and what "local proxy" means
 
@@ -126,14 +126,14 @@ agents:
     backend: ai-gw
 ```
 
-All keys above exist today (`src/crux/config/agent_config.go:606-660`). Use the model id exactly as the gateway's `/v1/models` returns it; Hive passes it through verbatim.
+All keys above exist today (`src/crux/config/agent_config.go:613-667`). Use the model id exactly as the gateway's `/v1/models` returns it; Hive passes it through verbatim.
 
 To front LiteLLM instead of the model backend directly, point the gateway at the LiteLLM endpoint as its upstream and keep Hive pointed at the gateway. To put the gateway in front of the bundled local proxy, note that `local_proxy: true` makes the translator forward to `127.0.0.1:18445` and wins over any gateway entry for the `litellm` backend (`src/crux/inference/inference.go:50-52`), so a gateway cannot sit in front of the bundled proxy with today's configuration: the loopback hop is fixed. A gateway can sit behind it only by being named as an upstream in `/data/litellm/config.yaml`, which is LiteLLM configuration, not Hive configuration.
 
 ### Step 5: confirm the four behaviours
 
-1. **Model discovery.** The Model Gateways Test button should list the gateway's models. If discovery fails the UI falls back to static or configured lists and marks entries unverified, which is not proof the endpoint is healthy ([Model discovery](https://github.com/hivecommons/hive/blob/v5/docs/inference-backends.md)).
-2. **Price lookup.** The cost card prices a gateway model from, in order, the `prices:` block, the public catalog for the gateway kind that has one, `/model/info` for `litellm`, then the static table (see [Gateway spend and prices](https://github.com/hivecommons/hive/blob/v5/docs/inference-backends.md#gateway-spend-and-prices)). For a `custom` gateway only the `prices:` block applies. A model with none shows as price unknown and is excluded from the total.
+1. **Model discovery.** The Model Gateways Test button should list the gateway's models. If discovery fails the UI falls back to static or configured lists and marks entries unverified, which is not proof the endpoint is healthy ([Model discovery](https://github.com/hivecommons/hive/blob/v6/docs/inference-backends.md)).
+2. **Price lookup.** The cost card prices a gateway model from, in order, the `prices:` block, the public catalog for the gateway kind that has one, `/model/info` for `litellm`, then the static table (see [Gateway spend and prices](https://github.com/hivecommons/hive/blob/v6/docs/inference-backends.md#gateway-spend-and-prices)). For a `custom` gateway only the `prices:` block applies. A model with none shows as price unknown and is excluded from the total.
 3. **Budget-refusal detection.** Exhaust a test key's budget at the gateway and send one prompt. Record whether the gateway's error body matches the phrases in `src/crux/proxy/inference_budget.go:77-92`, and whether the hive reports the spend-limit signal. If it does not match, the hive treats it as an ordinary rate limit and keeps launching runs against a gateway that refuses them.
 4. **Key rotation.** Rotate the key file, send a prompt, and confirm no restart is needed ([Key rotation without a restart](/docs/hive/agent-configuration#key-rotation-without-a-restart)).
 
@@ -260,7 +260,7 @@ Before closing the tracking issue, check that: the recipe was run once on a clea
 
 ## Related
 
-- [Inference backends](https://github.com/hivecommons/hive/blob/v5/docs/inference-backends.md): gateway setup, discovery, prices and troubleshooting.
+- [Inference backends](https://github.com/hivecommons/hive/blob/v6/docs/inference-backends.md): gateway setup, discovery, prices and troubleshooting.
 - [Agent configuration](/docs/hive/agent-configuration#where-a-gateway-key-file-may-live): key file rules and rotation.
 - [Backend support tiers](/docs/hive/operations/agent-and-governor-controls/agent-backend-support-tiers#gateway-path-tier): what a gateway-path backend must prove.
 - [Architecture](/docs/hive/architecture): the inference translator in the process model.

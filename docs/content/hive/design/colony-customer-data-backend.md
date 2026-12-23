@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/design/colony-customer-data-backend.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/design/colony-customer-data-backend.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Colony as the customer-data backend
 
@@ -9,7 +9,7 @@ far in [P5 status](#p5-status). Tracking issue
 Affiliation from colony) and the trust-domain enforcement are built in their
 own PR, and every later phase ships behind its own issue. Related records:
 [Customers](/docs/hive/design/customers) for the spoke-side profile and graph,
-[Customers hub consent](https://github.com/hivecommons/hive/blob/v5/src/docs/design/customers-hub-consent.md) for the consent-first import
+[Customers hub consent](https://github.com/hivecommons/hive/blob/v6/src/docs/design/customers-hub-consent.md) for the consent-first import
 and its 2026-11-19 decision change, [Customers enrichment](/docs/hive/customers-enrichment)
 for the spoke providers, and [telemetry](/docs/hive/dashboard/data-collection-and-telemetry) for the outbound-path
 review every flow here falls under.

@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/work-sources.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/work-sources.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Work sources (`governor.work_source`)
 
@@ -19,11 +19,14 @@ Writing review follow-ups can require additional permissions documented below.
 | A GitHub Projects board | `github_projects` | [Board setup and token scopes](#type-github_projects--github-projects-projects-v2) |
 | Linear teams/projects | `linear` | [Team-to-repository mapping](#type-linear) |
 | Jira Cloud or Jira Data Center | `jira` | [Jira deployment and credentials](#type-jira--jira-cloud-or-jira-data-center) |
+| Gitea or Forgejo issues | `gitea` | [Gitea/Forgejo setup](#type-gitea--gitea--forgejo-issues) |
+| GitLab issues | `gitlab` | [GitLab setup](#type-gitlab--gitlab-issues) |
+| An external provider | `external` | [External provider](/docs/hive/integrations/work-source-providers#external-provider) |
 
 Hosted and dashboard-managed hives configure the block from **Settings → Work
 source**. Self-hosted operators can also set `governor.work_source` in their
 effective `hive.yaml`; on Kubernetes, a ConfigMap is only the first-boot seed
-([config layering](https://github.com/hivecommons/hive/blob/v5/src/docs/config-layering.md)).
+([config layering](https://github.com/hivecommons/hive/blob/v6/src/docs/config-layering.md)).
 
 ### Confirm that work is being read
 
@@ -45,17 +48,42 @@ to the primary source. They are advanced integrations, not extra first-run steps
 
 ## Source reference
 
-The four primary `type` values are `github`, `github_projects`, `linear`, and
-`jira`.
+The seven primary `type` values are `github`, `github_projects`, `linear`,
+`jira`, `gitea`, `gitlab`, and `external`. Run stages (`type: run`) and
+Wavefront (`type: wavefront`) are additive: they append pending run stages or
+ready migration-graph nodes without fabricating GitHub issues.
 Absent or `type: ""` behaves exactly like existing hives with no
 `work_source` block — GitHub Issues on the configured `project.repos`
-(`pkg/config/config.go:1336-1348`, `pkg/worksource/factory.go:15-89`).
+(`pkg/config/work_sources.go:12-32`, `pkg/worksource/factory.go:15-89`).
 
-This page documents all four. Linear has its own deeper guide —
+This page documents all seven. Linear has its own deeper guide —
 [Linear agent integration](/docs/hive/integrating-with-hive/linear-agent-integration) — for the two-way agent-session
 integration (webhooks, session acknowledgement, writing back to Linear);
 this page covers only the read side (`work_source.linear`) for parity with
-the other three.
+the other sources.
+
+## Design signals
+
+The v6 Spektacular design bridge treats design request, design approval, and the
+design artifact as work-source operations instead of GitHub-only calls. The
+minimal write-back surface is: add label, remove label, add comment, and an
+optional status transition. Unsupported status transitions return an explicit
+unsupported error and the dashboard shows the degraded path.
+
+| Source | Design requested | Design approved | Artifact/comment | Status transition |
+|---|---|---|---|---|
+| GitHub / GitHub Projects | `hive-design` label | `design-approved` label | issue comment | n/a |
+| Jira Cloud/Data Center | Jira label plus optional configured transition | label plus optional transition | Jira comment | configured `transitions` map |
+| Linear | Linear label plus optional configured workflow state | label plus optional state | Linear comment | configured `transitions` map |
+| Gitea/Forgejo | Gitea label | Gitea label | issue comment | close/reopen |
+| GitLab | GitLab label | GitLab label | issue note | close/reopen |
+
+Global planning keys `design_requested_status` and `design_approved_status`
+name the Hive-side statuses to apply for Gate 1. Jira and Linear only call their
+native transition APIs when their adapter `transitions` map resolves those names
+to a source transition/state; otherwise design mode stays label-based. Gitea and
+GitLab support source-native labels, comments/notes, and close/reopen status
+updates through their work-source adapters.
 
 Jira Data Center supports an internal **CA bundle** (the certificates used to
 trust your server) and optional client-certificate authentication in current
@@ -81,7 +109,7 @@ still cannot run on them, because enumeration, the merge gate and the agents'
 `gh` path are GitHub-only. Every work source above therefore still targets a
 GitHub repository. See [Forges: GitLab, Gitea and
 Forgejo](/docs/hive/integrations/forges) for the operation list and what runs through
-the adapters today, and [Forge setup](https://github.com/hivecommons/hive/blob/v5/src/docs/forge-app-setup.md) for the reasons.
+the adapters today, and [Forge setup](https://github.com/hivecommons/hive/blob/v6/src/docs/forge-app-setup.md) for the reasons.
 
 ## Spek-published RFCs and children
 
@@ -250,7 +278,7 @@ governor:
       default_repo: your-org/repo  # optional — used when an item's own repo can't be determined
 ```
 
-Config fields (`GitHubProjectsSourceConfig`, `pkg/config/config.go:1696-1703`):
+Config fields (`GitHubProjectsSourceConfig`, `pkg/config/work_sources.go:92-99`):
 
 | YAML key | Go field | Required | Notes |
 |---|---|---|---|
@@ -313,6 +341,9 @@ governor:
               repo: your-org/platform
       assigned_only: true              # optional; requires a connected Linear agent app
       session_agent: scanner           # which hive agent takes Linear agent sessions
+      transitions:                     # optional design-mode workflow states
+        design_requested: "Design Requested"
+        design_approved: "Design Approved"
 ```
 
 A team's (or project's) `repo` also gates review scope-contract recognition: a Linear key found in a PR's body, title, or branch is treated as its scope contract only when that key maps to the PR's repository.
@@ -329,6 +360,9 @@ without a connected app it is a startup error, not "enumerate everything"
 See [Linear agent integration](/docs/hive/integrating-with-hive/linear-agent-integration) for the OAuth app setup,
 webhook wiring, `LINEAR_CLIENT_ID`/`LINEAR_CLIENT_SECRET`/
 `LINEAR_WEBHOOK_SECRET`, and how agents write back to Linear.
+For Spektacular design mode, `linear.transitions` maps Hive design status names
+to Linear workflow state names or ids. Empty means the bridge uses only labels
+and comments.
 
 **ACMM gap issues.** The dashboard's ACMM "Open Issue" / "Open All" buttons
 file on GitHub by default even on a Linear-sourced hive. Set
@@ -369,7 +403,15 @@ governor:
       project_keys: [ENG, OPS]                    # used to build the default JQL
       # jql: "project in (ENG) AND statusCategory != Done"  # optional full override
       repo: your-org/default-repo                 # required for agents to know what to clone
+      repos:                                      # optional — route by component or label; first match wins
+        - component: Billing
+          repo: your-org/billing
+        - label: auth
+          repo: your-org/auth
       hold_labels: [hold, blocked]                # optional — Jira labels that gate an issue
+      transitions:                                # optional design-mode status transitions
+        design_requested: "Design Requested"
+        design_approved: "Design Approved"
 ```
 
 Jira Data Center / Server example:
@@ -394,7 +436,7 @@ governor:
       hold_labels: [hold, blocked]
 ```
 
-Config fields (`JiraSourceConfig`, `pkg/config/config.go`):
+Config fields (`JiraSourceConfig`, `pkg/config/work_sources.go`):
 
 | YAML key | Go field | Required | Notes |
 |---|---|---|---|
@@ -409,9 +451,11 @@ Config fields (`JiraSourceConfig`, `pkg/config/config.go`):
 | `client_cert` | `ClientCert` | No | Data Center only. Optional PEM client certificate for mTLS; set with `client_key`. Dashboard responses expose only `client_cert_set`. |
 | `client_key` | `ClientKey` | No | Data Center only. Optional PEM private key for mTLS; set with `client_cert`. Dashboard responses expose only `client_key_set`. |
 | `project_keys` | `ProjectKeys` | No¹ | Project keys to enumerate, e.g. `["ENG","OPS"]`. Used to build the default JQL when `jql` is empty. |
-| `jql` | `JQL` | No | Full JQL override. When empty, the adapter builds `project in (<keys>) AND statusCategory != Done AND issuetype != Epic`. |
-| `repo` | `Repo` | Yes in practice | GitHub `owner/name` repo agents clone to work these issues; every returned `Issue.Repo` is set to this single value — Jira source config maps to exactly one repo, unlike Linear's per-team repo map. |
-| `hold_labels` | `HoldLabels` | No | Jira label values that gate an issue out of the work list, the Jira analogue of GitHub's `hold` label. |
+| `jql` | `JQL` | No | Full JQL override. When empty, the adapter builds `project in (<keys>) AND statusCategory != Done AND issuetype != Epic` (`jira.go:59-67`). |
+| `repo` | `Repo` | Yes in practice | GitHub `owner/name` repo agents clone to work these issues; the fallback for an issue that matches no `repos` rule. |
+| `repos` | `RepoRules` | No | Ordered rules `{component, label, repo}` that send an issue to another GitHub repo. A rule needs a `component`, a `label`, or both (an issue must then carry both); names match case-insensitively. The first matching rule sets `Issue.Repo`; an issue that matches none uses `repo`. A rule with no selector, or whose `repo` is not `owner/name`, is rejected by the dashboard and fails the source build when it comes from `hive.yaml`. Lets one Jira source feed several repositories, like Linear's per-team map. |
+| `hold_labels` | `HoldLabels` | No | Jira label values that gate an issue out of the work list, the Jira analogue of GitHub's `hold` label (`jira.go:33,143-153`). |
+| `transitions` | `Transitions` | No | Maps Hive design status names (for example `design_approved`) to Jira transition names or ids for Spektacular design mode. Empty means label-only. |
 
 ¹ `project_keys` is not enforced as required by the constructor, but if both
 it and `jql` are empty the built JQL becomes `project in () AND ...`, which
@@ -478,6 +522,91 @@ cycle. For an HTTP rejection, the message is
 fatal — the hive keeps running with an empty work-item list from this source
 until the misconfiguration is fixed.
 
+## `type: gitea` — Gitea / Forgejo issues
+
+Reads open issues from one or more Gitea/Forgejo repositories through REST API
+v1, filters them locally, and exposes source-native label/comment/close/reopen
+mutation for Spektacular design mode.
+
+```yaml
+governor:
+  work_source:
+    type: gitea
+    gitea:
+      base_url: https://codeberg.org        # required; instance root, no /api/v1
+      token: ${GITEA_TOKEN}                 # optional; defaults to token_env
+      # token_env: GITEA_TOKEN              # default when token is empty
+      repos:
+        - repo: acme/service                # Gitea owner/repo
+          work_repo: github-org/service     # optional repo agents clone; defaults to repo
+      states: [open]                        # optional client-side state filter
+      labels: [ready]                       # optional; all listed labels must be present
+      assignee: hive-bot                    # optional
+      hold_labels: [blocked]                # optional in addition to hold/on-hold/hold/review
+```
+
+Returned work items use `SourceType: "gitea"`, `Number: 0`, and
+`ExternalID: "<source repo>#<issue index>"`, so their durable key is
+`<work_repo>!<source repo>#<issue index>` and never the colliding `repo#0`
+form. Mutations map that external id back to the configured source repo and call Gitea's issue
+label, comment, and `PATCH /repos/{owner}/{repo}/issues/{index}` state APIs.
+
+## `type: gitlab` — GitLab issues
+
+Reads open GitLab issues through REST API v4. Self-managed instances set
+`base_url`; empty uses `https://gitlab.com`. The token is sent as
+`PRIVATE-TOKEN`.
+
+```yaml
+governor:
+  work_source:
+    type: gitlab
+    gitlab:
+      # base_url: https://gitlab.example.com # optional; defaults to gitlab.com
+      token: ${GITLAB_TOKEN}                 # optional; defaults to token_env
+      # token_env: GITLAB_TOKEN              # default when token is empty
+      repos:
+        - repo: acme/subgroup/service        # GitLab project path
+          work_repo: github-org/service      # optional repo agents clone; defaults to repo
+      states: [opened]                       # optional client-side state filter
+      labels: [ready]
+      assignee: hive-bot
+      hold_labels: [blocked]
+```
+
+Returned work items use `SourceType: "gitlab"`, `Number: 0`, and
+`ExternalID: "<source project>#<iid>"`, giving stable keys such as
+`acme/subgroup/service!acme/subgroup/service#42`. Label add/remove use GitLab's `add_labels` and
+`remove_labels` issue update fields, comments use issue notes, and status
+transitions call `state_event=close` or `state_event=reopen`.
+
+## `type: external` — provider-operated HTTP/JSON source
+
+Reads work items from an HTTPS shim the provider runs, over the versioned
+`hive.worksource/v1` contract. It is read-only and adds no admission
+authority: Hive keeps identity, credentials, and admission
+([ADR-0020](/docs/hive/adr/0020-external-work-source-boundary)).
+
+```yaml
+governor:
+  work_source:
+    type: external
+    external:
+      name: acme                      # stable SourceType; ^[a-z][a-z0-9_]{1,31}$
+      display_name: Acme Tracker      # dashboard label; defaults to name
+      base_url: https://acme-shim.internal:8443
+      auth_token: $ACME_WORKSOURCE_TOKEN     # must be an env reference
+      # ca_bundle: $ACME_WORKSOURCE_CA       # optional env reference (PEM)
+      repos: [your-org/app]           # required allow-list
+      hold_labels: [hold, blocked]
+      timeout_seconds: 30             # whole ListIssues budget; default 30
+```
+
+Returned work items use `SourceType: "<name>"`, `Number: 0`, and
+`ExternalID` as the provider sent it, giving keys such as
+`your-org/app!ACME-123`. The full wire contract, the validation rules, and the
+stable-identifier warning are in
+[Work source providers](/docs/hive/integrations/work-source-providers#external-provider).
 ## Review backlog routing (`review.backlog`)
 
 Review findings below the blocking line (`review.severity.block_at`), and cited out-of-scope findings, are filed as follow-up items in the tracker named by `review.backlog.destination`. The destination must match the active work source. The item is written with this page's work-source client and credentials (`src/pkg/worksource/review_backlog_sink.go`):

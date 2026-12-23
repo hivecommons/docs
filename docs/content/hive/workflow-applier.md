@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/workflow-applier.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/workflow-applier.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Workflow applier: landing an approved `.github/workflows/` change
 
@@ -63,16 +63,16 @@ gh api repos/hivecommons/hive/contents/.github/workflows/hive-workflow-applier.y
 
 On a successful validation run, the applier produces three things:
 
-1. **`validated-diff` artifact**: the normalized diff file (`change.diff`),
+1. **`validated-diff` artifact** — the normalized diff file (`change.diff`),
    downloadable with `gh run download <run-id> -R <repo> -n validated-diff`.
-2. **Job summary**: a markdown record titled
+2. **Job summary** — a markdown record titled
    `## Workflow diff validated, ready for maintainer push` that includes:
    - approval metadata (approver, source issue, comment URL, diff sha256,
      dispatched by, validated base and commit SHA)
    - the list of paths touched
    - the maintainer push steps (bash snippet)
    - audit lines for the commit message
-3. **Same-repo comment**: if the source issue lives in the same repository,
+3. **Same-repo comment** — if the source issue lives in the same repository,
    a `ready-for-maintainer-push` comment is posted on that issue linking to the
    run and noting the artifact and summary. For cross-repo sources the run
    token cannot comment, so the summary and artifact are the hand-off record.

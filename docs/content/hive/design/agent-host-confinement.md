@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/design/agent-host-confinement.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/design/agent-host-confinement.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Agent host confinement on the default launch path (#4918)
 
@@ -73,7 +73,7 @@ Workspace "confinement" is a `cd`, not a boundary:
 
 - Relay (`contribute-hive ... local`): `HIVE_WORKSPACE_DIR` is exported and the
   tmux pane is started with `-c "$HIVE_WORKSPACE_DIR"`
-  (`bin/contributor-agent.sh:463-472`). That sets the pane's initial working
+  (`bin/contributor-agent.sh:691-708`). That sets the pane's initial working
   directory only; nothing stops the CLI process — running as the contributor's
   own uid — from reading or writing any path that uid can reach.
 - Hub-pod agents: `launchInTmux` starts the session with `new-session -d -s
@@ -137,7 +137,7 @@ command word through the `Bash` tool, and nothing establishes that it stops
 equivalent effects reached another way. None of the following are covered by
 anything in `src/crux/agent/manager_launch.go:628-684` or
 `config/backends.conf:41-77`, and no test in
-`src/pkg/agent/host_state_deny_test.go` exercises them:
+`src/crux/agent/host_state_deny_test.go` exercises them:
 
 - **Absolute or relative path invocation.** `Bash(rpm-ostree:*)` matches the
   leading token `rpm-ostree`; whether Claude Code's matcher also catches
@@ -185,7 +185,7 @@ title names.
 
 The exposure is not uniform. Three shapes exist in this repo today:
 
-1. **Hub-hosted pod agents (containerized hive deployment).** `src/pkg/agent/manager.go`
+1. **Hub-hosted pod agents (containerized hive deployment).** `src/crux/agent/manager.go`
    is the manager for this mode; the K8s manifest at `src/deploy/k8s/deployment.yaml`
    defines the pod's own security context. Agents on this path get per-agent
    uid separation via `agentExecUserSpec`/`su-exec`
@@ -223,7 +223,7 @@ boundary with confidence.
 
 ## The opt-in Podman sandbox, and why it's off by default
 
-`src/pkg/sandbox/sandbox.go` and `src/pkg/agent/sandbox_executor.go` implement
+`src/crux/sandbox/sandbox.go` and `src/crux/agent/sandbox_executor.go` implement
 a working rootless-Podman path: `PodmanArgs` builds `run --rm --userns=keep-id
 -v <workspace>:<mount>:Z --network=<mode>` with an explicit env allowlist that
 filters credential-shaped names (`src/crux/sandbox/sandbox.go:123-146`,
@@ -233,7 +233,7 @@ filesystem.
 
 It is double-gated off: `AgentConfig.SandboxEnabled` requires both the global
 `agent_sandbox.enabled` bool and a per-agent `sandbox.enabled` pointer to be
-true (`src/pkg/config/config.go:1176-1182`); both default to their zero value
+true (`src/crux/config/agent_runtime.go:524-529`); both default to their zero value
 (`false`/`nil`), so an agent is on the sandbox path only if an operator finds
 and sets both knobs. `sandbox-isolation.md` confirms this is deliberate:
 "Sandbox execution is opt-in and the tmux path remains unchanged for all
@@ -325,7 +325,7 @@ estimated from reading the code, not measured.
 - **Dedicated low-privilege UID with no polkit/sudo rights, for the
   `contribute-hive local` / native case specifically.** Hive already has a
   precedent for per-agent UID separation on the hub-pod path
-  (`src/pkg/agent/uidmap.go`, `agentExecUserSpec` at
+  (`src/crux/agent/uidmap.go`, `agentExecUserSpec` at
   `src/crux/agent/manager_tmux.go:178-186`), but that map is scoped to hub-pod
   agents inside an already-containerized deployment (`UIDMapPath =
   "/var/run/hive/uid-map.json"`, `src/crux/agent/uidmap.go:17`) — nothing
@@ -368,7 +368,7 @@ The sandbox is already built, already does real workspace confinement via a
 bind mount and `--userns=keep-id`
 (`src/crux/sandbox/sandbox.go:123-146`), and is exactly the shape the Codex
 comparison in the original issue argues for. The double gate
-(`src/pkg/config/config.go:1176-1182`) is a configuration default, not a
+(`src/crux/config/agent_runtime.go:524-529`) is a configuration default, not a
 missing capability — closing it is materially cheaper than any option in
 category B that requires new code (bwrap/seccomp/VM), and it directly answers
 the mode where the incident actually happened (`local`, no container, no
@@ -412,7 +412,7 @@ overstated claim in the shipped text.
 
 - Whether Claude Code's `Bash(cmd:*)` deny pattern matches absolute-path
   invocation (`/usr/bin/rpm-ostree`) or only the bare command word. Not tested
-  in `src/pkg/agent/host_state_deny_test.go`; the PR's own verification table
+  in `src/crux/agent/host_state_deny_test.go`; the PR's own verification table
   tested the bare-command case only.
 - Whether a shell function/alias/wrapper that ultimately execs a denied binary
   is caught by the same `Bash` tool-call parsing, or bypasses it.

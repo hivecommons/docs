@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/design/customers-signal-audit.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/design/customers-signal-audit.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Customers: signal audit and using customer data to shape managed repos
 
@@ -8,7 +8,7 @@ of what the Customers feature collects today, on the hub and on a spoke, and
 whether each signal works. Part B proposes privacy-safe ways to use that data
 when Hive decides what to work on in the repos it manages. **Nothing in Part B
 is implemented.** Read [customers.md](/docs/hive/design/customers) and
-[customers-hub-consent.md](https://github.com/hivecommons/hive/blob/v5/src/docs/design/customers-hub-consent.md) first for the model this
+[customers-hub-consent.md](https://github.com/hivecommons/hive/blob/v6/src/docs/design/customers-hub-consent.md) first for the model this
 page builds on.
 
 All numbers are counts from the project hive on 2026-11-25. No personal data

@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/acmm-policy-matrix.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/acmm-policy-matrix.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # ACMM Policy Matrix
 
@@ -104,7 +104,7 @@ Decision taken by hive: review is part of L2 proper (COMMENT-only); no L2.5 leve
 
 ### L3 — Quality-Gated (Measured) (7 agents)
 
-Quality agent opens GitHub issues and PRs about testing gaps, coverage, and CI workflows. All other agents remain advisory. CI-maintainer joins to monitor build health. Reviewer works the `hold`-gated PR queue every 30 minutes and posts repo-grounded review comments for the human who lifts the hold; it has no lgtm, approve, or merge power. Key artifact: measurement infrastructure.
+Quality agent opens GitHub issues and PRs about testing gaps, coverage, and CI workflows. All other agents remain advisory. CI-maintainer joins to monitor build health. Reviewer works the `hold`-gated PR queue every 30 minutes and posts repo-grounded review comments for the human who lifts the hold; it has no lgtm, approve, or merge power. Key artifact: measurement infrastructure. L3 is also the first level at which the dashboard shows the **Experiment Lab (nous)** section when `dashboard.experiment_lab` is on (see [Experiment Lab](/docs/hive/experiment-lab#visibility)).
 
 | Agent | Mode | Template |
 |-------|------|----------|
@@ -153,6 +153,8 @@ manual hold; `hive/<hive-id>` records provenance only.
   refused every repository until its `repos:` scope names the one holding the
   `ioscan` red-team corpus. It adds measured attack cases there in
   `hold`-labelled PRs and never posts attack text anywhere else.
+
+Per-repo opt-in `auto_merge.queue_on_approve_and_unhold` (off by default) lets a person finish an agent PR in one step: when one trusted merger both submits an APPROVED review on an agent PR's current head and removes its level `hold`, Hive queues the PR for auto-merge on green CI exactly as the dashboard's queue button does. Nothing else counts as consent, and the self-merge floor stays at L6. See [hive-merge.md](/docs/hive/operations/automation-and-review/hive-merge#one-human-step-at-l5-approve-and-unhold).
 
 | Agent | Mode | Template |
 |-------|------|----------|
@@ -258,7 +260,7 @@ ACMM constrains *agents*; the platform sweeps (sentinel, hold guard, stage
 labels, supersession, …) are not agents and used to run unconditionally
 over `project.repos`. Since the write-back containment gate
 (`pkg/writeback`, see
-[operator-reference.md](https://github.com/hivecommons/hive/blob/v5/src/docs/operator-reference.md#what-hive-writes-to-github-and-when))
+[operator-reference.md](https://github.com/hivecommons/hive/blob/v6/src/docs/operator-reference.md#what-hive-writes-to-github-and-when))
 each *unsolicited* write-back kind has its own floor, and on a PR hive did
 not open it additionally needs the review opt-in label
 (`review.require_labels`, default `hive-review`). Hive-authored PRs and
@@ -269,14 +271,62 @@ gated. Defaults (override under `writeback.kinds.<kind>`):
 | --- | --- | --- | --- | --- |
 | `sentinel` comment + `sentinel-alert` label | dashboard only | dashboard only | opt-in label only | all PRs |
 | `hold_gate_notice` (mergeability / drift) | — | hive PRs only | hive PRs only | hive PRs only |
+| `stack_retarget` (re-target a hive stack layer whose lower layer closed unmerged; see [stacked-prs.md](/docs/hive/stacked-prs)) | — | hive PRs only | hive PRs only | hive PRs only |
 | `stage_label`, `needs_decision_comment` on foreign PRs | internal tracking | internal tracking | opt-in label | opt-in label |
-| `supersession_notice`, `duplicate_fix_notice`, `reporter_trust_hold`, `covered_by_pr_label`, `issue_close`, `parent_issue_edit`, `gate_comment` | — | — | opt-in label | opt-in label |
-| `supersession_close`, `contributor_adopt`, `ci_rerun` | — | — | — | opt-in label |
-| `self_satisfy_approval` (`lgtm` + `approved` on a green, clean hive/trusted PR) | — | — | — | yes |
+| `supersession_notice`, `person_takeover_notice`, `duplicate_fix_notice`, `reporter_trust_hold`, `human_merge_path_release`, `covered_by_pr_label`, `issue_close`, `parent_issue_edit`, `gate_comment` | — | — | opt-in label | opt-in label |
+| `supersession_close`, `contributor_adopt`, `ci_rerun`, `base_refresh`, `bot_rebase_request` | — | — | — | opt-in label |
+| `self_satisfy_approval` (`lgtm` + `approved` on a green, clean hive/trusted PR; on Forgejo, `dco` + the automerge label on a change request whose recorded verdict approves its head) | — | — | — | yes |
 | `verdict_label` | L3: opt-in label | opt-in label | opt-in label | opt-in label |
 | `claim_comment` | — | opt-in label | opt-in label | opt-in label |
 | `welcome_comment` | — | — | opt-in label | all items |
 | `issue_file` (new hive-authored issues) | L3+ | yes | yes | yes |
+| `blocked_repair` (a `blocked` label the hive applied itself, with no blocker named) | L1+ | yes | yes | yes |
+| `clanker_requested_close` (close a PR from an author the clanker-requested policy does not approve, only in a repository whose action is `close`) | L1+ | yes | yes | yes |
+
+`ci_rerun` also covers the one transient re-run of a red PR from
+`auto_merge.trusted_bot_authors` (a hive PR is its own item and is not gated):
+on a bot PR it needs the opt-in label unless
+`writeback.kinds.ci_rerun.unlabeled_min_level` is set, and a refused re-run
+hands the PR to a person with the reason. `bot_rebase_request` only ticks
+Renovate's rebase/retry box, for a stranded bot PR or for a red bot PR the
+stale-red base refresh would otherwise have updated; a stranded Dependabot PR
+is handed to a person instead, because Dependabot refuses commands from apps.
+
+`person_takeover_notice` is the notice (and the check when its grace runs
+out) of the opt-in timer that takes over a person's idle sent-back PR
+(`governor.labels.stage.adoption.person_after`; see
+[stage-labels.md](/docs/hive/labels-and-control-signals/stage-labels)). Until it has
+a `writeback.kinds.person_takeover_notice` override of its own, it follows
+`supersession_notice`'s override, so existing hives see no change; setting
+`require_label: false` on it lets the timer reach unlabelled PRs while every
+other `supersession_notice` write still needs the opt-in label.
+
+`blocked_repair` replaces a marker-less `blocked` the hive applied with a
+`needs-human` ask (see
+[`blocked`](/docs/hive/labels-and-control-signals/reference#blocked)). It needs no
+opt-in label and ignores the backfill guard, because the hive has already
+written to that issue: a contributor relay applies the label with a task
+token at any level, so the repair has the lowest floor. On an issue whose
+`blocked` the hive did not apply, the kind is never used.
+
+`needs_decision_comment` has one case that needs no opt-in label: the park
+re-check note (see
+[When a park's premise moves](/docs/hive/operations/automation-and-review/maintainer-commands#when-a-parks-premise-moves))
+on an issue whose current decision park the hive applied itself. A
+contributor relay applies the park label with a hub-minted token, so the
+hive has already written to that issue. "The hive applied the park" means
+every label that parks the issue on a person is the hive's: the label event
+the park is dated from, and the newest `labeled` event of every hard-suppress
+label the issue carries, were made by one of the hive's own accounts. A park
+that rests on a label a person applied (a maintainer's `needs-spec`, which
+the hive then mirrors as `stage/045-needs-decision`, or a park label a person
+re-added) is not the hive's, and the note needs the opt-in label as before.
+The note then needs only the kind's minimum level (L5 by default) and
+ignores the backfill guard. A paused repository, the `writeback.per_repo`
+mode, `own_only` and `min_level` still refuse it. A note allowed this way
+lists only the changes the park text names and the pull requests merged in
+the project's own repositories. A refused note is logged once per issue and
+reason (`park re-check note held by writeback gate`).
 
 In practice: **L4 means hive files issues and talks only on its own PRs**;
 **L5 adds comments and labels on PRs a maintainer labelled `hive-review`**;
@@ -285,6 +335,17 @@ listed only so an agent can file regression issues should carry
 `writeback.per_repo.<repo>.mode: issues-only`, which holds at every level.
 `backfill: false` (default) additionally keeps every kind off items that
 predate hive's first sight of, or write access to, the repo.
+
+"Internal tracking" means the stage engine still records the PR's stage
+when the gate keeps its `stage_label` write off GitHub: the record carries
+`labels_suppressed` and the gate's reason, the Overview bands and the
+your-turn inbox read that stage in place of the missing label (a refused 085
+park is still *Parked until a maintainer decides*), the Activity Monitor row
+says "Stage label not on GitHub" with the reason, and an escalation note
+says the hive *would* move the PR to `stage/085-needs-decision` and why it
+did not instead of "Moving to". The backfill guard applies to
+`stage_label` like every other kind; with the stage tracked internally an
+older PR is still in the inbox, only unlabelled on GitHub.
 
 ## Example config alignment
 
@@ -403,8 +464,11 @@ event was by the App and comments on each PR with the operator and target level.
 target level needs that the hive does not have yet. Each pack declares them
 under `requires:` in its file in `src/pkg/config/packs/`. L5 and L6 need the
 input classifier (a model endpoint or a tool-less `ioscan.classifier.backend`,
-because the classifier fails closed there) and a Trajectory Review reviewer
-endpoint and model.
+because the classifier fails closed there when it cannot answer) and a
+Trajectory Review reviewer endpoint and model. Text past the classifier's
+per-pass call limit or daily quota is withheld at L5–L6 too, while the
+classifier fails closed, so a busy hive needs a limit that fits its traffic;
+see [ioscan.md](/docs/hive/security/ioscan), **What still passes**.
 
 What happens when the level changes (`handlePackSetLevel` → `ApplyPack`):
 
@@ -450,7 +514,7 @@ A separate, advisory-only computation — the ACMM advisor (`pkg/acmmadvisor`) �
 can tell you whether a hive has earned progression to the next level, based on
 test coverage, green-CI streak, merge success rate, and backlog/hold signals.
 It never changes the applied level itself; changing the level is always the
-manual process described above. See the [ACMM advisor](https://github.com/hivecommons/hive/blob/v5/src/docs/acmm-advisor.md) page
+manual process described above. See the [ACMM advisor](https://github.com/hivecommons/hive/blob/v6/src/docs/acmm-advisor.md) page
 for the exact thresholds per target level and what the `GET
 /api/acmm-recommendation` endpoint returns.
 
@@ -490,4 +554,6 @@ the `hive-merge` relay, App self-authored sweep, and proxy direct-merge seam.
 The dashboard toggle (`POST /api/repos/auto-merge`) is gated asymmetrically:
 switching auto-merge *off* needs the same tier as pausing the repo (verified
 owner or GitHub repo write), but switching it back *on* restores Hive's merge
-authority and requires a verified owner (#9070).
+authority and requires a verified owner (#9070). The admin MCP `repository.auto_merge`
+operation sends the same request, and is owner only in both directions because
+its preview first reads the owner-only merge settings.

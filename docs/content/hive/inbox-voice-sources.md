@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/inbox-voice-sources.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/inbox-voice-sources.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Inbox and voice sources
 
@@ -310,7 +310,7 @@ streaming proxy is the open follow-up). A recording the platform has not
 transcribed yet is marked `attr_meeting_content: pending` and re-read on
 later syncs, the same posture as Plaud's pending recordings. Setup, scopes
 and the admin steps are in
-[knowledge-connectors.md](https://github.com/hivecommons/hive/blob/v5/src/docs/knowledge-connectors.md#zoom-cloud-recordings-type-zoom);
+[knowledge-connectors.md](https://github.com/hivecommons/hive/blob/v6/src/docs/knowledge-connectors.md#zoom-cloud-recordings-type-zoom);
 the design record with the data flow, auth model, limits and privacy notes is
 [design/meeting-recordings.md](/docs/hive/design/meeting-recordings).
 
@@ -329,7 +329,7 @@ the Inbox and spek inside an untrusted-data envelope, because any server
 member can write them. **→ RFC** works once the item has text (a transcript
 file, an event description or chat). Setup (bot token in `auth.env`, the
 Message Content intent, View Channel + Read Message History) is in
-[knowledge-connectors.md](https://github.com/hivecommons/hive/blob/v5/src/docs/knowledge-connectors.md#discord-meetings-type-discord).
+[knowledge-connectors.md](https://github.com/hivecommons/hive/blob/v6/src/docs/knowledge-connectors.md#discord-meetings-type-discord).
 
 Such a pending item can also be transcribed on the hive itself: with
 `inbox.transcription` enabled, owners and read-write sessions get a
@@ -350,7 +350,7 @@ bearer token, so the error names the Drive page instead. A recording without
 transcript or notes is `attr_meeting_content: pending` and re-read on later
 syncs. Like every item, the text reaches spek inside the untrusted-data
 envelope. Setup is in
-[knowledge-connectors.md](https://github.com/hivecommons/hive/blob/v5/src/docs/knowledge-connectors.md#google-meet-recordings-type-google-meet).
+[knowledge-connectors.md](https://github.com/hivecommons/hive/blob/v6/src/docs/knowledge-connectors.md#google-meet-recordings-type-google-meet).
 
 ## Webex meetings
 
@@ -362,7 +362,7 @@ recording's temporary direct download link (audio, else MP4; valid 3 hours,
 no token in it) at the moment of the click and never stores it. A recording
 without transcript or summary is `attr_meeting_content: pending` and re-read
 on later syncs. Setup is in
-[knowledge-connectors.md](https://github.com/hivecommons/hive/blob/v5/src/docs/knowledge-connectors.md#webex-recordings-type-webex).
+[knowledge-connectors.md](https://github.com/hivecommons/hive/blob/v6/src/docs/knowledge-connectors.md#webex-recordings-type-webex).
 
 ## Slack huddle notes
 
@@ -371,7 +371,7 @@ AI notes canvas Slack posts in the huddle thread (summary, topics, action
 items) as the summary, and the transcript section of that canvas, when the
 workspace allows transcripts, as the transcript. Huddles nobody turned AI
 notes on for are not items. There is no ▶ Play. Setup is in
-[knowledge-connectors.md](https://github.com/hivecommons/hive/blob/v5/src/docs/knowledge-connectors.md#slack-huddle-notes-type-slack-huddles).
+[knowledge-connectors.md](https://github.com/hivecommons/hive/blob/v6/src/docs/knowledge-connectors.md#slack-huddle-notes-type-slack-huddles).
 
 ## Fireflies.ai meetings
 
@@ -383,7 +383,7 @@ text` lines as the other sources. ▶ Play asks Fireflies for the meeting's
 Fireflies serves on Pro plans and higher, so it plays in the browser and,
 for a meeting Fireflies has not transcribed yet, feeds the Deepgram
 fallback ([inbox-transcription.md](/docs/hive/inbox-transcription)). Setup is in
-[knowledge-connectors.md](https://github.com/hivecommons/hive/blob/v5/src/docs/knowledge-connectors.md#firefliesai-meetings-type-fireflies).
+[knowledge-connectors.md](https://github.com/hivecommons/hive/blob/v6/src/docs/knowledge-connectors.md#firefliesai-meetings-type-fireflies).
 
 ## Fathom meetings
 
@@ -396,7 +396,7 @@ not ready yet and the next click polls the same download. The download's
 signed link (about 24 hours) plays in the browser and, for a call Fathom
 has no transcript for, feeds the Deepgram fallback
 ([inbox-transcription.md](/docs/hive/inbox-transcription)). Setup is in
-[knowledge-connectors.md](https://github.com/hivecommons/hive/blob/v5/src/docs/knowledge-connectors.md#fathom-meetings-type-fathom).
+[knowledge-connectors.md](https://github.com/hivecommons/hive/blob/v6/src/docs/knowledge-connectors.md#fathom-meetings-type-fathom).
 
 ## Limitless Pendant lifelogs
 
@@ -405,7 +405,7 @@ captured and Limitless transcribed. Its topic headings are the summary and
 its speaker-labelled lines (the wearer under the name Limitless gives
 them) are the transcript. Limitless serves Pendant audio only behind the
 API key, so items are text only, with no ▶ Play. Setup is in
-[knowledge-connectors.md](https://github.com/hivecommons/hive/blob/v5/src/docs/knowledge-connectors.md#limitless-pendant-lifelogs-type-limitless).
+[knowledge-connectors.md](https://github.com/hivecommons/hive/blob/v6/src/docs/knowledge-connectors.md#limitless-pendant-lifelogs-type-limitless).
 
 ## Granola meeting notes
 
@@ -415,7 +415,7 @@ the device as the transcript, with the device owner's microphone as *Me*
 and the call audio as *Them* when Granola has no name. Granola keeps no
 audio, so there is no ▶ Play. A meeting appears once Granola has generated
 its notes. Setup is in
-[knowledge-connectors.md](https://github.com/hivecommons/hive/blob/v5/src/docs/knowledge-connectors.md#granola-meeting-notes-type-granola).
+[knowledge-connectors.md](https://github.com/hivecommons/hive/blob/v6/src/docs/knowledge-connectors.md#granola-meeting-notes-type-granola).
 
 ## Otter.ai conversations
 
@@ -425,7 +425,7 @@ transcript. ▶ Play asks Otter for the conversation's MP3 download link
 (minted per click, never stored), which also feeds the Deepgram fallback
 for a conversation Otter has no transcript for
 ([inbox-transcription.md](/docs/hive/inbox-transcription)). Setup is in
-[knowledge-connectors.md](https://github.com/hivecommons/hive/blob/v5/src/docs/knowledge-connectors.md#otterai-conversations-type-otter).
+[knowledge-connectors.md](https://github.com/hivecommons/hive/blob/v6/src/docs/knowledge-connectors.md#otterai-conversations-type-otter).
 
 ## Files mailed to hive@ (email)
 
@@ -724,6 +724,37 @@ owner, and a mailed-in item that still waits for approval only by the owner
   the item and what was removed (a hive recording also as
   `inbox_recording_delete`).
 
+## Renaming an item
+
+Every Inbox item can be renamed, of every kind: a Plaud recording the app
+never titled (listed only as its timestamp), a meeting, a dropped file, a
+mailed-in attachment or a hive recording. **✏ Rename** on the item's action
+row opens an inline field over the item's title, pre-filled with the name it
+shows now; the keyboard cursor's `r` opens the same field. **Enter** saves
+and **Esc** cancels, and the field's own Save and Cancel buttons do the same
+for pointer and screen-reader users.
+
+- **The name is hive-wide.** It lives with the item's route state, so it
+  survives a reload, a restart, and every viewer of this hive sees it. It is
+  not per-identity like folders, read state or the Archive and Trash
+  mailboxes.
+- **The source's own title is never replaced.** It stays on the item as
+  `original: …` in the meta line and as the title's tooltip, so a renamed
+  item still traces to the file name, mail subject or recording timestamp
+  it came from. The item's key (`source/id`), its deep link, its routes, its
+  shares and its Knowledge fact are all unchanged by a rename: nothing is
+  re-filed or re-shared.
+- **Validation.** The name is trimmed; an empty name is refused, as is one
+  over 200 characters (the same bound as a hive recording's title) and one
+  carrying a line break or other control character. The dashboard checks the
+  same rules before it sends, and the hive checks them again.
+- **Who can rename.** Owner and read-write sessions, the same role the other
+  actions that change an item require (share, move, delete); a read session
+  sees no ✏ control and the API refuses it with 403.
+- A rename is audited as `inbox_item_rename` with the user, the source, the
+  item and the new name. Putting an item back under its source's title uses
+  `POST /api/inbox/rename/reset` (audited as `inbox_item_rename_reset`).
+
 ## Configuration
 
 ```yaml
@@ -775,7 +806,8 @@ or a channel).
 ## Requirements on the hive image
 
 - Node.js ≥ 20 for the Plaud MCP server (the image ships Node 26).
-- `spektacular` for → RFC: the image ships a pinned release (0.31.0) on
+- `spektacular` for → RFC: the image ships the pinned release (see
+  [the spektacular pin](/docs/hive/operations/agent-and-governor-controls/cli-pins#the-spektacular-pin)) on
   PATH for the agent to use; if it is missing, the agent prompt says to
   install it (`go install github.com/hivecommons/spektacular@latest`).
 - At least one enabled, unpaused agent (or `inbox.spek.agent`) for → RFC.
@@ -786,7 +818,8 @@ or a channel).
 
 See [api-reference/knowledge.md](/docs/hive/api-reference/knowledge) for
 `GET /api/inbox`, `POST /api/inbox/route`, `POST /api/inbox/dismiss`,
-`POST /api/inbox/delete`,
+`POST /api/inbox/delete`, `POST /api/inbox/rename`,
+`POST /api/inbox/rename/reset`,
 `GET|POST /api/inbox/settings`, `GET /api/inbox/{source}/{id}/content`,
 `GET /api/inbox/{source}/{id}/audio`,
 `POST /api/inbox/{source}/{id}/transcribe` ([Inbox transcription](/docs/hive/inbox-transcription)) and

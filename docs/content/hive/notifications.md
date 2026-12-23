@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/notifications.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/notifications.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Notifications
 
@@ -8,7 +8,9 @@ Hive can send operator notifications through three outbound channels configured 
 - Slack incoming webhooks
 - Discord webhooks
 
-The notifier is implemented in `src/pkg/notify/notify.go` and is constructed from `config.NotificationsConfig` in `src/pkg/config/config.go`. The same notification is sent to every configured channel.
+The same block also configures the two-way chat bots (Discord, Slack Socket Mode, Telegram, Matrix, Teams); see [Chat bots](#chat-bots-slack-socket-mode-telegram-matrix-teams) below.
+
+The notifier is implemented in `src/pkg/notify/notify.go` and is constructed from `config.NotificationsConfig` in `src/pkg/config/notifications_config.go`. The same notification is sent to every configured channel.
 
 Every notification title is prefixed with the sending hive's ID as `[<hive-id>] <title>` (`Notifier.SetHiveID` in `src/pkg/notify/notify.go`). Filters or routing rules that match on title - an ntfy topic shared by several hives, for example - should account for the prefix.
 
@@ -143,6 +145,75 @@ Current v1 event coverage:
 | PR | merged | Includes the target branch (`merged into v6`) and merge/head SHA dedupe. |
 | PR | closed unmerged | Open → closed without merge. |
 
+### PR events
+
+`notifications.pr_events` turns on operator notices about pull request progress
+(hivecommons/hive#25209). It is **off by default**, so upgrading a hive sends
+nothing until an owner enables it and an operator opts into an event. Notices
+reuse the existing hook, transition, notification and escalation plumbing: the
+managed hooks hand `pr_stage_changed`, `pr_merged` and `pr_closed` to the
+operator-notice engine (`pkg/prnotice`), which decides who hears about what and
+records every send and suppression.
+
+```yaml
+notifications:
+  pr_events:
+    enabled: true
+    # a stage must hold this long before its notice goes out (default 5m)
+    settle_window: 5m
+    # one channel may receive this many notices per burst period before
+    # the rest are summarised (default 5; negative disables coalescing)
+    burst_threshold: 5
+    # coalescing window (default 2m)
+    burst_period: 2m
+    # empty allows every configured channel; otherwise an operator may
+    # only choose from this list
+    allowed_channels: [ntfy, slack, discord]
+```
+
+Events covered are PR merged, PR closed without merging, PR sent back
+(`needs-author`, `returned-to-contributor`), PR stalled, PR parked for a
+person's decision, and PR ready for a person to merge. Merge and close notices
+are sent immediately. The stage and stalled events are **settled**: the notice
+is parked, and goes out only after the settle window closes with the PR still
+in that stage (or still stalled). A PR that leaves and returns inside the
+window produces no notice for the flap.
+
+Each operator chooses, per event, the channels and the repo, stage and author
+filters in Settings. A PR the operator watches always notifies them for the
+events they enabled; an unwatched PR notifies them only when it matches their
+filters, and with no filters at all only watched PRs notify. Notices go over
+ntfy, Slack and Discord (the targeted `Notifier.SendTo` path), escalation push
+sinks and the email digest. The email digest queues items in the notice store
+and clears them only after the digest is sent, so they survive a restart.
+
+When `enabled` is true, saving Settings → Notifications regenerates the managed
+hooks `dashboard-notify-pr-stage-changed`, `dashboard-notify-pr-merged` and
+`dashboard-notify-pr-closed`, each with `route: operators`. Turning the switch
+off removes them; hooks the operator wrote by hand are left untouched. A
+`notify` hook with `route: operators` uses the same engine; an optional
+`channels: "ntfy,slack"` (a comma-separated string, since hook `params` are
+strings; a YAML list does not load) restricts delivery to those channel kinds,
+and each operator channel outside the list is suppressed and audited as
+`channel_disabled`. A `notify` hook without the parameters keeps the original
+fan-out behaviour exactly.
+
+Staleness is checked against the stage store by a fixed 30 second flush job
+(`pr-notice-flush`). After a restart the flusher waits for a fresh stage pass
+before settling anything that was already pending, and drops a pending notice
+if the PR has left the stage in the meantime. Every send and every suppression
+is audited as `notify_pr_sent` or `notify_pr_suppressed` with one of the
+reasons `settle`, `dedupe`, `rate_limit`, `scope`, `channel_disabled`,
+`delivery_unknown` or `send_failed`, so an operator can see why a notice did or
+did not arrive. The hooks' own per-minute rate limit still applies and is
+consumed before the engine sees the transition, so it is the ceiling on how
+many transitions per minute can reach the coalescer. The managed hooks are
+regenerated on every Settings save with the default limit (12 per minute), so
+a merge burst above that is capped at the hook layer before the coalescer
+summarises it; an operator who expects bigger bursts writes a `route:
+operators` hook by hand with a higher `rate_limit_per_minute`. A notice the
+hook limit held back also gets a `rate_limit` row in the notice audit.
+
 ### Per-recipient attention budget (opt-in, off by default)
 
 Per-condition reminder limits do not add up to an attention budget: ten
@@ -228,17 +299,18 @@ The Hive Go process sends notifications for these events:
 | Weekly token budget is exhausted and non-exempt kicks are suspended. | high | `applyBudgetAlerts` in `src/cmd/hive/main_eval_cycle.go` |
 | Actionable issues exceed the SLA threshold; up to three `SLA 2x breach` notifications are sent per eval cycle for issues older than 60 minutes (`maxSLANotificationsPerCycle`, `doubleSLAMinutes`). | high | `selectSLABreachNotifications` in `src/cmd/hive/eval_cycle_seams.go`, sent from `runEvalCycle` in `src/cmd/hive/main_eval_cycle.go` |
 | A running agent pane matches a configured login-required pattern; Hive pauses that agent and sends the backend-specific login instruction (`Login required: <agent>`). | high | `scanForLoginRequired` in `src/cmd/hive/main.go` |
+| A `claude` agent running on the operator's long-lived token (`HIVE_CLAUDE_OAUTH_TOKEN` or its `_FILE` source) matches a login-required pattern; Hive pauses it and reports the 401 as `Claude token rejected: <agent>` with the `claude setup-token` remediation instead of a login instruction (see [Replace a Claude operator token](https://github.com/hivecommons/hive/blob/v6/src/docs/backend-auth-recovery-runbook.md#replace-a-claude-operator-token)). | high | `PauseNotice` in `src/pkg/loginscan/loginscan.go` |
 | Trajectory review detects divergence and either pauses the agent or flags the divergence. | high | `src/pkg/dashboard/trajectory_sink.go` and `src/pkg/trajectory/lane.go` |
 | The inference provider starts rebuffing kicks with spending-limit errors; sent once per crossing of the latch, not per cycle (`Provider spending limit reached`). | high | provider-budget kick gate in `runEvalCycle`, `src/cmd/hive/main_eval_cycle.go` |
 | A probe kick succeeds after a spending-limit clip and agent kicks resume (`Provider spending limit lifted`). | default | provider-budget recovery path in `runEvalCycle`, `src/cmd/hive/main_eval_cycle.go` |
 | A PR stays red after exhausting its automated fix-attempt budget and is escalated to a human (`Fix loop escalated`). | high | `runEscalationSweep` in `src/cmd/hive/main_sweeps.go` |
 | An open PR has sat behind a hold label (`escalation.stale_hold_labels`, default `hold` and `do-not-merge/hold`) with every check green for longer than `escalation.stale_hold_after` (default 2h, `HIVE_STALE_HOLD_AFTER` overrides, `off` disables); sent once per held head, and recorded as a blocked lifecycle stage (`PR held with all checks green`). A hold whose PR also carries the opt-in `escalation.release_when_green_label` (default `hold/until-green`) is instead released once every check is green; a plain hold is never removed, and no approval or lgtm label is added. | high | `runStaleHoldSweep` in `src/cmd/hive/stale_hold_sweep.go` |
-| The planning stall-replan lane re-kicks the architect on a stalled plan (`Plan replan`) or hits the replan cap (`Plan replan-cap`). | high | `src/pkg/planning/replan.go` via `src/pkg/dashboard/replan_sink.go` |
+| The planning stall-replan lane re-kicks the architect on a stalled plan (`Plan replan`), finds the replan produced no new plan (`Plan replan-no-progress`), or hits the replan cap (`Plan replan-cap`). Sent once per action change per plan, not once per scan. | high | `src/pkg/planning/replan.go` via `src/pkg/dashboard/replan_sink.go` |
 | The convergence rollout mode changes at runtime (settings PUT, YAML reload, or env override); sent once per transition, not per cycle (`Convergence mode changed`). | default | `applyConvergenceKickAdmission` in `src/cmd/hive/convergence_kick.go` |
 
 The dashboard **Settings → Notifications** tab can set ntfy, Discord, and Slack webhooks and choose which hook transitions should notify. The selected event set is persisted as `notifications.events`; the dashboard also manages matching `notify` hooks for `sweep_completed`, `escalation_red`, `stage_completed`, `issue_claimed`, and `issue_released` so those transitions use the same fanout.
 
-Operator-defined [hooks](https://github.com/hivecommons/hive/blob/v5/src/docs/hooks.md) with the `notify` action send through the same fanout: title, message, and priority come from the hook definition (`ActionNotify` in `src/pkg/hooks/action.go`, bridged by `notifierAdapter` in `src/cmd/hive/hookwire.go`). An unknown priority falls back to `default`, so any transition a hook can observe can also page these channels.
+Operator-defined [hooks](https://github.com/hivecommons/hive/blob/v6/src/docs/hooks.md) with the `notify` action send through the same fanout: title, message, and priority come from the hook definition (`ActionNotify` in `src/pkg/hooks/action.go`, bridged by `notifierAdapter` in `src/cmd/hive/hookwire.go`). An unknown priority falls back to `default`, so any transition a hook can observe can also page these channels.
 
 The legacy shell scripts in `bin/` also use `bin/notify.sh` for events such as stale agents, rate limits, backend switches, and kick status when those scripts are deployed. Those scripts read environment variables (`NTFY_TOPIC`, `NTFY_SERVER`, `SLACK_WEBHOOK`, `DISCORD_WEBHOOK`) rather than the `notifications:` YAML block.
 
@@ -298,13 +370,143 @@ curl -s -X POST -H 'Content-type: application/json' \
 
 After editing `hive.yaml`, restart or reload Hive through your normal deployment path. Dashboard saves for hive notifications persist ntfy, Discord, Slack, and event selections; hub factory-feed saves hot-reload without a hub restart.
 
+### Delivery health
+
+Once a channel is in use, its delivery health is visible without reading logs (hivecommons/hive#26056). The chat bots' outbound queue and the Discord bot's poll loop, and the ntfy, Slack and Discord webhooks, record every final outcome:
+
+- `/api/health/deep` and the dashboard health summary carry a `notification_delivery` check. It **fails** while a bot's poll is answered 401/403 (revoked token or removed channel permissions), and **warns** after 3 undelivered messages in a row (dropped after retries, or dropped because the outbound queue was full) or 5 failed polls in a row. It is omitted until some channel has sent or polled.
+- `/metrics` exports `hive_notification_delivery_total{path,backend,outcome}` (`sent`, `dropped`, `queue_full`, `rate_limited`, `poll_failed`, `poll_auth_rejected`), `hive_notification_last_success_timestamp_seconds{path,backend,direction}` and `hive_notification_auth_rejected{path,backend}`. `path` is `chat` or `notify`; labels never name a user or channel.
+
+The log stays quiet on purpose: a rejected bot token is logged once at Error and then at Debug, so alert on the metric or the health check rather than on log lines.
+
 ## Discord webhook vs Discord bot
 
 Webhook notifications are the `notifications.discord.webhook` field above.
 
-The repository also contains a separate Discord bot under [`../../discord/`](https://github.com/hivecommons/hive/blob/v5/discord/). That bot is a Node.js service using `DISCORD_BOT_TOKEN` and `DISCORD_CHANNEL_PRIMARY` to connect to Discord, route commands, and bridge dashboard/pipeline status. It is not required for webhook notifications, and a bot token cannot replace `notifications.discord.webhook`.
+The Discord bot is part of the Hive Go process (`src/pkg/discord`), started when both `notifications.discord.bot_token` and `notifications.discord.channel_id` are set. It is not required for webhook notifications, and a bot token cannot replace `notifications.discord.webhook`; those fields start the bot integration and do not by themselves send ordinary webhook notifications unless `notifications.discord.webhook` is also configured.
 
-For the Hive Go process, bot startup uses `notifications.discord.bot_token` and `notifications.discord.channel_id` when both are set. Those fields start the bot integration; they do not send ordinary webhook notifications unless `notifications.discord.webhook` is also configured.
+> A legacy standalone Node.js bot previously lived under `discord/` and used
+> `DISCORD_BOT_TOKEN`/`DISCORD_CHANNEL_PRIMARY`. It was removed on `v6` in
+> hivecommons/hive#9140 (it had been crash-looping on a `SyntaxError` since May
+> and lacked the command-allowlist/ioscan/scrub guards the Go bot enforces).
+> Migrate any host still running it: `systemctl disable --now
+> hive-discord.service`, then set `notifications.discord.bot_token`,
+> `notifications.discord.channel_id`, and `notifications.discord.allowed_users`
+> in `hive.yaml` instead of `DISCORD_BOT_TOKEN`/`DISCORD_CHANNEL_PRIMARY`.
+
+### Bot prerequisites (hivecommons/hive#9141)
+
+The Go bot reads messages over Discord's REST API
+(`GET /channels/{id}/messages`), but Discord's Message Object contract applies
+to REST reads the same as gateway events: an app receives **empty**
+`content` (and `embeds`/`attachments`/`components`) unless it has been granted
+the **MESSAGE_CONTENT privileged intent**. Without it, the bot logs `discord
+bot starting`, posts "bot online", and polls successfully, but every command
+is silently ignored because `msg.Content` is always `""`.
+
+Before enabling the bot, in the [Discord Developer Portal](https://discord.com/developers/applications):
+
+1. Select your application → **Bot** → **Privileged Gateway Intents** → enable
+   **Message Content Intent**.
+2. Grant the bot, in the target channel, at least: **View Channel**, **Read
+   Message History**, and **Send Messages** (plus **Manage Channels** if you
+   want `SetTopic`/dashboard-status topic updates to work).
+
+If commands still appear ignored after enabling the intent, check the hive
+log for `discord poll failed` — that indicates a permissions problem
+(e.g. missing Read Message History), not a missing intent, since a missing
+intent produces no error at all, only empty content.
+
+## Chat bots: Slack Socket Mode, Telegram, Matrix, Teams
+
+Besides the one-way webhooks above, v6 ships two-way chat bots on the shared
+chat spine (`src/pkg/chat`). Each bot receives the same notifications as the
+webhooks (relayed from the dashboard SSE stream) and accepts `!` commands such
+as `!status` from allowlisted users. All of them live under the same
+`notifications:` block; the struct is `NotificationsConfig` in
+`src/pkg/config/notifications_config.go`.
+
+Every bot block below shares the same two rules:
+
+- `enabled: true` starts the bot (Discord is the exception: it starts when
+  `bot_token` and `channel_id` are set, see above). Startup fails closed with
+  `<surface> <field>, <field> ... must be configured` if a required field is
+  empty.
+- `allowed_users` is the command allowlist. Entries are `id` or `id:role`
+  (`read`, `read-write`, `merger`, `owner`; see
+  [operator-reference](https://github.com/hivecommons/hive/blob/v6/src/docs/operator-reference.md)). An **empty list disables
+  commands** for that surface: the bot still posts notifications but ignores
+  every `!` command. Use `${ENV_VAR}` interpolation for tokens.
+
+```yaml
+notifications:
+  slack:
+    enabled: true
+    app_token: ${SLACK_APP_TOKEN}      # xapp-… (Socket Mode)
+    bot_token: ${SLACK_BOT_TOKEN}      # xoxb-…
+    channel_id: C0123456789
+    allowed_users: ["U0123456789:owner"]
+  telegram:
+    enabled: true
+    bot_token: ${TELEGRAM_BOT_TOKEN}   # from @BotFather
+    chat_id: "-1001234567890"
+    allowed_users: ["123456789:owner"] # numeric Telegram user id
+  matrix:
+    enabled: true
+    homeserver_url: https://matrix.org
+    access_token: ${MATRIX_ACCESS_TOKEN}
+    room_id: "!abcdef:matrix.org"
+    allowed_users: ["@you:matrix.org:owner"]
+  msteams:
+    enabled: true
+    tenant_id: ${MSTEAMS_TENANT_ID}
+    client_id: ${MSTEAMS_CLIENT_ID}
+    client_secret: ${MSTEAMS_CLIENT_SECRET}
+    team_id: <team id>
+    channel_id: <channel id>
+    webhook_url: ${MSTEAMS_WEBHOOK_URL}  # Teams Workflows (Power Automate) flow URL
+    allowed_users: ["<aad object id>:owner"]
+```
+
+| Surface | Required fields | Provider-side setup | Startup log line |
+|---|---|---|---|
+| Slack (`notifications.slack`) | `enabled`, `app_token`, `bot_token`, `channel_id` | Slack app with **Socket Mode** on; bot scopes `chat:write`, `connections:write`, `channels:history` (plus `channels:manage` if you want topic updates); event subscription `message.channels`; install to the workspace and invite the bot to `channel_id`. Socket Mode is outbound-only, so it works from pull-only clusters without ingress. Design: [slack-integration](https://github.com/hivecommons/hive/blob/v6/src/docs/design/slack-integration.md). | `slack bot starting` |
+| Telegram (`notifications.telegram`) | `enabled`, `bot_token`, `chat_id` | Create the bot with @BotFather. Send it one message, then read `chat.id` (and your `from.id` for `allowed_users`) from `https://api.telegram.org/bot<token>/getUpdates`. Messages from any other chat are ignored. | `telegram bot starting` |
+| Matrix (`notifications.matrix`) | `enabled`, `homeserver_url`, `access_token`, `room_id` | A dedicated bot account on any homeserver; log it in once to obtain `access_token`; create the room and invite the bot. `allowed_users` entries are full MXIDs. | `matrix bot starting` |
+| Teams (`notifications.msteams`) | `enabled`, `tenant_id`, `client_id`, `client_secret`, `team_id`, `channel_id`, `webhook_url` | An Entra app registration (client credentials) that can read channel messages, plus a Teams Workflows "post to a channel when a webhook request is received" flow for `webhook_url`. Legacy Office 365 connector URLs are not supported. `allowed_users` entries are Entra (AAD) user object IDs. Inbound replies are only read under the five newest bot-authored posts. | `msteams bot starting` |
+
+Discord's two-way bot is configured by `notifications.discord.bot_token`,
+`channel_id` and `allowed_users`; see
+[Discord webhook vs Discord bot](#discord-webhook-vs-discord-bot).
+
+To verify a bot end to end: watch the hive log for the startup line and
+`chat service starting`, send `!status` in the configured channel, and expect
+a reply. A bot that starts but never answers usually has an empty
+`allowed_users` (commands disabled) or, for Discord, a missing Message Content
+Intent.
+
+## Acting on an escalation
+
+Escalation email and push (`escalation.email`, `escalation.push`; design:
+[escalation-surfaces](https://github.com/hivecommons/hive/blob/v6/src/docs/design/escalation-surfaces.md)) are notify-only.
+Replying to the mail, or acknowledging the page in ntfy, Pushover or PagerDuty,
+changes nothing in the hive. Act on the surface that owns the decision:
+
+| Escalation | Severity | Where it links | How to act |
+|---|---|---|---|
+| `HUMAN DECISION NEEDED: owner/repo#N` (a review verdict needs a person) | `decision` | The pull request on GitHub | On the PR, as a trusted merger: an **Approve** or **Request changes** review, or, on a hive-authored PR, a comment `/hive decision approve <rationale>` or `/hive decision <instruction>`. The dashboard activity monitor offers the same decisions. See [who can answer, and how](/docs/hive/adr/0019-escalation-over-stalling#current-action-boundary). |
+| A run checkpoint waited past `runs.wait_timeout_seconds` | `runs.wait_severity` (default `decision`) | The run's dashboard page, when `dashboard.public_url` is set | The run page, or an owner in chat: `!runs approve <key>` or `!runs reject <key> <reason>`. |
+| `Agent paused: <agent>` | `page` | No link | An owner in chat: `!resume <agent>`, or resume the agent on the dashboard. Read the pause reason in the message first. |
+| `Governor budget exhausted: kicks stopped` | `page` | No link | An owner changes or resets the budget in the dashboard's Governor settings, or waits for the window to end (the message says when). There is no chat command for it. |
+
+Two things to know when setting this up:
+
+- **Chat cannot answer a pull request verdict.** The [chat bots](#chat-bots-slack-socket-mode-telegram-matrix-teams)
+  accept `!runs approve` for run checkpoints only. Use GitHub or the dashboard
+  for a `HUMAN DECISION NEEDED` escalation.
+- **Push skips `decision` events by default.** `escalation.push.min_severity`
+  defaults to `page`, so `HUMAN DECISION NEEDED` reaches email but not a phone.
+  Set it to `decision` to be pushed for those too.
 
 ## RFC lifecycle notices (Discord bot)
 
@@ -483,15 +685,21 @@ without a class. Review submissions and review requests are always counted as
 | `dashboard.(*Server).handleRepoItemAdoptNow` | `status` |  |
 | `dashboard.(*Server).handleRepoItemBlockerClosePartial` | `status` |  |
 | `dashboard.(*Server).handleRepoItemDecision` | `status` |  |
+| `dashboard.(*Server).handleRepoItemReleaseQueue` | `status` |  |
 | `dashboard.(*Server).handleRepoItemSentinelConfirm` | `status` |  |
 | `dashboard.(*Server).handleRepoItemSHAWaiver` | `status` |  |
 | `dashboard.(*Server).handleReviewQueueSupersededClose` | `status` |  |
 | `dashboard.(*Server).mirrorPlanWith` | `status` |  |
 | `github.(*Client).CloseIssueForConfiguredLinePR` | `status` |  |
+| `github.codeScanningForge.CloseIssue` | `status` | closing note on a code scanning issue whose alerts are all fixed or dismissed ([code-scanning.md](/docs/hive/code-scanning)) |
+| `github.(*Client).ApproveIssueRelease` | `status` | solicited authenticated release approval response |
+| `github.(*Client).ReleaseFiledForHelpByOperator` | `status` | solicited maintainer release of a filed-for-help issue |
+| `github.(*Client).DropAlreadyDoneForFailingCheck` | `status` | explains why `hive/already-done` was dropped or withheld after a later run of the issue's check still failed |
 | `github.(*Client).CreateIssueCommentBudgeted` | `status` | passthrough wrapper; attributed to its caller |
 | `github.(*Client).PostFleetReportCleared` | `status` |  |
 | `github.(*Client).PostFleetReportRecovery` | `status` |  |
 | `github.(*Client).PostFleetReportRollup` | `status` |  |
+| `github.(*Client).NoteDependencyBotRedIssue` | `status` | one note on a hive-filed dependency-bot red-CI issue when its PR goes green, merges or closes (`auto_merge.dependency_bot_red_issue`) |
 | `github.(*Client).PostNoteOrFold` | `status` | passthrough wrapper; attributed to its caller |
 | `github.(*Client).SweepLegacyFleetReportIssues` | `status` |  |
 | `github.(*Client).UpsertIssueMarkerComment` | `status` | passthrough wrapper; attributed to its caller |
@@ -513,6 +721,9 @@ without a class. Review submissions and review requests are always counted as
 | `github.(*Client).upsertFleetReportSeenLog` | `status` |  |
 | `github.(*Client).markInProgressStarted` | `status` |  |
 | `github.(*Client).postUnblockedNote` | `status` |  |
+| `github.(*Client).releaseFiledForHelp` | `status` |  |
+| `github.(*Client).retractFiledForHelpReleaseNote` | `status` | correction after a filed-for-help release whose marker removal failed |
+| `github.(*Client).PostTransientRetestComment` | `status` | the one `/retest` for a transient-triaged head whose every red is external CI (#24307) |
 | `github.(*Client).priorArtGateClose` | `status` |  |
 | `github.(*Client).reconcileBlockedTargets` | `status` |  |
 | `github.(*Client).recordReviewEvidenceMerge` | `status` |  |
@@ -525,29 +736,39 @@ without a class. Review submissions and review requests are always counted as
 | `github.runRecheckSoak` | `status` |  |
 | `main.(*gapIssueFiler).CommentGap` | `status` | a repeat of a filed meeting knowledge gap, noted on its issue (second sighting, then every tenth) |
 | `main.postReviewAcknowledgements` | `status` |  |
+| `main.recordReviewDeltaRestamps` | `status` | the carried-verdict note posted when a review verdict is carried onto a head whose three-dot diff against the base is identical (#25873) |
 | `main.releaseGreenHold` | `status` | one note on the pass that removes a hold whose PR carries the opt-in release-when-green label (`escalation.release_when_green_label`) |
 | `main.improveGitHubFiler.Annotate` | `status` | the before/after measurement on a closed `betty-improve` issue |
 | `main.reviewFeedbackSweep.acknowledgeRules` | `status` |  |
 | `main.reviewFeedbackSweep.answerCommandRequests` | `status` | one reply naming the exact workflow command when a plain-words `/hive` request for it is not run by the hive (#20978) |
 | `main.rfcNotifySource.Comment` | `status` |  |
 | `main.unparkEscalatedPR` | `status` |  |
+| `mention.(*StageCommenter).Post` | `status` | deduplicated stage transition note |
+| `mergelane.(*RESTGitHub).CreateIssueComment` | `status` | passthrough wrapper; attributed to its caller |
 | `dashboard.(*ContributeWSHub).parkWrongBase` | `attention` |  |
-| `dashboard.(*Server).handleRepoItemReroute` | `attention` |  |
+| `dashboard.(*ContributeWSHub).noteAlreadyDoneUnverified` | `attention` | asks a maintainer to verify an unsupported already-done claim |
+| `dashboard.(*ContributeWSHub).needsDecisionParkPost` | `attention` | the question a contributor's needs-decision park was left without |
+| `dashboard.(*Server).applyStallFallback` | `attention` | the terminating fallback for a reason that kept returning an item: adoption or reroute requested, or the escalation to a person when the cycle budget is spent |
 | `dashboard.(*Server).handleReviewPipelineSendToHuman` | `attention` |  |
 | `dashboard.(*Server).reroutePickupLapsed` | `attention` |  |
+| `dashboard.(*Server).rerouteRepoItem` | `attention` |  |
 | `dashboard.(*Server).settleRebaseMergeLedger` | `attention` |  |
 | `github.(*Client).PostIssueAttention` | `attention` | the one explicit announcement of a newly required action (`attention_pilot`) |
 | `github.(*Client).NudgeTrackingIssueClosingRefs` | `attention` |  |
 | `github.(*Client).appendFoldedFinding` | `attention` |  |
 | `github.(*Client).commentOnHumanFiledTwin` | `attention` |  |
-| `github.(*Client).createIssue` | `attention` |  |
+| `github.(*Client).planOrCreateIssue` | `attention` |  |
 | `github.(*Client).handleOneIssueRequestFrom` | `attention` |  |
-| `github.(*Client).parkClankerRequestedPR` | `attention` |  |
+| `github.(*Client).noteDuplicateGuardOnIssues` | `attention` | tells the blocked agent's issue that its branch was not opened as a PR because another hive agent's open PR edits an overlapping set of files; write-back gate consulted first |
+| `github.(*Client).parkClankerPR` | `attention` |  |
+| `github.(*Client).closeClankerPR` | `attention` |  |
+| `github.(*Client).parkUnansweredNoPRIssue` | `attention` | the park note on a stalled 010 issue the hive answered without a PR |
 | `github.(*Client).redirectToExistingPR` | `attention` |  |
 | `github.(*Client).relayNotAgentWorkNote` | `attention` | scanner not-agent-work verdict: posted once with its marker and parks the issue on `needs-human`; an identical repeat records a suppressed comment (#18675) |
 | `github.(*Client).relayScannerNote` | `attention` | scanner PR note: an unchanged or edited note records a suppressed comment (#18451) |
 | `github.(*Client).remindAttention` | `attention` | attention-pilot reminder: at most one per unresolved episode per `reminder_interval`; write-back gate consulted first |
 | `github.(*Client).resolveDuplicateFixGroup` | `attention` |  |
+| `github.(*Client).parkFixerSupersededClaim` | `attention` | a fixer's superseded report the hive did not close on: one owner question per PR under its marker, then the `needs-human` park (#25979) |
 | `github.(*Client).upsertScannerNote` | `attention` | one scanner note per PR; a new comment only for the first note or when the author must act on a new head (#18451) |
 | `github.(*Client).warnProwLgtmUnbound` | `attention` | once per PR when the `prow/lgtm` status cannot be set (statuses write missing or failed) |
 | `github.attentionDelivery.Post` | `attention` | condition-episode page; live write-back policy rechecked before the write |
@@ -556,9 +777,15 @@ without a class. Review submissions and review requests are always counted as
 | `main.(*repoForgeRouter).CreateIssueComment` | `attention` | passthrough wrapper; attributed to its caller |
 | `main.(*reviewForgeRouter).CreateIssueCommentBudgeted` | `status` | passthrough wrapper; attributed to its caller |
 | `main.claimEscalationLookup` | `attention` |  |
+| `main.kickNoProgressParker` | `attention` | one comment, with the `needs-human` label, when the same kick produces the same non-progressing outcome `governor.kick_no_progress.escalate_after` times in a row (#22337) |
 | `main.factCheckSweep.needsHuman` | `attention` | one note per PR when the analysis fact-check loop stops without a passing verdict (#19074) |
 | `main.liveTriageCommenter.CreateIssueComment` | `attention` | passthrough wrapper; attributed to its caller |
-| `main.maintainHeldPRMergeability` | `attention` |  |
+| `main.noteHeldPRUpdateStopped` | `attention` |  |
+| `main.sweepDependencyBotHandoffs` | `attention` | asks a person to rebase or retry a dependency-bot PR, or to comment `@dependabot recreate` on a stranded Dependabot PR (the hive never posts that command: Dependabot refuses commands from apps) |
+| `mention.(*Responder).HandleAgentEvent` | `attention` | solicited completion reply to an explicit mention |
+| `mergelane.(*round).ensureForkWaitComment` | `attention` | asks the fork author to refresh the branch |
+| `worksource.(*forgeWorkSource).AddComment` | `attention` | passthrough wrapper; attributed to its caller |
+| `worksource.(*githubIssuesSource).AddComment` | `attention` | passthrough wrapper; attributed to its caller |
 | `main.rfcCoverageForge.CreateComment` | `attention` |  |
 | `main.runEscalationSweep` | `attention` |  |
 | `main.workflowHandoffParker` | `attention` | one comment, with the `needs-human` label, when a workflow hand-off was not started `workflow.dispatch.handoff_retry.max_attempts` times ([#20877](https://github.com/hivecommons/hive/issues/20877)) |
@@ -571,13 +798,19 @@ without a class. Review submissions and review requests are always counted as
 | `scheduler.(*Scheduler).postTriageClarifyComment` | `attention` |  |
 | `github.(*Client).QueuePRAutoMergeWithNoteResultAtHead` | `required_review` |  |
 | `github.(*Client).RequestReviewers` | `required_review` | passthrough wrapper; attributed to its caller |
-| `github.(*Client).RerequestReview` | `required_review` | re-requests a reviewer whose change request the hive addressed ([#19538](https://github.com/hivecommons/hive/issues/19538)) |
+| `github.(*Client).rerequestReview` | `required_review` | re-requests a reviewer whose change request the hive addressed ([#19538](https://github.com/hivecommons/hive/issues/19538)) or whose approval a later push left stale ([#22901](https://github.com/hivecommons/hive/issues/22901)) |
 | `github.(*Client).handleOneReviewRequest` | `required_review` |  |
+| `github.(*Client).postCommentOnlyReview` | `required_review` | comment-only review posting an external reviewer's verdict submitted through the contribute route |
 | `main.reviewFeedbackSweep.rerequestAddressedReviews` | `required_review` | the note listing what changed, posted with the re-request ([#19538](https://github.com/hivecommons/hive/issues/19538)) |
+| `main.reviewFeedbackSweep.rerequestStaleApprovals` | `required_review` | the note saying an approval predates the head, posted with the re-request ([#22901](https://github.com/hivecommons/hive/issues/22901)) |
 | `dashboard.postClaimComment` | `protocol_command` |  |
 | `github.(*Client).PostClaimNote` | `protocol_command` |  |
 | `github.(*Client).reportOperatorPullRequestApproval` | `protocol_command` |  |
-| `main.githubClaimHooks` | `protocol_command` |  |
+| `main.githubClaimHooksOn` | `protocol_command` |  |
+| `github.(*Client).postBlockedOnPRMarker` | `protocol_command` | carries the machine-consumed blocked-on marker; shared by a relay's blocked verdict and a PR's `Depends-on:` placement |
+| `github.(*Client).markBlockedPRSuccessor` | `protocol_command` | moves a PR's `Depends-on:` hold to the open pull request that replaced a target closed without merging; carries the blocked-on marker and the `hive:depends-on-successor` link the sweep reads back |
+| `github.blockedSuccessorRetargetIssue` | `protocol_command` | moves an issue's block to the open issue that replaced its closed blocker (a duplicate closure or a trusted "Superseded by"); carries the issue-form blocked-on marker |
+| `github.retargetBlockedOnAll` | `protocol_command` | moves one or more of an issue's several blockers to their open replacements; carries the blocked-on marker of every blocker still open, so the newest marker-bearing comment names all of them |
 | `github.(*Client).handleOnePRRequest` | `security_event` |  |
 | `github.(*Client).markReporterTrustAwaiting` | `security_event` |  |
 | `github.(*Client).reconcileReporterTrustSignal` | `security_event` |  |
@@ -588,7 +821,7 @@ Go client; listed for completeness):
 
 | Workflow | Class | What it posts |
 |---|---|---|
-| `changelog-fragment-guard.yml`, `changelog-reminder.yml`, `docs-index-reminder.yml` | `status` | PR reminders about changelog fragments and the docs index. |
+| `changelog-fragment-guard.yml`, `changelog-reminder.yml`, `docs-index-reminder.yml` | `status` | PR reminders about changelog fragments and the docs index. The guard's two sticky comments (`.github/scripts/changelog-guard-comments.cjs`) are help, not the check: a refused API call, a rate limit included, is a warning and never fails the required check; the PR's comments are read once for both, and not at all on a label flip other than `no-changelog` or on a just-opened PR with nothing to post (#26198). |
 | `issue-closed-reopen-hint.yml`, `issue-reopen-command.yml` | `status` | Reopen hint on closed issues; reply to a reopen command. |
 | `backend-smoke.yml`, `ci-runner-canary.yml`, `coverage-hourly.yml`, `dco-post-merge.yml`, `flue-smoke.yml`, `omp-smoke.yml`, `wavefront-smoke.yml`, `v2-ci.yml`, `v2-tests.yml` | `attention` | "Still failing" comments on an open failure-tracking issue. |
 | `promote-stable.yml` | `attention` | Emergency stable-promotion exception note. |
@@ -827,7 +1060,7 @@ clean case, still goes to the job's step summary:
 
 | Workflow / script | Comment | Behaviour |
 | --- | --- | --- |
-| Open PR Overlap (`.github/workflows/pr-overlap.yml`, `.github/scripts/pr-overlap.sh`) | `<!-- hive-pr-overlap -->` table of conflicting / same-file open PRs | **Posts** only when at least one sibling PR conflicts or shares a file; **edits** the one marker comment in place on later pushes; when a later run finds nothing and a comment exists, **edits it** to a one-line "✅ Resolved" note; a PR that never had an overlap gets no comment. The `conflicts-with-open-pr` label is recomputed on the PR's own push, when a referenced sibling closes or merges (`pull_request: closed`), and by a bounded 30-minute schedule that re-reads only already-labelled PRs. A sibling that cannot land — merged, closed, or `dirty`/unmergeable — does not set or keep the label; the table's State column and the "Not blocking" note name it, and the runtime's overlap-label sweep clears a stale label the same way (#21222). |
+| Open PR Overlap (`.github/workflows/pr-overlap.yml`, `.github/scripts/pr-overlap.sh`) | `<!-- hive-pr-overlap -->` table of conflicting / same-file open PRs | **Posts** only when at least one sibling PR conflicts or shares a file; **edits** the one marker comment in place on later pushes; when a later run finds nothing and a comment exists, **edits it** to a one-line "✅ Resolved" note; a PR that never had an overlap gets no comment. The `conflicts-with-open-pr` label is recomputed on the PR's own push, when a referenced sibling closes or merges (`pull_request: closed`), and by a bounded 30-minute schedule that re-reads only already-labelled PRs. A sibling that cannot land — merged, closed, or `dirty`/unmergeable — does not set or keep the label; the table's State column and the "Not blocking" note name it, and the runtime's overlap-label sweep clears a stale label the same way (#21222). A push to a release line lists the labelled PRs once and removes the label only from those, instead of one `DELETE` per open PR; and an API call refused for a rate limit ends the run green with a `Rate limited:` warning, because the report is advisory and the next push or scheduled pass recomputes it (#26198). |
 | Mutation (advisory) (`.github/workflows/mutation-advisory.yml`, `src/scripts/mutation-report.sh post`) | `<!-- hive-mutation -->` surviving / uncovered mutant report | **Posts** only for a finding verdict (`lived`, `uncovered`, `misrouted`); an `error` verdict (gremlins wrote no report, so nothing for the author to act on) goes to the job summary and the failing verdict step only and never creates a comment (#18607); **edits** the one marker comment on later pushes (an `error` run edits an earlier finding comment so it is not stale); a later `pass` **edits** the existing comment to a one-line "✅ Resolved" note; a PR whose every run passes or errors gets no comment. |
 | Feedback Wanted (`.github/workflows/feedback.yml` → `hivecommons/infra` `reusable-feedback.yml`, gated by `src/scripts/feedback-gate.sh`) | "Thank you for your contribution! Your PR has been merged." | **Posts** only for a person's first merged PR in the repo. Skipped for `[bot]` / App authors, hive-managed head branches (`scanner/*`, `hive/*`), PR bodies carrying a `<!-- hive:` marker (hive-agent PRs on any branch, e.g. `fix-*`), and any author with another merged PR. Knobs are the workflow's `env:` (`FEEDBACK_SKIP_BOTS`, `FEEDBACK_SKIP_BRANCHES`, `FEEDBACK_SKIP_HIVE_ORIGIN`, `FEEDBACK_SKIP_LOGINS`, `FEEDBACK_FIRST_TIME_ONLY`); a failed merged-PR lookup skips the comment rather than guessing. |
 

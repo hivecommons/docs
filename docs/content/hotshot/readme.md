@@ -80,10 +80,12 @@ Releases are tagged with `v`-prefixed semantic versions; see the [latest release
 ```bash
 git clone https://github.com/hivecommons/hotshot.git
 cd hotshot
-git checkout v0.2.1
-swift build -c release
+git checkout v0.2.2
+bash scripts/build.sh
 sudo cp .build/release/hotshot /usr/local/bin/
 ```
+
+`scripts/build.sh` is a release build with the `git describe` version stamped into the binary, so the launch diagnostic names the build (`version dev` means a plain `swift build -c release`, which stamps nothing). Tags older than the first release that carries `scripts/build.sh` (v0.2.2 and earlier) do not have the script: on those, build with `swift build -c release` instead.
 
 ### Run it
 
@@ -106,7 +108,7 @@ scripts/bundle.sh            # builds a release binary and creates ./Hotshot.app
 scripts/bundle.sh --install  # also stops any running hotshot, copies the app to /Applications and launches it
 ```
 
-The script runs `swift build -c release`, so the same requirements as above apply.
+The script runs a release build via `scripts/build.sh`, so the same requirements as above apply.
 
 To go back to an earlier build after a bad update, see [runbooks/release-rollback.md](https://github.com/hivecommons/hotshot/blob/main/runbooks/release-rollback.md).
 
@@ -130,6 +132,8 @@ hotshot remembers which terminal you last clicked on. It supports two injection 
 1. macOS saves the screenshot to your configured folder (Desktop, Downloads, etc.)
 2. hotshot detects the new file within a couple of seconds
 3. Detects which CLI is running in the target terminal session (via its tty) and injects the matching format — `[bracketed]` for Claude Code, a bare shell-escaped path for GitHub Copilot CLI/aider/OpenCode, `@path` for Gemini CLI — and also loads the clipboard with the image + file URL + plain-text path so you can ⌘V it anywhere
+
+File mode picks up any capture format `com.apple.screencapture type` can produce, plus `webp` — see [the FAQ](#faq) for the full list.
 
 **Clipboard mode** (on by default):
 1. You take a screenshot to clipboard with ⌃⌘⇧3 or ⌃⌘⇧4
@@ -187,6 +191,9 @@ Make sure hotshot is running (look for the camera icon in your menu bar). Also m
 **Where do the screenshots go?**
 By default, wherever your Mac saves screenshots (usually Desktop or Downloads). hotshot reads your macOS screenshot location setting automatically. You can override it from the menu bar > "Change screenshot folder..."
 
+**Which image formats does file mode pick up?**
+`png`, `jpg`/`jpeg`, `tiff`, `bmp`, `gif` and `heic` — every format `com.apple.screencapture type` can produce — plus `webp`. Watch mode and the **Inject last screenshot** menu action inject a new file only when its extension is in that list, so whichever of those values you set `defaults write com.apple.screencapture type` to, your captures land in the terminal; files in any other format are left alone. Clipboard mode always saves its own capture as a PNG. The list mirrors `SCREENSHOT_EXTENSIONS` in `Sources/HotshotCore/ScreenshotFiles.swift`, and a drift test keeps this answer in step with that constant.
+
 **I downloaded an image into my screenshot folder and it was not injected.**
 That's on purpose. Watch mode only injects screenshots you took: files written by a browser, Mail, Messages or AirDrop carry macOS's quarantine attribute (`com.apple.quarantine`), which screen captures never do, so hotshot skips them rather than typing an image you didn't capture into your AI session. The "Inject last screenshot" menu action skips quarantined files too, so if you really want that image, paste or type its path into your AI CLI yourself.
 
@@ -200,7 +207,7 @@ Clipboard mode works with remote sessions (tmux, zellij, OpenShell) as long as t
 Not yet — VS Code's terminal isn't a standalone app. For VS Code, try [vscode-terminal-image-paste](https://github.com/cybersader/vscode-terminal-image-paste).
 
 **What does hotshot log, and where does it go?**
-Diagnostics stay local (Console.app / `stderr`, never sent anywhere) and normally omit screenshot directory paths, filenames, generated AppleScript, clipboard contents, and terminal names/bundle ids — just stable event names (the closed `DiagnosticEvent` set in `Sources/HotshotCore/Diagnostics.swift`) and severities, e.g. `Hotshot [WARN] injection.control_chars_refused`. Set `HOTSHOT_VERBOSE_LOGGING=1` before launching hotshot (or the Linux/Windows capture scripts) to include the redacted values for local debugging.
+Diagnostics stay local (Console.app on macOS; `stderr` plus a size-capped local `capture.log` on Linux and Windows, never sent anywhere) and normally omit screenshot directory paths, filenames, generated AppleScript, clipboard contents, and terminal names/bundle ids — just stable event names (the closed `DiagnosticEvent` set in `Sources/HotshotCore/Diagnostics.swift`) and severities, e.g. `Hotshot [WARN] injection.control_chars_refused`. The Linux/Windows log mirror exists because a hotkey-launched capture has no terminal to read `stderr` from; see the platform READMEs for its location. Set `HOTSHOT_VERBOSE_LOGGING=1` before launching hotshot (or the Linux/Windows capture scripts) to include the redacted values for local debugging.
 
 ## Technical details
 

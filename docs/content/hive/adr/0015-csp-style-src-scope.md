@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/adr/0015-csp-style-src-scope.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/adr/0015-csp-style-src-scope.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # ADR-0015: Scope `style-src` as two directives and accept inline style attributes
 
@@ -17,7 +17,7 @@ covered documents, with explicit emitter/document exclusions.
 below explain the original choice, not today's script allowances.
 
 The dashboard's Content-Security-Policy carried one blanket `style-src 'self'
-'unsafe-inline'` ([securityHeaders](https://github.com/hivecommons/hive/blob/v5/src/pkg/dashboard/server.go)). That single
+'unsafe-inline'` ([securityHeaders](https://github.com/hivecommons/hive/blob/v6/src/pkg/dashboard/server.go)). That single
 token covered two different things with two different futures, and hid the fact
 that only one of them is closable.
 

@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/adr/0025-central-stage-engine.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/adr/0025-central-stage-engine.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # ADR-0025: One stage engine derives and writes every `stage/*` label
 
@@ -23,7 +23,7 @@ the original single-writer decision removed that separate prior-art gate.
   contract; [Review-state fold](#review-state-fold-resolved) describes the
   resolved review-state rule.
 
-The [implementation plan](https://github.com/hivecommons/hive/blob/v5/src/docs/stage-engine-plan.md) and Context below preserve
+The [implementation plan](https://github.com/hivecommons/hive/blob/v6/src/docs/stage-engine-plan.md) and Context below preserve
 the rollout rationale. They are not a list of remaining operator actions.
 
 ## Context
@@ -54,14 +54,14 @@ hub read that store and nothing else (`stageStoreOrShared`,
    `SyncIssueStageLabels` (`src/pkg/github/issue_stage_labels.go:205`,
    `src/pkg/github/issue_stage_labels.go:337`) from the enumeration bucket. PRs
    are staged by the automerge engine: each lane calls `recordStage`
-   (`src/pkg/github/automerge/automerge_stage_labels.go:365`), observations are
+   (`src/pkg/github/automerge/automerge_stage_labels.go:555`), observations are
    sorted by `stageLanePrecedence` (self 3 > trusted 2 > contributor 1,
-   `src/pkg/github/automerge/automerge_stage_labels.go:177`), each is classified
-   by `ClassifyStage` (`src/pkg/stageengine/derive_pr_classify.go:261`)
+   `src/pkg/github/automerge/automerge_stage_labels.go:245`), each is classified
+   by `ClassifyStage` (`src/pkg/stageengine/derive_pr_classify.go:344`)
    into a ranked opinion (`prstage.RankNone..prstage.RankOwned`,
-   `src/pkg/stageengine/prstage/types.go:145-148`), and
+   `src/pkg/stageengine/prstage/types.go:216-219`), and
    `ResolveStage` picks the winner
-   (`src/pkg/stageengine/derive_pr_classify.go:454`). These PR helpers now
+   (`src/pkg/stageengine/derive_pr_classify.go:720`). These PR helpers now
    live in the engine (#13779); automerge keeps only gathering-side previews. Shared concepts —
    parking (045/085, `needs-human`, hold labels), author kind (070/071/072),
    adoption (074), terminal states, `origin/*` — are modelled twice with

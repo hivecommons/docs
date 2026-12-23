@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/compliance.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/compliance.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Compliance controls
 
@@ -7,8 +7,8 @@
 > it describes help *your* control owners configure, verify and evidence
 > *your* controls. Whether a Hive setting satisfies a control is decided by
 > your organisation's policy and your auditor, not by Hive. This is the same
-> position as the [general technical review](https://github.com/hivecommons/hive/blob/v5/src/docs/general-technical-review.md) and
-> the [outreach policy](https://github.com/hivecommons/hive/blob/v5/docs/outreach-antispam.md).
+> position as the [general technical review](https://github.com/hivecommons/hive/blob/v6/src/docs/general-technical-review.md) and
+> the [outreach policy](https://github.com/hivecommons/hive/blob/v6/docs/outreach-antispam.md).
 
 Hive's controls that matter to an auditor already exist but are spread
 across many settings: owner/merger roles, the audit log, human-merge paths,
@@ -83,7 +83,7 @@ profile is being evaluated when it is not. Shipped profile ids:
 ## Reading the status
 
 `GET /api/compliance/status` (merger or owner; see the
-[API reference](https://github.com/hivecommons/hive/blob/v5/src/docs/api-reference.md)) returns one entry per control of every
+[API reference](https://github.com/hivecommons/hive/blob/v6/src/docs/api-reference.md)) returns one entry per control of every
 selected framework:
 
 | Status | Meaning |
@@ -107,7 +107,7 @@ structs to prove each one exists), plus two documented namespaces:
   `env.HIVE_PROXY_INJECT_GH_AUTH` (proxy-side GitHub credential injection;
   see the [security model](/docs/hive/security-model)).
 - `audit.retention_days` — currently the audit log's fixed 90-day
-  maximum age (see [audit log](https://github.com/hivecommons/hive/blob/v5/src/docs/audit-log.md)); a configurable floor is
+  maximum age (see [audit log](https://github.com/hivecommons/hive/blob/v6/src/docs/audit-log.md)); a configurable floor is
   planned.
 
 ## The Settings → Compliance tab
@@ -229,7 +229,7 @@ profile disagree.
 <!-- END GENERATED: compliance-profile soc2-type2 -->
 
 A step-by-step SOC 2 operator guide, written for auditors and control
-owners, is [SOC 2 control mapping](https://github.com/hivecommons/hive/blob/v5/src/docs/soc2-control-mapping.md); it maps auditor
+owners, is [SOC 2 control mapping](https://github.com/hivecommons/hive/blob/v6/src/docs/soc2-control-mapping.md); it maps auditor
 questions to the fields of a PR's [review evidence bundle](/docs/hive/hub/review-evidence-bundle).
 This page is the reference for what the registry evaluates.
 
@@ -404,19 +404,19 @@ auditor can follow. Details never echo a secret value.
 |---|---|---|---|
 | `non_author_review` | Every PR merged in the last `window_days` had an approving, change-requesting or commenting review from someone other than its author | CC8.1, CC6.3 | GitHub merged-PR search and reviews |
 | `owner_not_auto_merge_author` | No dashboard owner (`dashboard.authorized_users` with the owner role) authored a PR that a bot merged in the window | CC6.3 | GitHub merged-PR search (merger is a bot) |
-| `audit_retention` | The audit log's retention (`audit.retention_days`, today the built-in 90 days) is at least the strictest floor of the selected profiles (365 days for SOC 2 CC7.2) | CC7.2 | [Audit log](https://github.com/hivecommons/hive/blob/v5/src/docs/audit-log.md#rotation-and-retention) |
+| `audit_retention` | The audit log's retention (`audit.retention_days`, today the built-in 90 days) is at least the strictest floor of the selected profiles (365 days for SOC 2 CC7.2) | CC7.2 | [Audit log](https://github.com/hivecommons/hive/blob/v6/src/docs/audit-log.md#rotation-and-retention) |
 | `agent_confinement` | Every enabled agent runs at tier T2 or better: T1 = credential-free sandbox, T2 = proxy-injected GitHub credential (`HIVE_PROXY_INJECT_GH_AUTH`), T3 = unconfined. The floor becomes `agent_backends.min_confinement_tier` under [#11077](https://github.com/hivecommons/hive/issues/11077) | CC6.6, CC6.1 | Agent and sandbox config, process env |
 | `sentinel_enabled` | `sentinel.enabled` is on with no behaviour disabled and the sentinel label exists on every repo | CC6.8, CC7.1 | `sentinel` config, repo labels |
 | `no_secrets_in_config` | No secret-looking value in `hive.yaml`, the dashboard overlay, the runtime config or the per-agent overlays (the log scrubber's token patterns, PEM blocks, and literal values under credential-named keys such as `*_token`; `$ENV` references and paths are fine) | CC6.1 | Config file scan (file and line only) |
 | `dashboard_auth` | The dashboard is hub-proxied, enforces per-user login (`dashboard.authorized_users`) or requires the shared auth token | CC6.1, CC6.2 | `dashboard` config |
-| `relay_audit_coverage` | At least one `relay_*` row was written to the audit log in the last 24h, or no relay connected in that window; fails only when relays connected but no `relay_*` row was written | CC7.2 | [Audit log](https://github.com/hivecommons/hive/blob/v5/src/docs/audit-log.md) (`/data/audit.jsonl`), hub relay connections |
+| `relay_audit_coverage` | At least one `relay_*` row was written to the audit log in the last 24h, or no relay connected in that window; fails only when relays connected but no `relay_*` row was written | CC7.2 | [Audit log](https://github.com/hivecommons/hive/blob/v6/src/docs/audit-log.md) (`/data/audit.jsonl`), hub relay connections |
 | `hold_labels_exist` | The hive's hold label and the needs-human label exist on every repo, so a human can stop automation | CC8.1, CC7.3 | Repo labels |
 
 Results are appended to `/data/compliance-posture.jsonl`, so the history
 survives restarts and upgrades; runs older than
 `compliance.posture_checks.history_days` (and beyond a hard cap of 9000 runs)
 are pruned. When a check goes from `pass` to `fail` the hive writes a
-`compliance_posture_failed` [audit log](https://github.com/hivecommons/hive/blob/v5/src/docs/audit-log.md) entry naming the check,
+`compliance_posture_failed` [audit log](https://github.com/hivecommons/hive/blob/v6/src/docs/audit-log.md) entry naming the check,
 its controls and the detail; manual runs are audited as
 `compliance_posture_run`.
 
@@ -448,7 +448,7 @@ attachment outside the dashboard. `since` takes an RFC 3339 time, a `YYYY-MM-DD`
 or a look-back such as `720h`; `until` takes an RFC 3339 time or a
 `YYYY-MM-DD` date meaning the end of that day. Without them the range is
 the last 30 days. Every export is written to the
-[audit log](https://github.com/hivecommons/hive/blob/v5/src/docs/audit-log.md) as `compliance_export` with its kind, format,
+[audit log](https://github.com/hivecommons/hive/blob/v6/src/docs/audit-log.md) as `compliance_export` with its kind, format,
 range and the `sha256` of the delivered file.
 
 | `kind` | Formats | Contents |
@@ -560,8 +560,8 @@ rather than implying coverage:
 
 - [Security model](/docs/hive/security-model) — the layered controls these mappings
   point at.
-- [Audit log](https://github.com/hivecommons/hive/blob/v5/src/docs/audit-log.md) — the record exports and attestations draw from.
-- [General technical review](https://github.com/hivecommons/hive/blob/v5/src/docs/general-technical-review.md) — the project's
+- [Audit log](https://github.com/hivecommons/hive/blob/v6/src/docs/audit-log.md) — the record exports and attestations draw from.
+- [General technical review](https://github.com/hivecommons/hive/blob/v6/src/docs/general-technical-review.md) — the project's
   statement that it holds no certification.
 - [ACMM policy matrix](/docs/hive/acmm-policy-matrix) — what each autonomy level
   allows.

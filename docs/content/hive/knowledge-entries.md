@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/knowledge-entries.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/knowledge-entries.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Repository knowledge entries (`src/docs/knowledge/`)
 
@@ -41,10 +41,10 @@ A PR that edits anything under `src/scripts/` must re-pin …
 | `title` | One line; this is what the agent sees in bold in `# Relevant Knowledge`. |
 | `type` | `gotcha`, `pattern`, `reference`, `decision`, `regression`, … — drives the primer's `knowledge.primer.priority` ordering and the section heading. |
 | `layer` | `project` for repository facts. |
-| `state` | Lifecycle (`approved`, `draft`, `deprecated`, `superseded`); only `approved` is primed by default. See [knowledge-lifecycle.md](https://github.com/hivecommons/hive/blob/v5/src/docs/knowledge-lifecycle.md). |
+| `state` | Lifecycle (`approved`, `draft`, `deprecated`, `superseded`); only `approved` is primed by default. See [knowledge-lifecycle.md](https://github.com/hivecommons/hive/blob/v6/src/docs/knowledge-lifecycle.md). |
 | `tags` | Inline list. Always include `repo:<org>/<name>` — that is how `knowledge.agent_scopes.repos` recognises the entry's repository. |
 | `source` | Where the fact came from, so a reader can trace a moved `AGENTS.md` line to exactly one entry. |
-| `author` | Who wrote the entry — an agent name (`developer`) or a login (alias `owner`). A `draft` reaches a kick only for the agent that matches this and has opted into drafts; see [knowledge-toc.md](https://github.com/hivecommons/hive/blob/v5/src/docs/knowledge-toc.md#per-agent-scopes). |
+| `author` | Who wrote the entry — an agent name (`developer`) or a login (alias `owner`). A `draft` reaches a kick only for the agent that matches this and has opted into drafts; see [knowledge-toc.md](https://github.com/hivecommons/hive/blob/v6/src/docs/knowledge-toc.md#per-agent-scopes). |
 | `scope` | **Where the fact applies.** `paths` are repo-relative globs (`**` supported), `labels` are issue labels, `lanes` are base agent/lane names or unversioned workflow model names. An empty list means "no constraint on that dimension". |
 
 Rules of thumb:
@@ -71,9 +71,12 @@ when at least one declared dimension matches the kick — the kick's lane is in
 agent is working on matches a `paths` glob. Dimensions are OR-ed, so an entry
 scoped to `paths: [src/scripts/**]` and `labels: [area/ci]` shows up for either
 trigger. At kick time Hive knows the lane and the issue labels; file paths are
-known only to callers that have them (the mid-task advisor, tracked
-separately), so a `paths`-only entry is a lookup target for an agent reading
-this directory from its checkout until that lands. The gate is implemented by
+known only to callers that have them. A review swarm kick (reviewer and
+fixer) passes the files the PR changes (hivecommons/hive#24804), and there an
+entry whose `paths` match one of them is primed on scope alone, whatever its
+search score; for other kicks a `paths`-only entry is a lookup target for an
+agent reading this directory from its checkout. Only the first 200 characters
+of an entry's body reach a kick, so put the rule itself first. The gate is implemented by
 hivecommons/hive#17045. Workflow-dispatch kicks additionally match `lanes` against
 the bound model's unversioned name (for example `cncf-techdocs-assessment`),
 without replacing the base agent lane. This keeps workflow-specific reviewer

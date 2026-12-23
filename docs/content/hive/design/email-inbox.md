@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/design/email-inbox.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/design/email-inbox.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Email to Inbox: a per-hive inbound address
 
@@ -7,7 +7,7 @@ email to hive's inbox; we could use a special UID for the email address for each
 hive." This page records what the Inbox already is, where a per-hive address
 would be minted, how mail would reach a spoke, and the guard set it must ship
 with. Read [`inbox-voice-sources.md`](/docs/hive/inbox-voice-sources) first for the
-shipped Inbox; read [`escalation-surfaces.md`](https://github.com/hivecommons/hive/blob/v5/src/docs/design/escalation-surfaces.md) section
+shipped Inbox; read [`escalation-surfaces.md`](https://github.com/hivecommons/hive/blob/v6/src/docs/design/escalation-surfaces.md) section
 "Inbound reply-to-act" for the earlier decision that inbound email is the
 weakest-authenticity surface Hive will have and must default off.
 
@@ -93,7 +93,7 @@ nginx `auth-check?hive=<id>` subrequest
 (`src/pkg/hub/contribute_ingress_reconcile.go:98-105`). Hub users are GitHub
 usernames, not email addresses (`src/pkg/hub/saas.go:140-144`); the spoke's own
 allowlist is `dashboard.authorized_users`, also usernames
-(`src/pkg/config/config.go:5317`).
+(`src/pkg/config/dashboard_config.go:43`).
 
 Inbound HTTP precedent: `POST /api/webhook/github` fails closed without a
 secret, verifies `X-Hub-Signature-256` or, on hosted spokes, the hub's
@@ -105,7 +105,7 @@ The hub relays byte-for-byte to the managing spoke's `DashboardURL`
 (`src/pkg/hub/webhook_relay_key.go:39-45`) delivered over the heartbeat
 response until the spoke reports holding it (`src/pkg/hub/server.go:3394-3402`).
 Secrets are generated into files and shown once
-(`src/pkg/dashboard/api_github_webhook_setup.go:217`), never kept in config.
+(`src/pkg/dashboard/api_github_webhook_setup.go:224`), never kept in config.
 
 ## 3. Addressing
 

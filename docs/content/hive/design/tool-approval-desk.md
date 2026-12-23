@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/design/tool-approval-desk.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/design/tool-approval-desk.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # The Tool-Approval Desk
 
@@ -19,9 +19,9 @@ verdict` shape with a different failure mode:
 
 | Gate | Location | Failure mode it grew from |
 | --- | --- | --- |
-| Self-merge | `SelfMergeMinACMMLevel` / `AutoMergeConfig.SelfAuthoredAutoMergeAllowed` (`pkg/config/config.go`) | The self-authored sweep originally had **no ACMM check at all** — an L4 hive wrongly self-merged its own PR, and the gate was bolted on afterward. |
+| Self-merge | `SelfMergeMinACMMLevel` / `AutoMergeConfig.SelfAuthoredAutoMergeAllowed` (`pkg/config/review_config.go`) | The self-authored sweep originally had **no ACMM check at all** — an L4 hive wrongly self-merged its own PR, and the gate was bolted on afterward. |
 | Plan approval | `PlanAutoApproveForLevel` (`pkg/config/acmm_packs.go`) | A separate pack lookup consulted only by the decomposition path. |
-| Plan-from-label | `PlanningConfig.PlanFromLabelEnabled` (`pkg/config/config.go`) | A third, independent level check. |
+| Plan-from-label | `PlanningConfig.PlanFromLabelEnabled` (`pkg/config/planning_config.go`) | A third, independent level check. |
 | Merge queue | `isTrustedMerger` + `latestHiveQueueApproval` (`pkg/github/automerge_sweep.go`) | Role- and review-based approval implemented *inside* the sweep. |
 
 The desk is the refactor all four were independently converging on.
@@ -341,9 +341,11 @@ Two deliberate choices:
 
 ### Remaining
 
-- Wire any future production caller of the decomposition `plan_auto_approve`
-  gate through the desk. The parity function exists, but the current v5 tree has
-  no long-running hive call site beyond direct `bd decompose --auto-approve`.
+- Keep production callers of the decomposition `plan_auto_approve` gate aligned
+  with run checkpoint policy. `runs.checkpoints.<stage>` governs Spek run
+  checkpoints (absent key = hold); the ACMM pack auto-approves label-planned
+  epics and run epics only when `runs.checkpoints.plan` is explicitly disabled,
+  recording `auto` provenance for that run checkpoint.
 - Route `security-scan` through the sec-check agent surface
   (`buildSecCheckMessage`) rather than the in-process `DefaultSecurityScanner`,
   with the async/post-hoc path for pattern-matched-known-safe requests that
