@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/hub-fleet-activity.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/hub-fleet-activity.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Hub Fleet activity page
 
@@ -86,7 +86,7 @@ session expires, the page sends you to `/login`.
 ## Display mode and URL views
 
 The page takes the same display parameters as the spoke Activity Monitor
-(see [Display mode and URL views](https://github.com/hivecommons/hive/blob/v5/src/docs/streaming-the-activity-monitor.md#display-mode-and-url-views)).
+(see [Display mode and URL views](https://github.com/hivecommons/hive/blob/v6/src/docs/streaming-the-activity-monitor.md#display-mode-and-url-views)).
 They are the spoke's own parameters, read by the spoke's own code: the hub
 serves a byte-identical copy of the spoke's URL-view and playlist helpers
 (`src/pkg/webassets/trackerview`). There are no hub-only display parameters.
@@ -106,7 +106,7 @@ How each `am.*` key applies here:
 | `am.repo` | One `owner/repo`, exact match. |
 | `am.q` | Title text, or the item number (`123` or `#123`). |
 | `am.author` | `human`, `clanker` or `hive`. |
-| `am.sort`, `am.dir` | `furthest` (default), `waiting` (longest in stage) or `number`; `asc` / `desc`. `newest` needs an opening time the digest does not carry, so it sorts as `furthest`. |
+| `am.sort`, `am.dir` | `furthest` (default), `waiting` (longest in stage) or `number`; `asc` / `desc`. `newest` needs an opening time the digest does not carry, and `column` (with `am.col`) needs the spoke's strip lanes, so both sort as `furthest` and `am.sort` is listed under *Not applied on the hub*. |
 | `am.group` | `none` turns grouping off. Grouping by hive is the default and is never written into the URL. A spoke value the hub board has no grouping for (`repo`) falls back to the default, as an unknown value does on the spoke. |
 | `am.labels`, `am.needsHuman`, `am.onHold`, `am.attention`, `am.age`, `am.acted` | Not applied: the activity digest carries no labels or verdicts for them. They stay in the URL, so the link still works on a spoke, and the coverage list names them under *Not applied on the hub*. |
 
@@ -135,7 +135,7 @@ The spoke-only wall options `density=tv` and `shift=1` are ignored here.
 `https://<hub>/activity/public` is the same board served to anyone, without a
 session ([#15966](https://github.com/hivecommons/hive/issues/15966)). It is the
 source of the `twitch.tv/hivecommonsfleet` broadcast
-([Streaming the Activity Monitor](https://github.com/hivecommons/hive/blob/v5/src/docs/streaming-the-activity-monitor.md#the-hivecommonsfleet-broadcast)).
+([Streaming the Activity Monitor](https://github.com/hivecommons/hive/blob/v6/src/docs/streaming-the-activity-monitor.md#the-hivecommonsfleet-broadcast)).
 On that path the page polls `GET /api/hub/activity/public` with
 `credentials: 'omit'`, and the endpoint never reads a cookie, token or
 `Authorization` header, so a signed-in browser or an admin gets the same rows

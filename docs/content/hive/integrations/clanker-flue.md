@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/integrations/clanker-flue.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/integrations/clanker-flue.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # ClankeR and Flue-style external execution
 
@@ -12,7 +12,7 @@ For example, Hive can send an allowed task to an external runtime, poll until it
 | --- | --- | --- |
 | A local coding CLI/subscription to lend | Use the [contributor relay setup](/docs/hive/contributor-relay#basic-setup), not the HTTP calls below | A hive registration, supported backend, credentials, and the selected launch boundary |
 | A service that accepts and runs workflow requests | Implement an HTTP-runtime adapter such as Flue | A reachable runtime endpoint, pinned workflow version, a Hive build linking the adapter, and trusted network access |
-| No runtime yet; you want to understand the contract | Use the deterministic [fixture walkthrough](https://github.com/hivecommons/hive/blob/v5/examples/flue/README.md) | A Hive checkout, Go and curl; no model or GitHub token |
+| No runtime yet; you want to understand the contract | Use the deterministic [fixture walkthrough](https://github.com/hivecommons/hive/blob/v6/examples/flue/README.md) | A Hive checkout, Go and curl; no model or GitHub token |
 
 ## Concepts
 
@@ -73,7 +73,7 @@ The adapter never receives a GitHub token, dashboard token, or publication crede
 
 ## Example: minimal Flue-style calls
 
-**Illustrative only — not a runnable smoke test.** `flue-runtime.example` is a placeholder, and `"base64-or-json-bundle"` is not a valid demonstrated payload. For a known-good request, use the bundle construction and request sequence in [`examples/flue/run.sh`](https://github.com/hivecommons/hive/blob/v5/examples/flue/run.sh) and the [fixture README](https://github.com/hivecommons/hive/blob/v5/examples/flue/README.md).
+**Illustrative only — not a runnable smoke test.** `flue-runtime.example` is a placeholder, and `"base64-or-json-bundle"` is not a valid demonstrated payload. For a known-good request, use the bundle construction and request sequence in [`examples/flue/run.sh`](https://github.com/hivecommons/hive/blob/v6/examples/flue/run.sh) and the [fixture README](https://github.com/hivecommons/hive/blob/v6/examples/flue/README.md).
 
 The fixture runs as a separate process alongside the caller, not inside a contributor's coding session. From the Hive checkout, its example script starts `cmd/flue-fixture` with the workflow in `src/pkg/extwork/flue/testdata/flue-fixture/`. A real runtime must be started by its own operator and reachable from the Hive process; this guide does not install one.
 

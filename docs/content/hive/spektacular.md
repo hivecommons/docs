@@ -1088,7 +1088,7 @@ The failure mapping an engine's return values produce — which outcomes are
 refusals (`stale_plan`, `replaced_document`, `archived_document`,
 `plan_import_failed`, `missing_workdir`) and which are counted errors retried
 on the next tick — is the table in
-[ADR-0021](https://github.com/hivecommons/hive/blob/v6/src/docs/adr/0021-planning-engine-boundary.md#failure-mapping). Every row of
+[ADR-0021](/docs/hive/adr/0021-planning-engine-boundary#failure-mapping). Every row of
 it, plus the "engine never sees an unclaimed lease" cases and a second
 registered engine appearing in `Receipt.Engine.Name`, `ContractRevision` and
 `MetaSource`, is exercised against a fake engine in
@@ -1104,7 +1104,7 @@ documents rather than observe them and remain Spektacular-specific.
   (`run_stages: true`) and the `<repo>!<runKey>:<stage>` key.
 - [hooks.md](https://github.com/hivecommons/hive/blob/v6/src/docs/hooks.md): the `stage_completed` transition.
 - [design/run-artifacts.md](https://github.com/hivecommons/hive/blob/v6/src/docs/design/run-artifacts.md): multi-repo waves.
-- [adr/0021-planning-engine-boundary.md](https://github.com/hivecommons/hive/blob/v6/src/docs/adr/0021-planning-engine-boundary.md):
+- [adr/0021-planning-engine-boundary.md](/docs/hive/adr/0021-planning-engine-boundary):
   the named planning-engine boundary behind `runs.engine`.
 - [integrations/spektacular.md](/docs/hive/integrations/spektacular): the CLI contract
   the baseline `spektacular` engine speaks.

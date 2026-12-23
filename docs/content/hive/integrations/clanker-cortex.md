@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/integrations/clanker-cortex.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/integrations/clanker-cortex.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Cortex and a ClankeR (Contributor Relay)
 
@@ -31,22 +31,17 @@ It does not make the relay part of a hive's governed path. A hive's own proxy an
 
 Cortex runs as one binary on macOS or Linux and needs no account or cluster. The install command and the viewer commands below are from its documentation; see [Getting started](https://github.com/rossoctl/cortex/blob/main/docs/getting-started.md) and [Any other agent](https://github.com/rossoctl/cortex/blob/main/docs/agents/any-agent.md).
 
-**These commands were not executed on the machine that wrote this page.** No Cortex binary was installed there. Treat them as the project's documented commands, not as verified output, and read that project's own troubleshooting page if a step fails.
+**These commands were not executed on the machine that wrote this page.** No Cortex binary was installed there; the install script was downloaded and read, not run. Treat them as the project's documented commands, not as verified output, and read that project's own troubleshooting page if a step fails.
 
-1. Install Cortex. Download the installer and read it before running
-   it, rather than piping it straight into a shell — `rossoctl.dev` is a
-   third-party domain outside this project's control, so review the bytes
-   you actually fetched:
+1. Install Cortex:
 
    ```sh
    curl -fsSLO https://www.rossoctl.dev/cortex/install.sh
-   ```
-
-   Read the downloaded `install.sh`, then run it:
-
-   ```sh
+   less install.sh   # review it before running: it edits your shell profile and starts a proxy
    sh install.sh
    ```
+
+   Download the script and read it first; do not pipe it straight into a shell. The script detects your OS and architecture, downloads the `agentop` and `cortex` binaries for the newest stable release, and verifies their SHA-256 checksums against the release's `checksums.txt` before handing off to `agentop setup`. To install a specific release instead of the newest one, pin it with `--ref` (`sh install.sh --ref=vX.Y.Z`); the per-architecture binaries and `checksums.txt` of each release are also on the project's [releases page](https://github.com/rossoctl/cortex/releases) if you prefer to fetch and check them yourself. `sh install.sh --help` lists the remaining options.
 
    Setup lists what it will change and asks once. It installs `agentop` and `cortex` under `~/.local/bin`, adds that directory to your shell profile, writes `~/.cortex/config.yaml`, and starts the proxy on `127.0.0.1:47600`. Open a new terminal afterwards so the updated `PATH` applies.
 

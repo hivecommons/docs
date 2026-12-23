@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/design/reentrant-turn-model.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/design/reentrant-turn-model.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # RFC: Re-entrant Conversation-as-State Agent Turn Model (#4002)
 
@@ -192,7 +192,7 @@ We evaluated two architectural patterns for multi-node execution:
 
 ## 5. Prototype Implementation & Validation
 
-A complete prototype has been implemented in [`pkg/turn`](https://github.com/hivecommons/hive/blob/v5/src/pkg/turn) and validated through tests in [`turn_test.go`](https://github.com/hivecommons/hive/blob/v5/src/pkg/turn/turn_test.go):
+A complete prototype has been implemented in [`pkg/turn`](https://github.com/hivecommons/hive/blob/v6/src/pkg/turn) and validated through tests in [`turn_test.go`](https://github.com/hivecommons/hive/blob/v6/src/pkg/turn/turn_test.go):
 
 - **Process Restart Handoff**: Tested serializing `SessionEnvelope` to JSON after Turn 1, instantiating a fresh runtime, deserializing the JSON, and successfully executing Turn 2 with zero context loss (`TestDurableStateHandoffAcrossProcessRestarts`).
 - **ACMM Gated Operator Pauses**: Verified that side-effectful write tools at ACMM L4 enter `StatusWaitingApproval`, pause execution, and seamlessly resume upon receiving operator approval (`TestOperatorApprovalPauseAndResume`).
@@ -206,7 +206,7 @@ A complete prototype has been implemented in [`pkg/turn`](https://github.com/hiv
 
 Stage 2 implements the mandated spike deliverable from the maintainer review: a journaled, re-entrant contribute-headless turn with a kill-mid-turn replay test. It closes hard problem 1 (tool-execution idempotency) and completes hard problem 3's scrub boundary. It is **prototype only** — nothing in the live agent loop or the running contribute path constructs any of it; it is exercised entirely by tests.
 
-New files, all additive within the existing package: [`journal.go`](https://github.com/hivecommons/hive/blob/v5/src/pkg/turn/journal.go), [`journaled_exec.go`](https://github.com/hivecommons/hive/blob/v5/src/pkg/turn/journaled_exec.go), [`replay_test.go`](https://github.com/hivecommons/hive/blob/v5/src/pkg/turn/replay_test.go).
+New files, all additive within the existing package: [`journal.go`](https://github.com/hivecommons/hive/blob/v6/src/pkg/turn/journal.go), [`journaled_exec.go`](https://github.com/hivecommons/hive/blob/v6/src/pkg/turn/journaled_exec.go), [`replay_test.go`](https://github.com/hivecommons/hive/blob/v6/src/pkg/turn/replay_test.go).
 
 ### The idempotency-key design
 

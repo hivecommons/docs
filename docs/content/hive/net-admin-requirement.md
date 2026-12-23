@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/net-admin-requirement.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/net-admin-requirement.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Self-Hosted Hive and `CAP_NET_ADMIN`
 
@@ -147,7 +147,7 @@ OpenShift/RHCOS, a MachineConfig writing an `/etc/modules-load.d/` drop-in
 `xt_REDIRECT` and `xt_owner`). A MachineConfig rolling-reboots every node in the pool,
 though, which is often unacceptable on a shared or GPU cluster. The no-reboot
 alternative is the node-prep DaemonSet shipped at
-[`src/deploy/k8s/node-prep/hive-netfilter-modules.yaml`](https://github.com/hivecommons/hive/blob/v5/src/deploy/k8s/node-prep/hive-netfilter-modules.yaml):
+[`src/deploy/k8s/node-prep/hive-netfilter-modules.yaml`](https://github.com/hivecommons/hive/blob/v6/src/deploy/k8s/node-prep/hive-netfilter-modules.yaml):
 
 **Who runs this: a cluster administrator**, from the Hive repository root.
 It creates privileged node-level workloads; a hive owner with namespace-only
@@ -286,6 +286,9 @@ after the fact), see the
 [Does your cluster grant NET_ADMIN?](/docs/hive/manual-provisioning#does-your-cluster-grant-net_admin)
 checks in the provisioning guide.
 
+Task workflow step reports also need per-agent UIDs, which this SCC provides; see
+[task workflows on OpenShift](/docs/hive/task-workflows-openshift).
+
 ### Rootless Podman
 
 Rootless Podman cannot grant the host/network capability needed here. If it
@@ -294,4 +297,4 @@ Only the explicit `HIVE_PROXY_ADVISORY_OK=true` opt-out permits advisory-only
 egress; it does not supply the missing enforcement or merely degrade the
 proxy's self-exemption. Choose rootful execution with the required capability
 for the full gate, or knowingly accept the advisory-only boundary described
-in the [Podman quickstart](https://github.com/hivecommons/hive/blob/v5/src/docs/quickstart-podman.md).
+in the [Podman quickstart](https://github.com/hivecommons/hive/blob/v6/src/docs/quickstart-podman.md).

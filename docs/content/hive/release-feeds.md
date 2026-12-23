@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/release-feeds.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/release-feeds.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Release-feed watcher
 
@@ -64,7 +64,7 @@ subscriber was last told about:
 3. **New version: kick within the same poll.** The release joins the agent's
    pending list and, unless the agent is in its [cooldown](#cooldown), the
    agent is kicked at once through the runtime's
-   [kick queue](https://github.com/hivecommons/hive/blob/v5/src/docs/design/crux.md), which delivers when the agent is idle so a
+   [kick queue](https://github.com/hivecommons/hive/blob/v6/src/docs/design/crux.md), which delivers when the agent is idle so a
    release never interrupts a running turn. A runtime without the queue
    (`CRUX_MODE=sidecar`) gets a plain kick.
 

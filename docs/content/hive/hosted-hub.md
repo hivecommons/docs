@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/hosted-hub.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/hosted-hub.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Hosted Hive Hub onboarding
 
@@ -113,6 +113,10 @@ when an inference route is set, never the key itself.
 - Click **⚡ Fund this hive with OpenRouter** to generate an OpenRouter
   authorization QR/link. A scoped OpenRouter key is stored as the `openrouter`
   gateway when authorization completes.
+- The same connected `openrouter` key can enable the optional
+  [Jev smart classifier](/docs/hive/jev-smart-classifier) from **Settings → Smart
+  classifier**; the classifier status reads key presence only and never exposes
+  the key value.
 - Use **Test** on a saved gateway. Success reads `OK — N models available`.
   Failures are shown as `Connection failed: ...` and classify common causes such
   as an auth rejection (`HTTP 401`), DNS/connectivity, `5xx`, or budget/rate
@@ -135,6 +139,83 @@ CLI when prompted. The login modal shows a device code, **Copy**, **Open GitHub
 - Open **Settings → Budget** to set **Total Tokens**, **Period (days)**, and
   **Critical Percent**. The UI notes that an exhausted budget suppresses most
   kicks; per-agent exemptions are available on the same tab.
+
+### Set your communication persona
+
+Hive records a per-user communication persona on the spoke, in
+`/data/chat-personas.json` on the hive's data volume, so it survives restarts.
+The record is intentionally scoped: persona data describes how summaries should
+be phrased, not what agents may do. It contains `persona.depth` (`outcomes` or
+`technical`), `persona.summary_length` (`short`, `standard`, or `detailed`),
+and free-text notes. It is stored separately from hive ACMM level and agent mode
+settings, and it is not sent to the hub.
+
+Records are keyed by chat transport and that transport's author ID (a Slack
+user ID, a Discord user ID, a Matrix user ID, and so on). Nothing maps one
+transport's ID to another's, so someone who talks to the hive over both Slack
+and Discord has a separate persona on each; run `!persona setup` once per
+transport. If the file cannot be read at startup (for example it is not valid
+JSON), the spoke logs `chat persona store unavailable`, leaves the file
+untouched for repair, and keeps personas in memory until the next restart.
+
+In the chat spine, run `!persona setup` to answer the three onboarding
+questions. Use `!persona show` to inspect the current record and
+`!persona set <key> <value>` to edit one field. Run summaries use the author's
+persona for their default depth; `!runs <key> more` always expands to the
+technical view without changing the persona or any autonomy setting.
+
+#### Persona learning (default off)
+
+Hive can propose persona changes from observed behaviour, so depth converges
+toward what each person actually reads without a settings change. It is off
+unless the operator sets `persona.learning.enabled: true` in the hive config or
+turns on **Persona learning** under Settings -> Features. Learning never
+changes a persona on its own and never touches ACMM, agent mode, or any other
+autonomy setting: the persona record and the autonomy configuration share no
+key, and the adjustment code in `pkg/persona` is stdlib-only, both enforced by
+tests.
+
+Three explicit signals are counted per user on the persona record (counts
+only, never transcripts):
+
+- `expanded`: the user asked `!runs <key> more` after seeing a summary.
+- `skipped`: the user approved or rejected a run without expanding it, via
+  `!runs approve`/`!runs reject` or a plain `approve`/`reject` reply to the
+  checkpoint prompt.
+- `re-asked`: the user asked `!runs <key>` again for a summary they had
+  already seen and not expanded.
+
+Adjustment rule: when the same-direction count reaches
+`persona.learning.threshold` (default 5) inside
+`persona.learning.window_days` (default 7), Hive proposes ONE step, never more
+per window: expansions and re-asks move `persona.depth` from `outcomes` to
+`technical`, then `persona.summary_length` up one notch; skips move `depth`
+from `technical` to `outcomes`, then `summary_length` down one notch. A record
+at the top or bottom of the ladder gets no suggestion, so a second week of
+expansions cannot push past `technical`/`detailed`. Counters reset when a
+suggestion is made or the window rolls over.
+
+The user must confirm every change:
+
+- `!persona suggestions` lists pending proposals with their evidence, for
+  example `set depth from outcomes to technical (evidence: 5 expansions in 7
+  days)`.
+- `!persona accept <n>` applies one proposal and writes a `persona_adjusted`
+  audit entry naming the user, the key, the old and new values, and the
+  evidence.
+- `!persona reject` dismisses the pending proposals; nothing changes.
+- `!persona show` lists the last adjustment and its evidence.
+- `!persona undo` reverts the last adjustment and pins the persona;
+  `!persona pin` pins without reverting. A pinned persona collects no signals
+  and receives no suggestions until `!persona unpin`.
+
+This reconciles the original #8363 "automatic adjustment" request with the
+safer shipped design: Hive learns from behaviour, but adjustment is
+deliberately a confirmed suggestion because a silent persona mutation would be
+hard to notice, hard to attribute, and too easy to confuse with an autonomy
+change.
+
+Users without a persona record are never counted; run `!persona setup` first.
 
 ## 4. Read the Fleet page
 
@@ -163,13 +244,120 @@ Key signals:
   `version-absent`, and more) flag rows whose state deviates from the fleet or
   cannot be trusted. Each kind, its severity, and who is expected to fix it
   (hive owner vs hub operator) are listed in the
-  [fleet drift signals reference](https://github.com/hivecommons/hive/blob/v5/src/docs/fleet-drift-signals.md).
+  [fleet drift signals reference](https://github.com/hivecommons/hive/blob/v6/src/docs/fleet-drift-signals.md).
 
 For the open issues and pull requests the hives you can see are working on,
 open **📡 Fleet activity** (next to **🔬 Evidence**) or
 <https://hive.hivecommons.dev/activity>. It is a read-only board that refreshes
 every 15 seconds and says which hives are stale or not reporting. See
 [Hub Fleet activity page](/docs/hive/hub/fleet-activity).
+
+## 5. Upgrade, restart or pause a self-hosted hive from the hub
+
+If you registered your own hive through the self-service form, the
+**Self-hosted hives** list on **My Hives** has an owner-action button row on
+every entry: **Upgrade now**, **Restart**, **Pause** and **Resume**, next to
+**Rotate key** and **Remove**. Only the GitHub login that registered the hive
+sees them; a hub admin cannot queue an action for someone else's hive.
+
+- **Upgrade now** asks for a release channel (`stable`, `candidate` or `edge`) or
+  a commit SHA. A channel pulls `ghcr.io/hivecommons/hive:<channel>`; a SHA
+  pulls `ghcr.io/hivecommons/hive:<first 7 characters>`.
+- **Restart** restarts the hive.
+- **Pause** and **Resume** engage and release the fleet breaker, the same
+  mechanism as the pause button on the hive's own dashboard.
+
+The hub carries each action in the reply to the spoke's regular heartbeat,
+without an inbound connection. The spoke runs it only after it verifies your
+own signature (see [Local authorization](#local-authorization)), then reports
+the outcome on its next heartbeat. The badges on the entry show:
+
+| Badge | Meaning |
+|---|---|
+| `pending` | Queued; no heartbeat has taken it yet. |
+| `delivered` | Carried in a heartbeat reply; no result reported yet. |
+| `done` | The hive verified the approval and applied or started the action. |
+| `failed` | The hive verified the approval, but the action failed. Hover for the reason. |
+| `rejected` | The hive refused it: the kind is not in `hub.owner_actions`, the key or owner does not match, or the approval expired or was already used. |
+
+On Docker Compose, `done` for an upgrade or channel switch means the helper
+was started, not that it finished. Check the spoke's dashboard upgrade state
+for the outcome. My Hives keeps the first result it receives for each action.
+
+How each action runs depends on how the hive is deployed:
+
+| Action | Podman standalone | Docker Compose | Kubernetes |
+|---|---|---|---|
+| Upgrade / channel switch | Writes a request for the host's `hive-upgrade-request` unit, same as the dashboard **Upgrade** | Runs the dashboard's Compose upgrade helper | Patches its own Deployment image |
+| Restart | Writes a restart request for the host unit | Not supported (reported as `failed`); restart from the host | Rollout-restarts its own Deployment |
+| Pause / Resume | Fleet breaker | Fleet breaker | Fleet breaker |
+
+The API also accepts `reset_agent_restarts` (optional `agents` argument: a
+comma-separated list; empty means every agent), which clears the agents'
+restart counters.
+
+### Local authorization
+
+The spoke requires both a verified heartbeat reply and a separate, unexpired
+Ed25519 approval from the owner. The hub signature and `requested_by` alone
+are not owner proof. The spoke checks the local `dashboard.authorized_users`
+owner role as well as both of these settings, read at spoke startup:
+
+```yaml
+hub:
+  owner_action_public_key: "<64 hex characters: the owner's raw Ed25519 public key>"
+  owner_actions:
+    - upgrade
+    - restart
+    - breaker
+    - reset_agent_restarts
+```
+
+An unset key or empty list denies all requests. Enroll only the public key on
+the spoke; keep the private key with the owner, separate from the hub's signing
+key. The self-service credential fence is unchanged.
+
+Create the key once, on a machine you control, and paste the printed
+`hub:` block into the hive's `hive.yaml`:
+
+```bash
+hivectl owner-action keygen --key-file ~/.config/hive/owner-action.key
+```
+
+When you click a button, My Hives shows the signing command for that action.
+Replace `<owner-key>` with the path to your key, then run the command and paste
+its one-line JSON output into the dialog:
+
+```bash
+hivectl owner-action sign --key-file ~/.config/hive/owner-action.key \
+  --hive byo-alice--lab --owner alice --kind upgrade --arg channel=stable
+```
+
+An approval is valid for 10 minutes by default (`--ttl`, at most 15m) and
+for one action ID. The spoke records each approved ID in
+`owner-actions-consumed.json` in its state directory (`/data` by default)
+before it runs the action, so a replayed or redelivered approval never runs
+twice, even across restarts. If that file cannot be written, the spoke does
+not run the action and reports `failed`.
+
+For API clients, the owner-only `POST /api/hub/selfservice/hives/{id}/action`
+accepts `id` (a unique client-generated action ID), `kind`, optional `args`,
+and `approval` with `expires_at` (Unix seconds, no more than 15 minutes ahead)
+and `signature` (unpadded base64url). `hivectl owner-action sign` prints
+exactly these fields. To sign without hivectl, sign the bytes produced by
+`OwnerActionSigningPayload` in `pkg/spoke`: compact Go JSON with `domain`
+(`hive-owner-action/v1`), `hive_id`, `id`, `kind`, `args` (keys sorted; omit if
+empty), `requested_by` (the registered owner's login), then `expires_at`.
+Do not include a trailing newline. The hub transports the approval; it does
+not verify or mint it. A request without an approval is queued but the
+hive rejects it.
+
+The build line uses the last heartbeat to show the running version, channel,
+behind count, upgrade state and reported upgrade outcomes. Self-hosted hives
+do not use the hub's hosted upgrade schedule. For Podman Quadlet, Kubernetes,
+and Compose, My Hives cannot see any timer or timezone configured on the
+deployment host. As a result, the schedule picker, **Start now**, and
+**Move today's upgrade** are read-only or disabled.
 
 ## Common problems and fixes
 

@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/landscape.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/landscape.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Hive landscape and positioning
 
@@ -46,13 +46,13 @@ it and dispatches work to Goose at fleet scale. Hive is an independent CNCF proj
 member, is not governed by AAIF, and claims no AAIF endorsement.
 
 Review material: [OpenSSF Best Practices badge](https://www.bestpractices.dev/projects/14261),
-[Apache-2.0 license](https://github.com/hivecommons/hive/blob/v5/LICENSE), [security self-assessment](https://github.com/hivecommons/hive/blob/v5/src/docs/security-self-assessment.md)
-and [CNCF reference architecture](https://github.com/hivecommons/hive/blob/v5/src/docs/cncf-reference-architecture.md).
+[Apache-2.0 license](https://github.com/hivecommons/hive/blob/v6/LICENSE), [security self-assessment](https://github.com/hivecommons/hive/blob/v6/src/docs/security-self-assessment.md)
+and [CNCF reference architecture](https://github.com/hivecommons/hive/blob/v6/src/docs/cncf-reference-architecture.md).
 
 <details>
 <summary>Contribution-process history: why the unattended Goose guide is local</summary>
 
-The [unattended Goose guide](https://github.com/hivecommons/hive/blob/v5/docs/goose-at-scale.md) lives here for now.
+The [unattended Goose guide](https://github.com/hivecommons/hive/blob/v6/docs/goose-at-scale.md) lives here for now.
 Goose's [contribution workflow](https://github.com/aaif-goose/goose/blob/main/CONTRIBUTING.md#from-issue-to-pull-request)
 still requires a human-written **Ready** issue before any outside docs PR.
 None is open, so the guide is not upstream.
@@ -89,7 +89,7 @@ shaped [#2812](https://github.com/hivecommons/hive/issues/2812).
 | Control plane | Repo-centered install; GitHub Actions or GitLab CI runs each stage. | A live fleet plane: governor modes, dashboard, terminal access, budgets, hub/spoke heartbeats, contributor compute. |
 | Execution model | Short runs, one sandbox per agent role; Claude Code by default, `pi` and `codex` opt-in. | Long-lived agents in tmux; backends include Claude, Copilot, Codex, Antigravity, Goose and OpenAI-compatible gateways. |
 | Autonomy model | Tiered intent and shadow/autonomous concepts in its problem docs. | ACMM (AI Codebase Maturity Model) L1–L6 maps repo maturity to per-agent modes and merge rights. |
-| Security | Sandbox, harness, scanner and OIDC token minting are first-class. | Layered controls: tool denial, scoped tokens, per-user attribution, and a proxy that checks every GitHub write on the network. See [security model](/docs/hive/security-model) and [self-assessment](https://github.com/hivecommons/hive/blob/v5/src/docs/security-self-assessment.md). |
+| Security | Sandbox, harness, scanner and OIDC token minting are first-class. | Layered controls: tool denial, scoped tokens, per-user attribution, and a proxy that checks every GitHub write on the network. See [security model](/docs/hive/security-model) and [self-assessment](https://github.com/hivecommons/hive/blob/v6/src/docs/security-self-assessment.md). |
 | Fleet topology | Per-repo install. | Hub/spoke registry, callbacks, leaderboard, provisioning paths, contributor relay. |
 
 Fullsend is lighter for one repo or org where Actions is already trusted.
@@ -117,7 +117,7 @@ Symphony's `WORKFLOW.md` or Codex app-server contracts.
 | Scale model | One workspace per issue, bounded runs, retry. | Queue-depth cadence, long-lived agents, hub/spoke, convergence audits. |
 | Packaging | Draft spec plus Elixir preview. | Go runtime, Compose/Quadlet deploy, dashboard, contributor relay. |
 
-See the [alignment review](https://github.com/hivecommons/hive/blob/v5/docs/design/symphony-spec-alignment.md),
+See the [alignment review](https://github.com/hivecommons/hive/blob/v6/docs/design/symphony-spec-alignment.md),
 [work sources](/docs/hive/work-sources) and the
 [provider contract](/docs/hive/integrations/work-source-providers).
 
@@ -147,7 +147,7 @@ Agent jobs are read-only and sandboxed by default; writes go through
 | Operations | Per-workflow logs and artifacts | Live dashboard, budgets, hub/spoke, contributor compute |
 | Best start | A repo on Actions that wants bounded agent jobs | Operators running continuous work across repos |
 
-Hive's [gh-aw sample](https://github.com/hivecommons/hive/blob/v5/src/deploy/gh-aw/README.md) is a manually run,
+Hive's [gh-aw sample](https://github.com/hivecommons/hive/blob/v6/src/deploy/gh-aw/README.md) is a manually run,
 report-only issue triage with no merge rights. Keep existing gh-aw workflows
 when adopting Hive. Hive dispatching gh-aw as an external host is **not
 implemented**; see
@@ -241,8 +241,8 @@ returns on investment or approved roadmap changes.
    jobs table above and existing [ACMM policy](/docs/hive/acmm-policy-matrix), not a
    claimed universal quality/cost advantage.
 2. **Integrate with existing gh-aw jobs rather than replace them.** Lowest-risk
-   entry is the [report-only sample](https://github.com/hivecommons/hive/blob/v5/src/deploy/gh-aw/README.md). Broader dispatch
-   stays behind the existing [external-workflow admission design](https://github.com/hivecommons/hive/blob/v5/src/docs/design/external-workflow-admission.md)
+   entry is the [report-only sample](https://github.com/hivecommons/hive/blob/v6/src/deploy/gh-aw/README.md). Broader dispatch
+   stays behind the existing [external-workflow admission design](https://github.com/hivecommons/hive/blob/v6/src/docs/design/external-workflow-admission.md)
    and [acceptance bar](/docs/hive/operations/agent-and-governor-controls/agent-backend-support-tiers#github-agentic-workflows-on-ramp-not-a-cli-backend):
    checked receipts, a way to cancel, and refusal of stages that can write.
    Benefit: reuse Actions work; cost: real checks on who may run what,
@@ -254,7 +254,7 @@ returns on investment or approved roadmap changes.
    Entire makes forge choice and traces worth a look. It is not a reason to
    implement a fourth adapter before the existing three work end-to-end.
 4. **Keep evidence tied to heads, populations and provenance.** Reuse
-   [evidence](https://github.com/hivecommons/hive/blob/v5/src/docs/evidence.md) and [outcomes](https://github.com/hivecommons/hive/blob/v5/src/docs/benchmarks/outcomes-2026-10.md);
+   [evidence](https://github.com/hivecommons/hive/blob/v6/src/docs/evidence.md) and [outcomes](https://github.com/hivecommons/hive/blob/v6/src/docs/benchmarks/outcomes-2026-10.md);
    check whether Trail-style intent and session context help reviewers before
    bringing in outside transcripts. First review what data to store and for how long.
    No vendor benchmark was reproduced. Hive's historical estimated cost per

@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/security-threat-model.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/security-threat-model.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Hive security threat model
 
@@ -96,7 +96,10 @@ Read each control's exceptions and the residual risks, not just its name.
   ([#2804](https://github.com/hivecommons/hive/issues/2804), shipped) runs
   each task in its own rootless container with no credentials, but it is
   not the default. Stronger isolation options, including OpenShell, are
-  under evaluation.
+  under evaluation. A separate, opt-in contributor-side krun microVM
+  (`HIVE_CONTAINER_OCI_RUNTIME=krun`, see
+  [contributor-relay.md](/docs/hive/contributor-relay) "Hardened mode") does not
+  change the isolation of the hive's own agents.
 * **Live tokens in session.** Agents that push or open pull requests still
   hold a scoped live token. Proxy-side credential injection, which replaces
   it with a placeholder, is opt-in.
@@ -122,7 +125,7 @@ Read each control's exceptions and the residual risks, not just its name.
 
 ## Reporting vulnerabilities
 
-Follow [SECURITY.md](https://github.com/hivecommons/hive/blob/v5/SECURITY.md): use GitHub private vulnerability
+Follow [SECURITY.md](https://github.com/hivecommons/hive/blob/v6/SECURITY.md): use GitHub private vulnerability
 reporting from the repository's Security tab, or contact a maintainer
 directly. Do not open a public issue. Maintainers acknowledge reports within
 five business days.

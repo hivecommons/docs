@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/architecture.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/architecture.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Hive Reference Architecture
 
@@ -9,7 +9,7 @@ Hive checks a reported problem, assigns an agent, and applies the configured
 review and merge gates. That example describes a permitted workflow, not what
 every ACMM level allows.
 
-Hive is the work-governance plane for AI coding agents, not a model gateway or inference server; see [what Hive is and is not](https://github.com/hivecommons/hive/blob/v5/src/docs/what-is-hive.md#what-hive-is-and-is-not).
+Hive is the work-governance plane for AI coding agents, not a model gateway or inference server; see [what Hive is and is not](https://github.com/hivecommons/hive/blob/v6/src/docs/what-is-hive.md#what-hive-is-and-is-not).
 
 Hive is AI-agent orchestration for open-source projects. A single Go binary
 enumerates GitHub issues and PRs, classifies them, and dispatches work to AI
@@ -39,9 +39,10 @@ the other two.
 > covered on this page — they are the planning-intelligence lane. Plan review and
 > the stall-replan lane run automatically (replan is on by default); decomposition
 > is gated at ACMM **L5+**, because the architect that decomposes epics has no
-> cadence below L5, and its final step — turning the architect's plan into child
-> beads — currently runs through the `bd decompose` CLI rather than automatically.
-> See [`planning-intelligence.md`](https://github.com/hivecommons/hive/blob/v5/src/docs/planning-intelligence.md) and
+> cadence below L5. Its final step — turning the architect's plan into child
+> beads — runs in the daemon: each eval cycle ingests the plan file the architect
+> wrote for a pending epic (`bd decompose` still does the same on demand).
+> See [`planning-intelligence.md`](https://github.com/hivecommons/hive/blob/v6/src/docs/planning-intelligence.md) and
 > [ADR-0006](/docs/hive/adr/0006-planning-intelligence).
 
 ---
@@ -175,7 +176,7 @@ Before any agent is kicked, `run-pipeline.sh` runs the `pre-kick` stages defined
 in `hive-project.yaml`, topologically sorted by their declared dependencies. Each
 stage is a shell script that writes a JSON artifact other stages and agents
 consume — so an agent is handed pre-filtered, pre-classified, merge-gated work.
-For a script-by-script index of this layer, see [`../../bin/README.md`](https://github.com/hivecommons/hive/blob/v5/bin/README.md).
+For a script-by-script index of this layer, see [`../../bin/README.md`](https://github.com/hivecommons/hive/blob/v6/bin/README.md).
 
 ```mermaid
 flowchart LR
@@ -367,11 +368,22 @@ flowchart LR
     pr -->|merged| close["bd close"]
     bead -.->|"dep add"| bead2["Blocking bead"]
     gov["Governor"] -.->|"Reload() each cycle"| bead
+    gov -->|"route approved plan child"| routed["Routed copy in worker's store<br/>plan_route=approved · origin_bead"]
+    routed -->|"bd ready --actor X"| claim
 ```
 
 - **Types:** `bug · feature · task · epic · chore · decision · advisory`
 - **Status:** `open · in_progress · blocked · done · closed`
 - **Location:** `/data/beads/<agent>/beads.json` (+ archived `archive.jsonl`)
+- **Plan children are routed, not hoisted.** `Decompose` creates an epic's
+  children in the architect's store, where no worker's `bd ready` can see them.
+  Once the plan is approved, the governor's plan-child sweep copies each
+  `agent_suitable` child that is dependency-ready into an eligible worker's
+  store (`plan_route=approved`, `origin_bead=<origin id>`), so that worker's
+  own `bd ready --actor <name>` claims it. The origin child is marked
+  `plan_routed_to` (idempotent), the copy is re-gated if the plan is rejected,
+  and `/api/plans` counts the routed copy through `origin_bead` so the plan
+  view shows progress across stores (hivecommons/hive#24362).
 - Blocked writes and other findings land as `advisory` beads that the governor
   folds into its digest — the ledger is internal state, never mirrored to GitHub.
 
@@ -415,7 +427,7 @@ reroutes Anthropic-shaped calls to OpenAI-shaped endpoints where needed.
 each backend's **session JSONL** files (plus a live proxy sniff of Copilot's
 usage block) and multiplies token counts by a dated per-model price table. This
 feeds the dashboard's live cost, hourly spend, and per-agent/model attribution.
-See [Token collection and usage tracking](https://github.com/hivecommons/hive/blob/v5/src/docs/token-tracking.md) for the data shape,
+See [Token collection and usage tracking](https://github.com/hivecommons/hive/blob/v6/src/docs/token-tracking.md) for the data shape,
 `/api/cost`, and hub `/api/saas/usage` rollups.
 
 ---
@@ -442,7 +454,7 @@ flowchart LR
   dashboard time: the browser locale (default), 12-hour, or 24-hour. Both are
   kept per browser in `localStorage`.
 - `/api/audit` — recent audit entries for read-write users: dashboard config changes, logins, GitHub App setup changes, and agent lifecycle events such as start, stop, launch failure, pause/resume/kick, add/remove, backend changes, and model changes. Entries are kept in memory and, when `/data` exists, appended to `/data/audit.jsonl` with lumberjack rotation (5 MB files, 3 backups, 90 days).
-- The machine-readable dashboard API reference is [dashboard/openapi.json](https://github.com/hivecommons/hive/blob/v5/dashboard/openapi.json).
+- The machine-readable dashboard API reference is [dashboard/openapi.json](https://github.com/hivecommons/hive/blob/v6/dashboard/openapi.json).
 - `/api/events` — Server-Sent Events; the dashboard is pushed a fresh snapshot on
   every eval cycle (and a lighter agent-only update on the fast poll).
 - `/api/health`, `/api/health/deep`, `/api/livez` — readiness and liveness; the
@@ -456,8 +468,8 @@ flowchart LR
   `gen_ai.request.model`, and token usage fields when that data is available,
   plus Hive attributes like `hive.agent`, `hive.lane`, `hive.acmm_level`, and
   `hive.governor.mode`.
-- Log output is wrapped by `pkg/logscrub`, which redacts recognized GitHub token and JWT-like strings from messages and textual attributes (strings, errors, Stringers, TextAppenders, and TextMarshalers), resolving LogValuers and recursively scrubbing slog groups. See [Security notes](https://github.com/hivecommons/hive/blob/v5/src/docs/security.md) for guarantees and limits.
-- Network exposure and TLS termination are documented in [Network and port requirements](https://github.com/hivecommons/hive/blob/v5/src/docs/network-requirements.md) and [TLS setup](https://github.com/hivecommons/hive/blob/v5/src/docs/tls-setup.md).
+- Log output is wrapped by `pkg/logscrub`, which redacts recognized GitHub token and JWT-like strings from messages and textual attributes (strings, errors, Stringers, TextAppenders, and TextMarshalers), resolving LogValuers and recursively scrubbing slog groups. See [Security notes](https://github.com/hivecommons/hive/blob/v6/src/docs/security.md) for guarantees and limits.
+- Network exposure and TLS termination are documented in [Network and port requirements](https://github.com/hivecommons/hive/blob/v6/src/docs/network-requirements.md) and [TLS setup](https://github.com/hivecommons/hive/blob/v6/src/docs/tls-setup.md).
 - `/terminal` is served by `ttyd`, which invokes `deploy/ttyd-tmux.sh` to attach to the selected `hive-<agent>` tmux session as the socket-owning UID. This is required when agents run under per-agent users and tmux rejects attaches from the proxy user.
 - `deploy/hive-panes.sh` backs a read-only peer-observation workflow: it reads pluk JSONL logs from `/var/run/pluk/logs`, skips the calling agent, strips terminal escapes, and prints recent output without opening another agent's tmux socket. See [Agent peer-awareness logging](/docs/hive/operations/agent-and-governor-controls/agent-peer-awareness-logging) for the log format, attachment conditions, and retention.
 
@@ -490,12 +502,12 @@ flowchart TB
 
 | Store | Path | Role |
 |-------|------|------|
-| Beads ledger | `/data/beads/<agent>/beads.json` | Per-agent work items (source of truth for tasks); see [SQLite state backend](https://github.com/hivecommons/hive/blob/v5/examples/sqlite-state.md) for a single-machine alternative |
-| Running config | `/data/hive.yaml.dashboard` (overlay) + `/data/hive.yaml.runtime`; seed `/etc/hive/hive.yaml` | Authoritative runtime config lives on the PVC; precedence is documented in [config layering](https://github.com/hivecommons/hive/blob/v5/src/docs/config-layering.md) |
+| Beads ledger | `/data/beads/<agent>/beads.json` | Per-agent work items (source of truth for tasks); see [SQLite state backend](https://github.com/hivecommons/hive/blob/v6/examples/sqlite-state.md) for a single-machine alternative |
+| Running config | `/data/hive.yaml.dashboard` (overlay) + `/data/hive.yaml.runtime`; seed `/etc/hive/hive.yaml` | Authoritative runtime config lives on the PVC; precedence is documented in [config layering](https://github.com/hivecommons/hive/blob/v6/src/docs/config-layering.md) |
 | Pipeline outputs | `/var/run/hive-metrics/{actionable,merge-eligible,pipeline-run}.json` | Deterministic pre-kick artifacts |
 | Knowledge graph | `/data/graph/knowledge.db` + `/data/vaults/` | Facts, primers, inception scaffolds |
 | Secrets | `/secrets/gh-app-key.pem`, `/data/gh-user-token`, `/data/proxy-ca.pem` | GitHub App key, user token, MITM CA |
-| Per-agent mode | `/tmp/.hive-mode-<agent>` | Hot-reloadable proxy enforcement mode; per-agent `gh` wrapper denials are configured with [restriction files](https://github.com/hivecommons/hive/blob/v5/config/restrictions/README.md) |
+| Per-agent mode | `/tmp/.hive-mode-<agent>` | Hot-reloadable proxy enforcement mode; per-agent `gh` wrapper denials are configured with [restriction files](https://github.com/hivecommons/hive/blob/v6/config/restrictions/README.md) |
 
 ---
 
@@ -507,6 +519,6 @@ flowchart TB
 [roadmap.md](/docs/hive/roadmap) ·
 [landscape.md](/docs/hive/landscape) ·
 [manual-provisioning.md](/docs/hive/manual-provisioning) ·
-[cross-cluster-migration.md](https://github.com/hivecommons/hive/blob/v5/src/docs/cross-cluster-migration.md) ·
+[cross-cluster-migration.md](https://github.com/hivecommons/hive/blob/v6/src/docs/cross-cluster-migration.md) ·
 [trajectory-review.md](/docs/hive/operations/automation-and-review/trajectory-review) ·
-[design/knowledge-system.md](https://github.com/hivecommons/hive/blob/v5/src/docs/design/knowledge-system.md)*
+[design/knowledge-system.md](https://github.com/hivecommons/hive/blob/v6/src/docs/design/knowledge-system.md)*

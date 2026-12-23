@@ -1,22 +1,16 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/fork-pr-automation.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/fork-pr-automation.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Fork PR automation
 
-Two failures on pull requests whose head lives in a fork used to need a
-person every time:
+Prow's trigger plugin used to need a person on every fork PR:
 
 1. Prow runs presubmits on a fork PR only after a trusted user or a PR
    wearing `ok-to-test` releases them. Sixteen fork PRs arrived in two weeks
    and eleven waited for a hand-added label.
-2. `native-queue-policy` validates a hive-posted `verify PR contents` status
-   against the creator login it reads from a repository variable. A
-   fork-originated `pull_request` run cannot read repository variables, so
-   the check fails structurally on some fork heads. Six PRs were re-authored
-   by hand because of it.
 
-Both actions run once per sweep pass, over every watched repository, in
-`SweepForkPRAutomation` (`pkg/github/automerge/automerge_fork_pr.go`). They
-are independent of the merge lanes.
+The action runs once per sweep pass, over every watched repository, in
+`SweepForkPRAutomation` (`pkg/github/automerge/automerge_fork_pr.go`). It
+is independent of the merge lanes.
 
 ## Part A: automatic `ok-to-test`
 
@@ -30,6 +24,7 @@ applies the `ok-to-test` label when all of these hold:
 | It is open | `not-open` |
 | The head SHA is known | `head-unknown` |
 | The author is not a bot (GitHub `Bot` type, `[bot]` suffix, or this hive's App) | `bot-author` |
+| The App's own fork PR is admitted only when `app_own` is on | `bot-author` |
 | No `hold`, `needs-human`, `wip`, or `do-not-merge/*` label | `held:<label>` |
 | No `WIP`, `[WIP]`, or `DRAFT:` title prefix | `wip-title` |
 | It does not already wear `ok-to-test` | `already-labelled` |
@@ -42,37 +37,24 @@ write goes through the write-back gate as `writeback.KindCIRerun`, so a repo
 mode, ACMM level, or opt-in label that refuses the write keeps the label off
 and logs the gate's reason.
 
-## Part B: re-home a structurally blocked fork PR
+## Not configurable: re-homing a structurally blocked fork PR
 
-A PR is re-homed only when every failing check on its head is a fork guard
-(`pkg/github/fork_guard.go`) and `native-queue-policy` is one of them. The
-structural cause is matched on that check's own annotations:
-
-- `Hive status provider is not configured`
-- `Missing hive verify PR contents status`
-
-Any other `native-queue-policy` failure is a content failure and is left to
-the normal lane. So is any head with a second failing check that is not a
-fork guard.
-
-Guardrails, checked before any CI read:
-
-- never a bot author;
-- never a draft;
-- never a `hold`, `needs-human`, `wip`, or `do-not-merge/*` label;
-- never an unresolved review requesting changes;
-- at most `max_per_pass` re-homes per pass (default 1).
-
-A re-home uses the existing supersede/adoption machinery: it creates
-`hive/adopt-<n>` in the base repository at the fork head (the contributor's
-commits and sign-off are unchanged), opens a superseding App PR whose body
-names the original author and carries the original `Closes` lines, and
-records the adoption on the stage store. The close-first path posts the
-supersede marker on the original and closes it. The note and close are both
-unsolicited writes on the contributor's PR, so they ask the write-back gate
-(`writeback.KindContributorAdopt`) first. A refusal writes nothing: Hive does
-not open a copy that it cannot explain on the original. Nothing is pushed to
-or edited on the fork.
+`auto_merge.fork_prs.rehome` (v5's opt-in for re-homing a fork PR whose only
+failing check was the structural fork-head refusal of `native-queue-policy`
+onto a same-repository branch) is still accepted in config but has no
+effect. v6's takeover is not a config switch and not a re-home of that kind:
+a fork PR the hive cannot finish on the fork's own branch is taken over
+automatically onto `hive/adopt-<n>` through `supersedeAdoptedPR` after the
+`072` dwell (or once its author's relay is away past the adoption clock),
+and only while every guard holds: an editable fork, a PR diff that
+publishes no `.github/workflows/` change, no sentinel alert, hold (including
+`hive-pause/<id>`) or reviewer hand-off to a person (or a red check only the fork guard explains), and any test-deleting
+diff fence carried so the merge stays a person's. The trade-off is
+deliberate (owner decision, hivecommons/hive#25415): the same-repository copy
+runs the fork's code with repository secrets, and the recorded diff fence plus
+the carried-fence gate are what make that safe. A head that cannot be
+taken over stays with its author and escalates to a person at `085` with
+`adoption-stalled:fork-rehome-refused`.
 
 ## Configuration
 
@@ -83,18 +65,24 @@ auto_merge:
       enabled: true          # default on
       min_age_minutes: 5     # default 5
       repos: []              # empty means every watched repository
-    rehome:
-      enabled: true          # default on
-      max_per_pass: 1        # default 1
+      app_own: false         # default off: also label the App's own fork PRs
+    rehome:                  # accepted, no effect in v6
+      enabled: true
 ```
 
+`app_own` (hivecommons/hive#24266) is the opt-in for the one bot author the
+label can stand for: the hive App itself. When the App opens a pull request
+from its fork of a repository, Prow's trigger gate holds the presubmits for
+an `ok-to-test` a person had to add by hand; with `app_own: true` the sweep
+releases them under the same rules as anyone else's fork PR — non-draft, not
+held, once per head, after the soak, through the write-back gate. Other bots
+are never labelled.
+
 `HIVE_FORK_PR_AUTOMATION=0` (also `false`, `off`, `no`, `disabled`) is the
-process-wide kill switch for both actions.
+process-wide kill switch.
 
 ## Audit lines
 
 - `fork-pr ok-to-test label applied` with `repo`, `pr`, `head`, `author`.
 - `fork-pr ok-to-test withheld by the write-back gate` with the gate reason.
-- `fork-pr re-homed from fork head` with the guard checks and the adoption
-  reason `fork-gate-rehome`.
 - Every skip is a debug line with its stable reason from the tables above.

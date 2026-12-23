@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/knowledge/ci-is-the-verdict.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/knowledge/ci-is-the-verdict.md) during the docs build. Edit the canonical source in the Hive repository.
 
 ---
 title: Why agents do not run go test locally — CI is the verdict

@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/copilot-permissions-comparison.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/copilot-permissions-comparison.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Hive trust levels vs GitHub Copilot assisted permissions
 
@@ -72,7 +72,7 @@ and the limits of the observations.
 - **Lanes.** Each piece of work is assigned to a lane, the agent that owns it
   (scanner, reviewer, ci-maintainer, and so on). GitHub writes are allowlisted
   per lane in `write_surface.allowlist`, and a lane can be listed in
-  `write_surface.enforce`. See [GitHub write surface](https://github.com/hivecommons/hive/blob/v5/src/docs/github-write-surface.md).
+  `write_surface.enforce`. See [GitHub write surface](https://github.com/hivecommons/hive/blob/v6/src/docs/github-write-surface.md).
 - **The policy proxy.** Every agent's GitHub traffic passes through a
   man-in-the-middle proxy (`pkg/proxy`). For an enforced lane it refuses every
   REST `POST`, `PUT`, `PATCH`, `DELETE`, every GraphQL mutation, and `git push`,
@@ -101,11 +101,11 @@ and the limits of the observations.
   still forces review enforcement; a shadow setting cannot weaken it.
   The record is in each evidence bundle under `shadow`. The study that
   would turn those records into an accuracy figure is planned and not yet
-  running ([ablation plan](https://github.com/hivecommons/hive/blob/v5/src/docs/research/ablation-plan-2026-10.md)). Enforcement from
+  running ([ablation plan](https://github.com/hivecommons/hive/blob/v6/src/docs/research/ablation-plan-2026-10.md)). Enforcement from
   a shadow result is a config switch, not a separate feature.
 - **Evidence.** Every mediated merge gets an evidence card; outcomes are
-  published with n and 95% intervals. See [evidence](https://github.com/hivecommons/hive/blob/v5/src/docs/evidence.md) and
-  [benchmarks](https://github.com/hivecommons/hive/blob/v5/src/docs/benchmarks/README.md).
+  published with n and 95% intervals. See [evidence](https://github.com/hivecommons/hive/blob/v6/src/docs/evidence.md) and
+  [benchmarks](https://github.com/hivecommons/hive/blob/v6/src/docs/benchmarks/README.md).
 
 </details>
 

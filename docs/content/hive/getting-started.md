@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/getting-started.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/getting-started.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Zero to Automation: Getting Started with Hive
 
@@ -17,7 +17,7 @@ You do not need to reach L6. At L6, permitted lanes can merge when automated che
 | Starting point | Action | Continue when |
 |---|---|---|
 | No hive; you want hosting | Open [Request a hive](https://hive.hivecommons.dev/get-started) and follow [Hosted Hub onboarding](/docs/hive/hub/hosted-hive-hub-onboarding). Sign in with GitHub, supply the repository URL, and request a starting level. | An admin has approved and provisioned it; **My Hives** shows its dashboard URL. |
-| No hive; you will operate it | Choose [Docker Compose](https://github.com/hivecommons/hive/blob/v5/src/docs/quickstart-docker-compose.md), [Podman](https://github.com/hivecommons/hive/blob/v5/src/docs/quickstart-podman.md), or [Kubernetes](https://github.com/hivecommons/hive/blob/v5/src/docs/kubernetes-deployment.md). Complete that guide's runtime, storage, network, and login setup first. | Your container is running and you can open its dashboard. |
+| No hive; you will operate it | Choose [Docker Compose](https://github.com/hivecommons/hive/blob/v6/src/docs/quickstart-docker-compose.md), [Podman](https://github.com/hivecommons/hive/blob/v6/src/docs/quickstart-podman.md), or [Kubernetes](https://github.com/hivecommons/hive/blob/v6/src/docs/kubernetes-deployment.md). Complete that guide's runtime, storage, network, and login setup first. | Your container is running and you can open its dashboard. |
 | You already have a dashboard URL | Sign in with the GitHub identity granted access by its owner. | You can see the welcome checklist and settings. |
 
 Before Step 0, have:
@@ -58,12 +58,12 @@ do not install a second App just to follow this checklist. A PAT is enough only 
 below are the normal hosted path. The reclaim warning applies to hosted hives,
 not an unmanaged standalone deployment.
 
-1. **Install the Forge App.** On the supported hosts, **GitHub.com and GitHub Enterprise (GHE), this is a GitHub App**. It lets Hive access the repositories you authorize. GitLab, Gitea, and Forgejo are **not supported for running a hive** today — see [Forge setup: GitLab, Gitea, and Forgejo](https://github.com/hivecommons/hive/blob/v5/src/docs/forge-app-setup.md).
+1. **Install the Forge App.** On the supported hosts, **GitHub.com and GitHub Enterprise (GHE), this is a GitHub App**. It lets Hive access the repositories you authorize. GitLab, Gitea, and Forgejo are **not supported for running a hive** today — see [Forge setup: GitLab, Gitea, and Forgejo](https://github.com/hivecommons/hive/blob/v6/src/docs/forge-app-setup.md).
    - **From the dashboard (easiest):** click **Install Forge App** in the welcome checklist, or open **Governor Config → Forge App** and use the install link there. Grant the app access to your repo. Can't find the checklist? It is the **🧭 Guide** button in the top navbar (also *Getting Started* in the sidebar); any GitHub App / setup error the dashboard shows carries an *Open the 🧭 Guide* link that jumps straight to this step, which also prints the install URL for your GitHub host. If you see neither the Guide nor the Governor Config gear, your account has the read-only role — ask the hive owner to grant access.
    - **On GitHub.com:** the install button sends you to `github.com/apps/<app-slug>` — pick your org/repo and approve.
    - **On GitHub Enterprise (IBM, corporate):** the same flow lives on your **GHE host**, not github.com — the install page is `https://<your-ghe-host>/github-apps/<app-slug>`. Make sure your hive is pointed at your GHE host URL (Governor Config → Forge App shows which host is configured).
    - **Self-hosting or creating the app yourself?** See the [GitHub App setup guide](/docs/hive/integrating-with-hive/github-app-setup) for app creation, permissions, and the `/gh-setup` flow.
-   - **On GitLab, Gitea, or Forgejo?** There is no Forge App to install: those forges are **not supported for running a hive** today, and the rest of this guide assumes GitHub. See [Forge setup: GitLab, Gitea, and Forgejo](https://github.com/hivecommons/hive/blob/v5/src/docs/forge-app-setup.md) for what is and is not implemented.
+   - **On GitLab, Gitea, or Forgejo?** There is no Forge App to install: those forges are **not supported for running a hive** today, and the rest of this guide assumes GitHub. See [Forge setup: GitLab, Gitea, and Forgejo](https://github.com/hivecommons/hive/blob/v6/src/docs/forge-app-setup.md) for what is and is not implemented.
 2. **For hosted hives, finish setup promptly.** Unconfigured instances are reclaimed on a timer. Finish the Forge App install in your first session or your hive may be reaped — see [What if my hive disappeared?](#what-if-my-hive-disappeared-inactive-hive-reaping) below.
 3. **Verify the connection.** Check the App's auth state and repository access. On a hosted hive, allow a few minutes for the next heartbeat to report the new state. A heartbeat does not clear unrelated backend or configuration errors; standalone hives do not need a hub heartbeat.
 
@@ -331,7 +331,7 @@ These agents first become available at L5 and remain **paused by default** at L5
 1. Open **Settings → Project Observability**. Declare the stack your managed project actually runs and save. This may be OpenTelemetry, Prometheus, Grafana, a `ServiceMonitor`, or a commercial backend. Without that declaration, their PR-capable policies fail closed.
 2. Set each agent's cadence before un-pausing it; **24h** is a conservative start. Saving the observability declaration never changes cadences (#7261), so both steps are required.
 
-Leaving them paused is valid. See [Telemetry agent](/docs/hive/dashboard/data-collection-and-telemetry), [Operations agent](https://github.com/hivecommons/hive/blob/v5/src/docs/operations.md), and the `project_observability` block in [agent configuration](/docs/hive/agent-configuration).
+Leaving them paused is valid. See [Telemetry agent](/docs/hive/dashboard/data-collection-and-telemetry), [Operations agent](https://github.com/hivecommons/hive/blob/v6/src/docs/operations.md), and the `project_observability` block in [agent configuration](/docs/hive/agent-configuration).
 
 ### L5 review routine
 

@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/editing-hive-yaml.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/editing-hive-yaml.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Editing `hive.yaml`
 
@@ -11,7 +11,7 @@ config does not let you write it back.
 
 Search Settings using the full dotted key (for example,
 `governor.labels.stage.engine.mode`). The [Settings guide](/docs/hive/dashboard/dashboard-settings-explained) lists
-controls by tab, and the [operator reference](https://github.com/hivecommons/hive/blob/v5/src/docs/operator-reference.md#configuration-blocks)
+controls by tab, and the [operator reference](https://github.com/hivecommons/hive/blob/v6/src/docs/operator-reference.md#configuration-blocks)
 explains the YAML keys. Common examples:
 
 | Settings tab | Example editable YAML keys |
@@ -22,7 +22,7 @@ explains the YAML keys. Common examples:
 | Budget | `governor.budget.usd` |
 | Dashboard | `dashboard.port`, `dashboard.subscription_gauge_header` |
 
-The [Settings parity allowlist](https://github.com/hivecommons/hive/blob/v5/src/pkg/dashboard/settings_parity_allowlist.txt)
+The [Settings parity allowlist](https://github.com/hivecommons/hive/blob/v6/src/pkg/dashboard/settings_parity_allowlist.txt)
 records per-key exceptions to the dialog coverage check, with comments on why
 an exception exists. It is not a permissions list or an exact list of all
 file-only keys: the check looks for YAML key references in the dialog, and some
@@ -38,12 +38,12 @@ with your drafter, reviewer and qualifying label; do not send your whole YAML.
 
 | Deployment | First-boot input | Where to edit an existing hive |
 | --- | --- | --- |
-| [Kubernetes](https://github.com/hivecommons/hive/blob/v5/src/docs/kubernetes-deployment.md) | `hive-config` ConfigMap, key `hive.yaml`, staged at `/etc/hive/hive.yaml` | `/data/hive.yaml.runtime` on the persistent volume. On newer manifests `/etc/hive/hive.yaml` links there; on older ones it is a copy. |
-| [Podman / Quadlet](https://github.com/hivecommons/hive/blob/v5/src/docs/quickstart-podman.md) | `~/.config/hive/hive.yaml` (rootless) or `/etc/hive/hive.yaml` (rootful), mounted at `/etc/hive/hive.yaml` in the container | `/data/hive.yaml.runtime` in the `hive-data` volume. The seed mount is read-only. |
-| [Docker Compose](https://github.com/hivecommons/hive/blob/v5/src/docs/quickstart-docker-compose.md) | `src/hive.yaml` in the checkout (`./hive.yaml` relative to `src/docker-compose.yaml`), mounted at `/etc/hive/hive.yaml` in the container | `/data/hive.yaml.runtime` in the Compose `hive-data` volume. The entrypoint can copy it over the bind-mounted file at boot. Docker Desktop on macOS follows this same rule. |
+| [Kubernetes](https://github.com/hivecommons/hive/blob/v6/src/docs/kubernetes-deployment.md) | `hive-config` ConfigMap, key `hive.yaml`, staged at `/etc/hive/hive.yaml` | `/data/hive.yaml.runtime` on the persistent volume. On newer manifests `/etc/hive/hive.yaml` links there; on older ones it is a copy. |
+| [Podman / Quadlet](https://github.com/hivecommons/hive/blob/v6/src/docs/quickstart-podman.md) | `~/.config/hive/hive.yaml` (rootless) or `/etc/hive/hive.yaml` (rootful), mounted at `/etc/hive/hive.yaml` in the container | `/data/hive.yaml.runtime` in the `hive-data` volume. The seed mount is read-only. |
+| [Docker Compose](https://github.com/hivecommons/hive/blob/v6/src/docs/quickstart-docker-compose.md) | `src/hive.yaml` in the checkout (`./hive.yaml` relative to `src/docker-compose.yaml`), mounted at `/etc/hive/hive.yaml` in the container | `/data/hive.yaml.runtime` in the Compose `hive-data` volume. The entrypoint can copy it over the bind-mounted file at boot. Docker Desktop on macOS follows this same rule. |
 | Native `hive` binary on macOS or Linux | `/etc/hive/hive.yaml` by default, or the file specified at launch | The same file. For example, `hive --config ./hive.yaml` uses the file relative to the process's working directory. |
 
-The repository's [macOS LaunchAgent example](https://github.com/hivecommons/hive/blob/v5/launchd/com.hive.plist.example)
+The repository's [macOS LaunchAgent example](https://github.com/hivecommons/hive/blob/v6/launchd/com.hive.plist.example)
 runs the agent supervisor, not the native `hive` server. It does not set the
 server's config path.
 
@@ -77,7 +77,7 @@ On a new Kubernetes volume the dashboard overlay is merged over the ConfigMap
 seed to create the runtime file. After that, the runtime file is the entrypoint's
 boot input. The Go loader can still apply selected dashboard-overlay fields and
 per-agent overrides, and `config.env` can pin certain values. See
-[configuration layering](https://github.com/hivecommons/hive/blob/v5/src/docs/config-layering.md) for the precedence and exceptions.
+[configuration layering](https://github.com/hivecommons/hive/blob/v6/src/docs/config-layering.md) for the precedence and exceptions.
 
 ## Edit, validate, and apply
 

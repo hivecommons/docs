@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/adr/0012-skill-registry.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/adr/0012-skill-registry.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # ADR-0012: Skill registry and BYO-agent contract
 
@@ -7,7 +7,7 @@ Status: Accepted (back-filled)
 **BYO** means **bring your own** agent. A **kick** is the work prompt Hive
 delivers to that agent. The API names below define a maintainer contract.
 
-> **Operator guide:** [Skill registry](https://github.com/hivecommons/hive/blob/v5/src/docs/skills.md) covers the on-disk format
+> **Operator guide:** [Skill registry](https://github.com/hivecommons/hive/blob/v6/src/docs/skills.md) covers the on-disk format
 > and the current wiring status. This ADR records the decision; it is not an
 > operator guide.
 
@@ -19,7 +19,7 @@ Hive a shareable catalog or version metadata.
 ## Decision
 
 Introduce `skillreg` as a concurrency-safe registry of named, versioned skill
-files ([skill registry](https://github.com/hivecommons/hive/blob/v5/src/crux/skillreg/skillreg.go)). A skill is a Markdown
+files ([skill registry](https://github.com/hivecommons/hive/blob/v6/src/crux/skillreg/skillreg.go)). A skill is a Markdown
 body with optional YAML front matter for name, version, description, and tags.
 Missing skill directories, unreadable files, and malformed front matter are
 skipped with logs so one bad catalog entry does not prevent Hive from loading.

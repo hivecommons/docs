@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/ai-contribution-policy.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/ai-contribution-policy.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # AI contribution policy template
 
@@ -76,7 +76,7 @@ Its eleven short sections are:
 
 Both the Hive Commons policy and the template put disclosure in the PR
 description. A hive's agents open PRs through the hive's GitHub App (see
-[hive-open-pr](https://github.com/hivecommons/hive/blob/v5/src/docs/hive-open-pr.md)), so agent authorship is visible on every
+[hive-open-pr](https://github.com/hivecommons/hive/blob/v6/src/docs/hive-open-pr.md)), so agent authorship is visible on every
 PR. The PR description ends with a footer naming the agent, backend and
 model, for example `-- hive: agent=quality backend=claude model=MODEL`.
 The `governor.attribution_trailer` setting controls the footer, and it is on

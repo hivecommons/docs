@@ -1,10 +1,18 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/labels-and-control-signals/stage-labels.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/labels-and-control-signals/stage-labels.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Hive Labels and Control Signals: Stage labels: the pipeline state machine
 
 Part of [Hive Labels and Control Signals](/docs/hive/labels-and-control-signals).
 
 ## Stage labels (`stage/NNN-*`): the pipeline state machine
+
+On v6, when work a decision park depends on later merges or closes, Hive keeps
+one `<!-- hive:park-recheck -->` note current with what changed and leaves the
+park in place. On a park the hive applied itself (a contributor relay's park,
+for example, where every label parking the issue is the hive's) the note needs
+no review opt-in label and lists only changes the park text names or that the
+project's own repositories merged; a park resting on a label a person applied
+is asked as before. A note the write-back gate refuses is logged. See [When a park's premise moves](/docs/hive/operations/automation-and-review/maintainer-commands#when-a-parks-premise-moves).
 
 Operator request ([#12429](https://github.com/hivecommons/hive/issues/12429)):
 "the labeling of issues and prs has to give hints as to what stage the work is
@@ -42,8 +50,59 @@ but not what the lanes think of the author tier or health, which they keep.
 Per issue the hooks also run in ledger order, so a release's re-read always
 follows its own claim's label writes rather than racing them
 (hivecommons/hive#14201).
+
+The contributor MCP queue (`src/pkg/contributorqueue`,
+[#25286](https://github.com/hivecommons/hive/issues/25286)) plans the stage
+moves an external agent's tool calls imply (claim, submit, release, park) and
+refuses any edge the issue graph below does not draw, but it performs them
+only through its `Store`. That `Store` is not wired yet; whatever implements
+it must route each `stage/*` write through `stagelabels.Enforce` like the
+claim hooks above, so the single-writer rule still holds. The queue's ledger
+comment also carries a
+`<!-- hive:claim who=<sponsor>/<name> kind=contributor at=<RFC3339> until=<RFC3339> -->`
+record, which the issue reconciler reads like any other claim marker, so the
+reconciler derives the same `020` the queue wrote instead of replacing it. The
+`at=` and `until=` fields are load-bearing: `at=` is restamped on every
+heartbeat and bounds the claim's lifetime to the TTL from its last write, and a
+record copied without them reads as lapsed. A claim can also end before its
+TTL: when the holder has reported `frozen` through `report_usage` and the task
+is takeover-eligible (High priority with the holder frozen for 48h, a due date
+before its `resets_at`, or any due date while frozen with no reset), the reaper
+returns the issue to `stage/010-actionable` and the ledger records
+`ended (expired)` with `takeover-eligible: <reason>`. Only a current `frozen`
+reading ends a claim early; an `ok`, `limited` or `unknown` reading, or a
+`frozen` one that has lapsed, never does. The queue honours `hive:claim` and
+contributor markers only in comments by the configured `LedgerAuthor` login (set it to the
+same App bot login the reconciler trusts); a marker from any other account is ignored.
+
+On a repository a hive-lite spoke serves (reef, school; `Options.HiveLite`,
+[#25290](https://github.com/hivecommons/hive/issues/25290)) the stage labels
+alone do not keep hive-lite's own workers off an item: those workers honour
+only hive-lite's lease. There a claim first takes the lease through the relay
+protocol (`src/pkg/hivelitequeue`) and does not write the claim if hive-lite
+offers a different item. It leaves `hive-lite/actionable` in place, because
+removing the label makes hive-lite close the item and restart it minutes after
+the label returns. The claim's expiry is capped at the lease length
+(`hivelitequeue.ClaimTTL`, 30 minutes) whatever the service TTL, and each
+heartbeat renews the lease before it moves the expiry, so `stage/020-claimed`
+never outlives the lease. `submit_work` reports the PR through the lease so
+hive-lite adopts it, and records the report in the ledger comment, so a retry
+does not report it twice. A release, or a block that does not need a person,
+gives the lease back. A park for a person reports `task_failed`. The reaper
+gives back the lease of a claim it ends, whether the claim lapsed or a usage
+takeover ended it, so hive-lite offers the item again at once. `list_tasks`
+there shows only what `hivelitequeue.Offerable` says the spoke would lease.
+
+The lease lives in the memory of the writer that took it. If hive-lite reports
+the lease lost, the claim ends and the issue goes back to `stage/010`. A writer
+without the lease (another writer made the claim, or the writer restarted)
+asks hive-lite for the item again. If hive-lite leases it, the old lease is
+gone and the claim carries on under the new one. If hive-lite refuses, the
+old lease still stands, so the writer leaves the claim alone and answers
+`ErrLeaseElsewhere`. The claim then runs out no later than that lease.
+
 The hub's label writes are also journaled against the item's `updated_at`
-from that read: the mutation journal otherwise treats "remove `stage/020`
+from the reconcile's fresh re-read (`Enforce`, above): the mutation journal otherwise treats "remove `stage/020`
 from #N" as applied forever, so a label another writer put back could never
 come off again — the reconciler kept logging the remove while GitHub kept
 the label (hivecommons/hive#12443).
@@ -94,25 +153,28 @@ referenced it) a lone `stage/050-review-pending`
 
 | Label | Applies to | Meaning | Expected dwell (then `stage/stalled`) |
 |---|---|---|---|
-| `stage/010-actionable` | issue | triaged; eligible for the hive to pick up. A human-filed issue without `needs-triage` counts as triaged by its trusted reporter | 24h |
-| `stage/015-triage-needed` | issue | actionable, but no maintainer has looked at it yet. Derived instead of 010 only when the reporter-trust gate is holding the issue: it carries the awaiting label `needs-triage` (`reporter_trust.awaiting_label` default) or sits in the #9665 gate's `reporter_triage` bucket. Who filed it is never consulted — issues from hive agents and from trusted humans are triaged by construction and stay 010. A **display and tracking state, not a gate**: the scanner and relay claim a 015 issue exactly as a 010 one (the reporter-trust gate withholds `needs-triage` issues separately, and that is unchanged), and 015 lights the activity monitor's *Actionable* column as "Triage needed". `015 → 010` (a maintainer triages) is never a regression; `010 → 015` is a reclassification. Because 015 is not a gate, a claim settles triage: whenever the sweep (or an out-of-cycle claim fact) writes a stage of 020 or later — 020, 030, 040 or a PR-mirrored stage — it removes `needs-triage` in the same label write, and an open issue already at 020+ still wearing it is reconciled on the next sweep; the label survives at 010, 017, 018 and 045, which the table lets fall back to 015 (hivecommons/hive#14586). The hive removes it at most once per issue: if anything puts it back (a repository's own triage tooling such as Prow's `require-matching-label`, or a person), the hive leaves it on that issue from then on, logs that once, and remembers the yield across restarts (hivecommons/hive#18387). The Open column is untouched: an issue with no stage stays "Open". When an open PR the hive did not author covers a triage-waiting issue (015, the `needs-triage` pill, or a 000-new reporter-trust hold), the activity monitor row reads **Triage needed · contributor PR #N open**, the caption says to accept the issue to review the PR, and the row menu offers **Open contributor PR #N** under **Accept triage** (the tracker payload's `triage_pr`). Accepting the issue is also what lifts the PR's merge-side reporter-trust hold. This is display only: the gate is unchanged ([#19843](https://github.com/hivecommons/hive/issues/19843)) | 24h |
+| `stage/005-excluded` | issue | **Open, not on the ladder.** The explicit stage of an open issue the pipeline holds out on purpose — the board still reads it as ordinary open work (`Open · <reason>`), never as ejected from the pipeline: held (`hold`, `do-not-merge*`, the hive's `hive-pause/<id>`), blocked on an unmerged PR or outside blocker, a standing meta issue (a Dependency Dashboard, a hive advisory), work whose remainder a person's recorded decision holds, or an issue the project's issue filter sidelined (an exempt label, tracking, the project filter). The stage reason names which (`held: <label>`, `blocked …`, `standing meta issue, not work: <bucket>`, `decided; remaining work held for a person: …`, `outside the pipeline: filtered`). Before 005 existed these issues carried **no** stage label: they sat in no lane, were invisible to every stage-reading surface (the scanner band, the board filters) and permanently inflated the "no stage" count; the first sweep after the stage lands backfills every one of them, once, and logs each correction. It is bookkeeping, never a rung: the claim gate still refuses these issues by their own labels (the hold family, `blocked`, never-claim labels), nothing is claimable from 005 that those gates did not already refuse, no move onto it is a regression (a hold is a decision about where the issue belongs, not lost work), it has no dwell so it never stalls or nudges, and a workflow profile does not map it (it passes through like `none`). A held issue still reads "Open · hold" on the activity monitor, now beside its 005; only the terminal states stay stageless — a closed issue and a merged PR awaiting confirmation. The one-shot backfill is bounded by the sweep's own budget and idempotent (the second pass plans no write) | none |
+| `stage/010-actionable` | issue | triaged; eligible for the hive to pick up. A human-filed issue without `needs-triage` counts as triaged by its trusted reporter, and an issue filed by one of this hive's own accounts, or by an author the reporter-trust predicate trusts is 010 even when it carries `needs-triage` | 24h |
+| `stage/015-triage-needed` | issue | actionable, but no maintainer has looked at it yet. Derived instead of 010 only when the issue awaits a person's first look: an **untrusted** author's issue carries the awaiting label `needs-triage` (`reporter_trust.awaiting_label` default), or the issue sits in the #9665 gate's `reporter_triage` bucket (only untrusted reporters land there). Owner decision ([#13298](https://github.com/hivecommons/hive/pull/13298)): triage-needed is not a stage for hive agents and not for trusted humans. A triage bot such as Prow puts `needs-triage` on every new issue, so the label alone is not enough. These issues stay 010 with the label on: one filed by this hive's own accounts (its GitHub App, the configured `ai_author` and additional hive bot logins, a hive identity), which covers the self-reports the hive's App files; one from a human whose login is in `reporter_trust.trusted_logins` or whose `author_association` is in the reporter-trust trusted set (`reporter_trust.trusted_associations`, default `OWNER`, `MEMBER`, `COLLABORATOR`); and one from another App or bot whose login is in `reporter_trust.trusted_logins` (a bot's association never counts, so a third-party App such as `github-actions[bot]` stays held unless an operator lists it, and Prow's own bot can be trusted the same way). The trusted set applies whether or not the reporter-trust gate is enabled. An author the enumeration could not see (no login) is not trusted, so the label still holds that issue at 015. The hive does not remove the label from a trusted author's issue; the bot or a person owns it until a claim settles triage. There is no separate switch for this rule; it follows the reporter-trust trust settings. A **display and tracking state, not a gate**: the scanner and relay claim a 015 issue exactly as a 010 one; what keeps an untrusted reporter's issue from agents is the reporter-trust gate when it is enabled (the `reporter_triage` bucket) and the contributor skip list, which withholds an untrusted or unknown author's `needs-triage` issue. 015 lights the activity monitor's *Actionable* column as "Triage needed". `015 → 010` (a maintainer triages) is never a regression; `010 → 015` is a reclassification. Because 015 is not a gate, a claim settles triage: whenever the sweep (or an out-of-cycle claim fact) writes a stage of 020 or later — 020, 030, 040 or a PR-mirrored stage — it removes `needs-triage` in the same label write, and an open issue already at 020+ still wearing it is reconciled on the next sweep; the label survives at 010, 017, 018 and 045, which the table lets fall back to 015 (hivecommons/hive#14586). The hive removes it at most once per issue: if anything puts it back (a repository's own triage tooling such as Prow's `require-matching-label`, or a person), the hive leaves it on that issue from then on, logs that once, and remembers the yield across restarts (hivecommons/hive#18387). A covering PR outranks 015 the same way: when the duplicate-PR claim ledger holds an open PR that covers an untriaged issue, including one the reporter-trust gate holds in the `reporter_triage` bucket, the issue is `040-covered-by-pr`. The issue sweep and the claim-ledger backfill read the same ledger claim and derive the same 040, so the label does not flip between 015 and 040 on every pass. Only the stage moves: the gate still keeps that issue off every agent queue until a maintainer adds an acceptance label, and when the PR closes unmerged the issue falls back to 015. The Open column is untouched: an issue with no stage stays "Open" | 24h |
 | `stage/017-possible-existing` | issue | **Possibly exists · needs author.** The prior-art gate found something that looks like the request already (knowledge bead, setting, merged PR, closed issue, doc or code) and parked the issue with the findings; the author confirms the gap (`/hive decision proceed — <gap>`) or closes it (`/hive decision exists`, label `already-exists`). The label itself is the park signal and an issue-level hard suppress, so no agent claims it; clanker-filed parks auto-close after `runs.triage.prior_art.bot_close_ttl`; hive-filed issues never wear it ([#13575](https://github.com/hivecommons/hive/issues/13575)) | none |
 | `stage/018-open-for-discussion` | issue | **Open for discussion.** An open issue labelled `proposal`, `kind/design` or `architecture discussion` with no live claim, or an unlabelled one whose title opens with `[RFC]` or `RFC:` (case-insensitive, after any leading emoji): what is left on it is a discussion, not agent work, so it is derived here instead of 010 / 015 and the activity monitor's *Actionable* column reads "Open for discussion", the caption naming the label. The stage reason is `open for discussion: <label>`, or `open for discussion: rfc title` when only the title marks it ([#18141](https://github.com/hivecommons/hive/issues/18141)). **Not a gate**: the claim gate does not refuse these labels, so a person's `/claim`, the contribute relay or an agent claim stages it 020 / 030 as on any issue; parks, holds, `blocked` and a covering PR outrank it as they do 010. An issue that carries `approved-direction` (a person's recorded decision, `/hive approve` included) is past discussion and is never derived here, whatever `proposal` label or RFC title it still wears: an approved RFC epic in rollout stays at 010 while its children are open (a decomposed parent keeps its normal stage), and an RFC without approval stays 018 ([#19573](https://github.com/hivecommons/hive/issues/19573)). Removing the label returns the issue to plain 010 derivation (never a regression), and a covering `Refs #N` PR that merges and leaves `hive/partially-addressed` lands it back here as progress ([#17150](https://github.com/hivecommons/hive/issues/17150)) | none |
 | `stage/020-claimed` | issue | a live claim by anyone — a human, a relay contributor or a hive agent's `hive-open-issue claim` / start mark — with no PR evidence yet (replaces `claimed`, `hive/in-progress`) | 2h |
 | `stage/030-pr-in-progress` | issue | the claimant has a PR under way: its `hive-open-pr --issues` request named the issue or its start marker named a branch / PR (`pr_started=true` on the `hive:claim` marker). A claim or start mark without that evidence — the scanner's bare `hive-open-issue claim` included — stays at 020 ([#13069](https://github.com/hivecommons/hive/issues/13069)). If the in-progress evidence includes an open Hive-authored PR, the issue-stage lane applies the same PR-link safeguard described for 040: default-branch PRs that fully address the issue get a `Fixes #N` trailer when missing, while partial or non-default-branch PRs get an issue stage-entry comment linking the PR and explaining GitHub's icon limitation. If the claiming PR has already merged, the issue leaves 030: full-fix claims close it with one `<!-- hive:closed-by-merged-pr pr=N -->` comment (checked before posting, so a close that fails after the comment is retried without a duplicate), while `Refs` / `Part of` claims move back to 010 with a partial-landed note. | 90m |
-| `stage/040-covered-by-pr` | issue | an open PR covers it (replaces `🐝 covered by PR`), or — when the hive's PR only *references* the issue without a closing keyword (`Refs #N`) — "an open PR addresses part of it": the issue is still parked here but its stage reason and tracker caption say the remainder stays open when the PR merges ([#15008](https://github.com/hivecommons/hive/issues/15008)). Coverage is derived only from a closing reference in the PR body or commits, a hive claim-ledger entry, or an explicit hive marker — a bare cross-reference (an incident deferral comment, `see also`, a backlog link) never puts an issue here; the issue stays here while the PR is open — the PR's own stage is named in the issue's stage reason, never written as its label ([#12451](https://github.com/hivecommons/hive/issues/12451)). For Hive-authored PRs on the repository default branch, the stage and claim-label sweeps append `Fixes #N` to the PR body when the PR appears to fully address the issue but lacks a closing keyword, so GitHub can show the Development sidebar link and issue-list PR icon. They also retrofit older Hive-authored default-branch PRs whose only claim line is `Refs #N` by rewriting that one keyword to `Fixes #N` once and stamping `<!-- hive:issue-link-fixed -->`; human-authored PR bodies are never edited. `Part of` / leave-open partial work and non-default-branch PRs get one issue stage-entry comment with the PR link and GitHub limitation instead. Merged full-fix claims close the issue; merged reference claims remove stale 040/030 and return the issue to 010 with a partial-landed note. | n/a (the PR carries health) |
-| `stage/045-needs-decision` | issue | **the** issue-side park-for-a-person signal (owner decision, 2026-10-17: issues never wear `stage/085-needs-decision`; that stage is PR-only). Derived whenever the issue carries `needs-human` or a hard-suppress park label (`needs-spec`, the retired `needs-direction` / `needs-decision`, a pre-045 `stage/085-needs-decision`) **and no hold-class label** — a held issue (`hold`, `do-not-merge*`, the hive's `hive-pause/<id>`) is paused, not parked: it carries no stage label and the activity monitor shows it as "Open · on hold", the reconciler removing a 045 the hold caught it with ([#13012](https://github.com/hivecommons/hive/issues/13012)) — and written by the relay (`hive-open-issue --needs-decision`, or `label … stage/045-needs-decision`, the one issue stage label an agent may add) and by the dedupe/selfreport relays; the issue is outside the agent work queue (and off the good-first-issue list) until an eligible maintainer replies `/hive approve` / `/hive decision <text>`, which removes the park and adds `approved-direction`. On the ordinary un-park path, `needs-human` lifts regardless of whether Hive, a person or an unknown actor applied it, allowing 010 when no other gate remains ([#13075](https://github.com/hivecommons/hive/issues/13075)); keep or add `hold` to preserve the stop, and see the separate label-driven policy in the [`needs-human` reference](/docs/hive/labels-and-control-signals/reference#needs-human). With `project.agent_issue_decision_policy: resolve` (default), Hive-authored non-risk engineering questions are not allowed to self-park here — the relay records `Decision taken by hive: …`, downgrades to `stage/010-actionable`, and audits the downgrade, while true parks include a `Risk: <category>` line naming security posture, data loss, irreversible/public-facing behaviour, governance/policy/licensing, spend, owner-only credentials/secrets/infra, or uninferable human intent (exception: a Hive-filed create whose Summary asks a maintainer or owner to decide, confirm or accept [parks](https://github.com/hivecommons/hive/blob/v5/src/docs/hive-open-issue.md#a-summary-line-that-asks-a-maintainer-parks-without-the-flag) with no `Risk:` line unless the policy is explicitly `resolve`, the agent did not pass `--needs-decision`, and the text names no risk category); once `approved-direction` is on the issue the relay refuses an agent's re-park while the recorded decision is unchanged — the agent adds `needs-human` and `/unclaim`s instead; a lapsed claim on a parked issue never shows 030. A contributor verdict that parks here citing only the target repository's own confirmation gate ("AGENTS.md says offer a spec and wait", "confirm scope first") or a registered sibling checkout that is merely not cloned yet (`repo_location_missing`) is not a decision: the hub reclassifies it as idle, removes the label with a `<!-- hive:needs-decision-released kind=repo-local-gate -->` comment, and re-offers the issue once; the second such park on the same issue stays (`src/pkg/dashboard/contribute_gate_park.go`, `src/pkg/decisionpolicy`). Leaving 045 is never a regression. An issue still wearing 085 is re-staged to 045 by the reconciler in one write, and a one-shot startup sweep (`/data/issue-needs-decision-stage-v1.done`) catches issues the enumeration never sees (`src/pkg/github/issue_needs_decision_migration.go`) | none |
+| `stage/040-covered-by-pr` | issue | an open PR covers it (replaces `🐝 covered by PR`), or — when the hive's PR only *references* the issue without a closing keyword (`Refs #N`) — "an open PR addresses part of it": the issue is still parked here but its stage reason and tracker caption say the remainder stays open when the PR merges ([#15008](https://github.com/hivecommons/hive/issues/15008)). Coverage is derived only from a closing reference in the PR body or commits, a hive claim-ledger entry, or an explicit hive marker — a bare cross-reference (an incident deferral comment, `see also`, a backlog link) never puts an issue here; the issue stays here while the PR is open — the PR's own stage is named in the issue's stage reason, never written as its label ([#12451](https://github.com/hivecommons/hive/issues/12451)). For Hive-authored PRs on the repository default branch, the stage and claim-label sweeps append `Fixes #N` to the PR body when the PR appears to fully address the issue but lacks a closing keyword, so GitHub can show the Development sidebar link and issue-list PR icon. They also retrofit older Hive-authored default-branch PRs whose only claim line is `Refs #N` by rewriting that one keyword to `Fixes #N` once and stamping `<!-- hive:issue-link-fixed -->`; human-authored PR bodies are never edited. `Part of` / leave-open partial work and non-default-branch PRs get one issue stage-entry comment with the PR link and GitHub limitation instead. Merged full-fix claims close the issue; merged reference claims remove stale 040/030 and return the issue to 010 with a partial-landed note. An untriaged issue is 040 under such a PR as well, and so is one the reporter-trust gate holds (`reporter_triage`): the issue sweep reads the same claim-ledger entry the backfill does, so the two agree on 040 instead of one writing 015 and the other 040. The gate itself is unchanged and still keeps the issue off every agent queue. On such a gated issue the hive writes only the stage label: the closing-keyword repair and the stage-entry comment above are skipped, and the activity monitor does not report its `needs-triage` as a stale label (nor on any issue where the hive yielded that label). The stage is recomputed from the pull requests that are open now: when every remembered covering PR has ended (merged, or closed without merging) and none is open, the sweep releases the stale cover and restages the issue per its remaining ask — 045-needs-decision where a person owes the decision, 010-actionable for agent work, a `hive/partially-addressed` fall booked as progress — and never closes it; an issue carrying `hive/keep-open`, and a hive that sets `governor.labels.stage.covered_keep_open`, keeps the 040 rest ([#25910](https://github.com/hivecommons/hive/issues/25910)) | n/a (the PR carries health) |
+| `stage/045-needs-decision` | issue | **the** issue-side park-for-a-person signal (owner decision, 2026-10-17: issues never wear `stage/085-needs-decision`; that stage is PR-only). Derived whenever the issue carries `needs-human` or a hard-suppress park label (`needs-spec`, the retired `needs-direction` / `needs-decision`, a pre-045 `stage/085-needs-decision`) **and no hold-class label** — a held issue (`hold`, `do-not-merge*`, the hive's `hive-pause/<id>`) is paused, not parked: it derives `stage/005-excluded` with a `held:` reason and the activity monitor shows it as "Open · hold" beside that stage, the reconciler replacing a 045 the hold caught it with ([#13012](https://github.com/hivecommons/hive/issues/13012)) — and written by the relay (`hive-open-issue --needs-decision`, or `label … stage/045-needs-decision`, the one issue stage label an agent may add) and by the dedupe/selfreport relays; the issue is outside the agent work queue (and off the good-first-issue list) until an eligible maintainer replies `/hive approve` / `/hive decision <text>`, which removes the park and adds `approved-direction`. On the ordinary un-park path, `needs-human` lifts regardless of whether Hive, a person or an unknown actor applied it, allowing 010 when no other gate remains ([#13075](https://github.com/hivecommons/hive/issues/13075)); keep or add `hold` to preserve the stop, and see the separate label-driven policy in the [`needs-human` reference](/docs/hive/labels-and-control-signals/reference#needs-human). With `project.agent_issue_decision_policy: resolve` (default), Hive-authored non-risk engineering questions are not allowed to self-park here — the relay records `Decision taken by hive: …`, downgrades to `stage/010-actionable`, and audits the downgrade, while true parks include a `Risk: <category>` line naming security posture, data loss, irreversible/public-facing behaviour, governance/policy/licensing, spend, owner-only credentials/secrets/infra, or uninferable human intent; once `approved-direction` is on the issue the relay refuses an agent's re-park while the recorded decision is unchanged — the agent adds `needs-human` and `/unclaim`s instead; a lapsed claim on a parked issue never shows 030. A contributor verdict that parks here citing only the target repository's own confirmation gate ("AGENTS.md says offer a spec and wait", "confirm scope first") or a registered sibling checkout that is merely not cloned yet (`repo_location_missing`) is not a decision: the hub reclassifies it as idle, removes the label with a `<!-- hive:needs-decision-released kind=repo-local-gate -->` comment, and re-offers the issue once; the second such park on the same issue stays (`src/pkg/dashboard/contribute_gate_park.go`, `src/pkg/decisionpolicy`). Leaving 045 is never a regression. An issue still wearing 085 is re-staged to 045 by the reconciler in one write, and a one-shot startup sweep (`/data/issue-needs-decision-stage-v1.done`) catches issues the enumeration never sees (`src/pkg/github/issue_needs_decision_migration.go`) | none |
+| `stage/040-covered-by-pr` | issue | an open PR covers it (replaces `🐝 covered by PR`), or — when the hive's PR only *references* the issue without a closing keyword (`Refs #N`) — "an open PR addresses part of it": the issue is still parked here but its stage reason and tracker caption say the remainder stays open when the PR merges ([#15008](https://github.com/hivecommons/hive/issues/15008)). Coverage is derived only from a closing reference in the PR body or commits, a hive claim-ledger entry, or an explicit hive marker — a bare cross-reference (an incident deferral comment, `see also`, a backlog link) never puts an issue here; the issue stays here while the PR is open — the PR's own stage is named in the issue's stage reason, never written as its label ([#12451](https://github.com/hivecommons/hive/issues/12451)). For Hive-authored PRs on the repository default branch, the stage and claim-label sweeps append `Fixes #N` to the PR body when the PR appears to fully address the issue but lacks a closing keyword, so GitHub can show the Development sidebar link and issue-list PR icon. They also retrofit older Hive-authored default-branch PRs whose only claim line is `Refs #N` by rewriting that one keyword to `Fixes #N` once and stamping `<!-- hive:issue-link-fixed -->`; human-authored PR bodies are never edited. `Part of` / leave-open partial work and non-default-branch PRs get one issue stage-entry comment with the PR link and GitHub limitation instead. Merged full-fix claims close the issue; merged reference claims remove stale 040/030 and return the issue to 010 with a partial-landed note. The stage is recomputed from the pull requests that are open now: when every remembered covering PR has ended (merged, or closed without merging) and none is open, the sweep releases the stale cover and restages the issue per its remaining ask — 045-needs-decision where a person owes the decision, 010-actionable for agent work, a `hive/partially-addressed` fall booked as progress — and never closes it; an issue carrying `hive/keep-open`, and a hive that sets `governor.labels.stage.covered_keep_open`, keeps the 040 rest ([#25910](https://github.com/hivecommons/hive/issues/25910)) | n/a (the PR carries health) |
+| `stage/045-needs-decision` | issue | **the** issue-side park-for-a-person signal (owner decision, 2026-10-17: issues never wear `stage/085-needs-decision`; that stage is PR-only). Derived whenever the issue carries `needs-human` or a hard-suppress park label (`needs-spec`, the retired `needs-direction` / `needs-decision`, a pre-045 `stage/085-needs-decision`) **and no hold-class label** — a held issue (`hold`, `do-not-merge*`, the hive's `hive-pause/<id>`) is paused, not parked: it derives `stage/005-excluded` with a `held:` reason and the activity monitor shows it as "Open · hold" beside that stage, the reconciler replacing a 045 the hold caught it with ([#13012](https://github.com/hivecommons/hive/issues/13012)) — and written by the relay (`hive-open-issue --needs-decision`, or `label … stage/045-needs-decision`, the one issue stage label an agent may add) and by the dedupe/selfreport relays; the issue is outside the agent work queue (and off the good-first-issue list) until an eligible maintainer replies `/hive approve` / `/hive decision <text>`, which removes the park and adds `approved-direction`. On the ordinary un-park path, `needs-human` lifts regardless of whether Hive, a person or an unknown actor applied it, allowing 010 when no other gate remains ([#13075](https://github.com/hivecommons/hive/issues/13075)); keep or add `hold` to preserve the stop, and see the separate label-driven policy in the [`needs-human` reference](/docs/hive/labels-and-control-signals/reference#needs-human). With `project.agent_issue_decision_policy: resolve` (default), Hive-authored non-risk engineering questions are not allowed to self-park here — the relay records `Decision taken by hive: …`, downgrades to `stage/010-actionable`, and audits the downgrade, while true parks include a `Risk: <category>` line naming security posture, data loss, irreversible/public-facing behaviour, governance/policy/licensing, spend, owner-only credentials/secrets/infra, or uninferable human intent (exception: a Hive-filed create whose Summary asks a maintainer or owner to decide, confirm or accept [parks](https://github.com/hivecommons/hive/blob/v6/src/docs/hive-open-issue.md#a-summary-line-that-asks-a-maintainer-parks-without-the-flag) with no `Risk:` line unless the policy is explicitly `resolve`, the agent did not pass `--needs-decision`, and the text names no risk category); once `approved-direction` is on the issue the relay refuses an agent's re-park while the recorded decision is unchanged — the agent adds `needs-human` and `/unclaim`s instead; a lapsed claim on a parked issue never shows 030. A contributor verdict that parks here citing only the target repository's own confirmation gate ("AGENTS.md says offer a spec and wait", "confirm scope first") or a registered sibling checkout that is merely not cloned yet (`repo_location_missing`) is not a decision: the hub reclassifies it as idle, removes the label with a `<!-- hive:needs-decision-released kind=repo-local-gate -->` comment, and re-offers the issue once; the second such park on the same issue stays (`src/pkg/dashboard/contribute_gate_park.go`, `src/pkg/decisionpolicy`). Leaving 045 is never a regression. An issue still wearing 085 is re-staged to 045 by the reconciler in one write, and a one-shot startup sweep (`/data/issue-needs-decision-stage-v1.done`) catches issues the enumeration never sees (`src/pkg/github/issue_needs_decision_migration.go`) | none |
 | `stage/050-review-pending` | PR | review swarm requested/dispatched; awaiting a verdict for the current head (or CI still pending with no verdict) | 1h |
 | `stage/060-reviewed` | PR | swarm verdict approve but a gate is still pending (CI running, or the soak clock on a head the lane has not admitted — the trust-blocked 090 path) | 30m |
-| `stage/070-fixing` | PR | hive-owned repair: App/taken-over PR red, changes requested (by the swarm, or by a trusted human's **changes requested** review / `/hive decision <text>` on the current head — reason `human-changes-requested`, which also kicks the author agent with the text verbatim, [#13041](https://github.com/hivecommons/hive/issues/13041)) or needs-rebase, **or** a non-App PR whose red head was caused by a hive-pushed commit that must be removed/re-homed; a hive agent is reworking it | 2h |
+| `stage/070-fixing` | PR | hive-owned repair: App/taken-over PR red, changes requested (by the swarm, or by a trusted human's **changes requested** review / `/hive decision <text>` on the current head — reason `human-changes-requested`, which also kicks the author agent with the text verbatim, [#13041](https://github.com/hivecommons/hive/issues/13041); a direction the *Let hive decide* delegate recorded is the hive's own, so on contributor and adopted PRs a trusted maintainer's APPROVED review of the same head submitted after it supersedes it and the head reads as approved, unless a person's changes-requested review stands on that head or was carried onto it over the hive's base merge; this holds for that head only, and a dismissal of the approval brings the direction back. On the hive's own PRs the self-authored sweep's existing rule applies to every recorded decision: a later trusted approval of the head supersedes it unless a changes-requested review stands on the head itself; see [hive-merge.md](/docs/hive/operations/automation-and-review/hive-merge#stage-labels)) or needs-rebase, **or** a non-App PR whose red head was caused by a hive-pushed commit that must be removed/re-homed; a hive agent is reworking it | 2h |
 | `stage/071-needs-author` | PR | human-authored PR (`author/human`): CI red / changes requested / conflicting; the hive posted its diagnosis, the author must act. No nudge, no adoption — the person pushes or comments | 24h |
-| `stage/072-returned-to-contributor` | PR | clanker PR (`author/clanker`, relay or external hive): CI red / changes requested / conflicting; the hive posted its diagnosis, the ball is in the contributor hive's court. (Briefly spelled `stage/072-needs-author` by [#12713](https://github.com/hivecommons/hive/pull/12713); the engine renames that label back in place) | 24h |
-| `stage/074-adopted-by-hive` | PR | the author (a clanker) was unavailable — relay offline, never registered, or silent past the grace (see below); the hive took the PR over: in place on the PR's own branch when it may push there (the scanner's red-PR fix kick rebases and fixes it), otherwise via `hive/adopt-<n>` and a superseding App PR that keeps the author's commits (the original closes automatically when the superseder merges). Adoption is an **ownership** state, not a CI state: the PR reads 074 for as long as the hive owns it — through its fixes going pending, green, reviewed or red again (074 outranks 050/060/070/071/072, and a 085 whose only cause is the review swarm's `requires_human` / decision request — the hive answers that on the superseding PR, so the original leaves the merge gate for the CI/Review column with an "Adopted → #N" pill in the adopting pass, never "Needs human decision" (hivecommons/hive#14975 → #14980, #14947 → #14977); a hold, sentinel alert, `needs-human` a person applied, fork-guard or manual-merge lane rule keeps 085) — and leaves 074 only at the merge gate (080/090/100), when the adoption is released, or to 085 `adoption-stalled:<reason>` when the head sat unchanged past the dwell with CI idle and a real blocker the hive cannot push past — a red optional check alone never counts, and the escalation releases back to 074 as soon as the reason clears (an in-place adoption with a blocking review finding re-homes to `hive/adopt-<n>` first instead; one with a squash-unsafe hive commit elects a merge commit on a `role/trusted` PR — `merge-method/merge` label, lane continues — and otherwise immediately re-homes to an App-authored superseder (`signoff-rehome`), preserving commits and sign-offs while changing squash attribution; loss of push access re-homes immediately, and idle rebase work re-homes after the dwell). For in-place adoption, a changed head must be linked to the App bot by GitHub commit metadata (the stage store only remembers heads that already passed that check); otherwise the hive treats it as a contributor push and hands the PR back (072 if red, else the normal path). Forgeable git author/committer names and emails never keep 074. A PR whose author holds **admin** or **maintain** on the repository is never adopted or re-homed (one cached permission read per repo and author per 10 minutes; a failed read is not cached and defers: no adoption, and an existing adoption is neither released nor re-homed until the read succeeds), and an adoption of such an author is released on the next pass, closing a still-open hive superseder with a note first. | 3h |
+| `stage/072-returned-to-contributor` | PR | clanker PR (`author/clanker`, relay or external hive): CI red / changes requested / conflicting, or a fork head GitHub refused to update because the base changed `.github/workflows/` (`fork-workflow-update`, only on an approved, all-green head with nothing else owed: the nudge asks the relay to merge the base into its branch and push); the hive posted its diagnosis, the ball is in the contributor hive's court. (Briefly spelled `stage/072-needs-author` by [#12713](https://github.com/hivecommons/hive/pull/12713); the engine renames that label back in place) An author-owned row (its author is one of this hive's owners) with no live relay here, or whose author is a clanker identity, is also offered to the shared clanker lane (`source: rework_author_owned`, withheld as `owner_working` while the owner's own live clanker has it and as `in_flight` while a just-pushed head is still settling). | 24h |
+| `stage/074-adopted-by-hive` | PR | the author (a clanker) was unavailable — relay offline, never registered, or silent past the grace (see below); the hive took the PR over: in place on the PR's own branch when it may push there (the scanner's red-PR fix kick rebases and fixes it), otherwise via `hive/adopt-<n>` and a superseding App PR that keeps the author's commits (the original closes automatically when the superseder merges, including when every commit pushed to it after the copy was taken is the hive's own; a later commit by anyone else leaves it open with a note). The review fixer never pushes to a superseded original's branch: fixes go to the copy. Adoption is an **ownership** state, not a CI state: the PR reads 074 for as long as the hive owns it — through its fixes going pending, green, reviewed or red again (074 outranks 050/060/070/071/072, and a 085 whose only cause is the review swarm's `requires_human` / decision request — the hive answers that on the superseding PR, so the original leaves the merge gate for the CI/Review column with an "Adopted → #N" pill in the adopting pass, never "Needs human decision" (hivecommons/hive#14975 → #14980, #14947 → #14977); a hold, sentinel alert, `needs-human` a person applied, fork-guard or manual-merge lane rule keeps 085) — and leaves 074 only at the merge gate (080/085/090/100), when the adoption is released, or to 085 `adoption-stalled:<reason>` when the head sat unchanged past the dwell with CI idle and a real blocker the hive cannot push past — a red optional check alone never counts unless the repo's auto-merge is off (a person merges there), the dwell waits while the fixer queue lists the head and no fixer kick has carried it yet (capped at four dwells; not applied when the fixer is unavailable), and the escalation releases back to 074 as soon as the reason clears (an in-place adoption with a blocking review finding re-homes to `hive/adopt-<n>` first instead; one with a squash-unsafe hive commit elects a merge commit on a `role/trusted` PR — `merge-method/merge` label, lane continues — and otherwise immediately re-homes to an App-authored superseder (`signoff-rehome`), preserving commits and sign-offs while changing squash attribution; loss of push access re-homes immediately, and idle rebase work re-homes after the dwell). For in-place adoption, a changed head must be linked to the App bot by GitHub commit metadata (the stage store only remembers heads that already passed that check); otherwise the hive treats it as a contributor push and hands the PR back (072 if red, else the normal path). Forgeable git author/committer names and emails never keep 074. A PR whose author holds **admin** or **maintain** on the repository is never adopted or re-homed (one cached permission read per repo and author per 10 minutes; a failed read is not cached and defers: no adoption, and an existing adoption is neither released nor re-homed until the read succeeds), and an adoption of such an author is released on the next pass, closing a still-open hive superseder with a note first. A fork PR is adopted in place when the hive can push to the fork's branch. One it cannot push to waits with its author at `072` (nudge and queued `fix-pr` task); after the `072` dwell (24h) since the nudge on that head, or at once while the author's relay is away past the adoption clock, the hive takes it over onto `hive/adopt-<n>` (a superseding App PR that keeps the author's commits) when every guard holds: the fork allows maintainer edits, the PR's own diff publishes no `.github/workflows/` change, a diff fence it trips (a test deletion) travels with the copy so the merge stays a person's, and no sentinel alert, hold (a `hold`-class label, a configured hold or a `hive-pause/<id>` pause) or reviewer hand-off to a person (or a red check only the fork guard explains) stands. The security rule is narrowed, not dropped: a fork diff that edits workflow or action files is still never published from the hive. A head that cannot be taken over parks at `085` as `adoption-stalled:fork-rehome-refused` with the exact reason (and the note names the guard). An in-place fork adoption that can no longer be finished on the fork's branch follows the same rules. | 3h |
 | `stage/080-awaiting-merge-admission` | PR | nothing left for the author: CI green (no red check on the head, required or not), verdict approve, no modifiers — and the automerge lane has not admitted it yet (prefilter not evaluated for this head, labels not synced, lane tripped). A stall here means a lane problem, so the hive also posts one `<!-- hive:stage-stalled -->` comment with the lane's last skip reason | 30m |
-| `stage/085-needs-decision` | PR | **PR-only** since the owner decision of 2026-10-17 (issues park at `stage/045-needs-decision`; before that this stage carried both, [#12683](https://github.com/hivecommons/hive/issues/12683)). A person owes a **decision**, not a merge: a `requires_human` swarm verdict (reason `reviewer-verdict:requires_human`), no reviewer configured, GitHub workflow approval is required for a trusted same-repo bot/App/clanker PR (`workflow-approval-required:<ctx>`); Hive has posted `/ok-to-test` and is waiting for the repo-local `hive-ok-to-test` workflow or a maintainer, or a human-only lane rule unrelated to trust (workflow-path edits, tests removed, human-merge path, reporter-trust hold). A trusted human's normal GitHub **Approve** review on the exact current head clears a `requires_human` verdict for any author kind/lane and records `reviewer-verdict:requires_human:human-approved@<login>`; a new head invalidates it. The owner's dashboard **Approve** clears it the same way: the App-posted `/approve` comment carries `<!-- hive:pr-approval head=<sha> by=<login> -->`, and the release reads it when the comment is App-authored and unedited, its `head=` is the current head, and its `by=` login passes the same trusted-merger check an Approve review's author does. A marker on an older head, for a non-merger, edited, or posted by anyone but the App releases nothing ([#19536](https://github.com/hivecommons/hive/issues/19536)). The same approval also clears the merge-lane review gate over any non-approved swarm outcome, a perspective's `changes_requested` included (the `review_evaluated` audit line records `human_approver` and `overrode`); without it, `changes_requested` / `reject` still require fixes or manual merge. Under `review.self_authored_decision_policy: resolve`, a Hive-authored PR's reviewer decision question parks here only when it matches a named risk class (`review.DecisionRiskClasses`: permissions/credentials, security, sensitive paths, data loss/irreversible, merge/trust policy, external side effects, licensing/legal, unverifiable) or carries `<!-- hive-decision-risk: high -->`; any other question is resolved by policy and recorded as an advisory reason on the approving aggregate. Hive-authored non-risk incomplete-fix reviews with concrete remediation are normalized to `changes_requested` at verdict load/aggregation time and by the stage-label detail selector, even when the finding was marked high severity; duplicate summary/changelog intent-alignment cleanup with a concrete trim/reword fix is included. Those PRs go to `stage/070-fixing`, not here. On a hive-authored PR the trusted human can also answer with a **changes requested** review on the head, or `/hive decision <what to change>`, which moves the PR to `stage/070-fixing` and kicks the author agent with the text verbatim ([#13041](https://github.com/hivecommons/hive/issues/13041)); `/hive decision` on a PR the hive did not open gets one reply naming the review-side equivalents. One `<!-- hive:stage-needs-decision -->` comment on entry names what is owed, and for a hive-authored `requires_human` park names the two actions: approve the head to merge as-is, or request changes and the hive pushes the fix. When the park is a `hold`, the comment says who set it — *the `hold` label was set by the hive itself: reporter trust (issue #N by @X, contributor)* or *by @login* — and for a hive-set hold offers *release the hold* / *keep it* (hivecommons/hive#15020). **Sentinel alerts and hold-class labels are gates, not stages** (owner decision 2026-11-08, [#17327](https://github.com/hivecommons/hive/issues/17327)): they no longer pin a PR here. The column is the PR's real progress — CI running or red → CI / 070, changes requested → Review / 071, a reviewer question (`requires_human` / decision requested) → 085 — on a person's own PR too, since the question is the maintainer's to answer ([#19843](https://github.com/hivecommons/hive/issues/19843)) — checks green and verdict approve (or no verdict required) → `090-ready-for-human-merge` — and the gate rides along as a pill (**Held · sentinel · confirm intent** / **Held · hold**) with the route reason ("a sentinel alert is open on this PR", "held by label `hold`") kept for the decision popover. The gate is still a hard merge stop: every lane and the dashboard's human-merge shortcuts refuse the merge on the label itself, never on the stage number, so a parked PR never merges unattended. `needs-human` keeps parking here (an explicit human ask, not a gate) | none |
-| `stage/090-ready-for-human-merge` | PR | the hive would merge this itself but trust/role blocks it: reviewer verdict approve at the **current** head, required checks green (tide excluded), DCO yes, no conflicts, soak elapsed — and the only remaining lane reason is the author's tier/role. A maintainer's `/lgtm` `/approve` is the only missing step. A PR this clean that also carries a sentinel alert or a hold-class label stands here too ([#17327](https://github.com/hivecommons/hive/issues/17327)): the gate is a pill on the real stage, the Merge queue cell reads **Held · sentinel · confirm intent** / **Held · hold** instead of queued, and the entry comment adds "Held: a sentinel alert is open on this PR. The hive never merges this head while the gate stands." — resolve the alert or lift the hold, then `/lgtm` `/approve`. One `<!-- hive:stage-ready-for-human-merge -->` comment on entry carries the evidence. Always read with the `role/*` and `author/*` labels. (Was `stage/090-needs-human` before [#12528](https://github.com/hivecommons/hive/issues/12528); the engine renames the GitHub label in place) | none |
+| `stage/085-needs-decision` | PR | **PR-only** since the owner decision of 2026-10-17 (issues park at `stage/045-needs-decision`; before that this stage carried both, [#12683](https://github.com/hivecommons/hive/issues/12683)). A person owes a **decision**, not a merge: a `requires_human` swarm verdict (reason `reviewer-verdict:requires_human`), no reviewer configured, GitHub workflow approval is required for a trusted same-repo bot/App/clanker PR (`workflow-approval-required:<ctx>`); Hive has posted `/ok-to-test` and is waiting for the repo-local `hive-ok-to-test` workflow or a maintainer, or a human-only lane rule unrelated to trust (workflow-path edits, tests removed, human-merge path, reporter-trust hold), or an open issue the PR closes is held or parked (`linked-issue:hold:#N:<label>` / `linked-issue:needs-decision:#N:<label>`), or GitHub refused to update the branch from its base because the base changed `.github/workflows/` and the token the hive used lacks the workflows permission (`workflow-permission`: a person merges or rebases the base in and pushes, or grants the App Workflows: write if the installation lacks it), or the same refusal on a fork head of a person's PR, which the App cannot push workflow files to whatever it is granted (`fork-workflow-update`: the author, or a maintainer when "Allow edits by maintainers" is on, runs `gh pr update-branch` or merges the base in and pushes; projectbluefin/utah#1001). On an agent's PR (`author/clanker`, detected from the PR itself rather than only from the contributor registry) the same refusal goes to `stage/072-returned-to-contributor` instead, under the same reason, only when the branch update is all that is owed: the head's reviewer verdict is known and approves it (or a trusted person approved a `requires_human` on this head), the head's checks read green (some reported, none red, pending or missing, DCO not failing), no fork guard was read for the head, and there is no sentinel alert, hold-class label, `needs-human`, decision question or change request. Only for such a head the nudge comment asks the relay to merge the base into its branch and push, posts even when the relay is offline or not registered, and its last reminder says a maintainer is asked next rather than that the hive may adopt it; any other fork-workflow-update head is nudged exactly as before. A pass that lost the head's verdict (a split drain) keeps such a head at 072 when the record already has this same head there for the update and every other input still holds. Every other agent head (a verdict not known on a head not yet at 072, pending, changes requested, rejected or incomplete, any red check, a fork guard) takes the hand-off described here, routed by the head's evidence exactly as before. An approved head the agent does not update returns to that hand-off once it has spent the 072 dwell at 072 for this reason on this head (the clock is time at 072 for this reason on this head: any pass that sends the head elsewhere, a brief not-green check read included, restarts it, except the hand-off the lapse itself makes; a new head restarts it too; a zero 072 dwell falls back to the stage table's 24h): as `adoption-stalled:fork-rehome-refused` with the update named when the hive declined to adopt the fork after nudging its author, otherwise as `fork-workflow-update`, which the human route places by the head's evidence like any other (085 with this entry comment on a head still approved and green; 050 or 072 when the head says so). The sweep sends update-branch once per head and base after either refusal and keeps the reason until one of them moves. A trusted human's normal GitHub **Approve** review on the exact current head clears a `requires_human` verdict for any author kind/lane and records `reviewer-verdict:requires_human:human-approved@<login>`; a new head invalidates it. The stage pass reads that approval from the head's reviews before it forms the stage, on every pass (cached per head for 10 minutes), so it holds when no lane read it, such as for an author the contributor lane does not admit: the PR stays at `090` (or `060` while its checks or soak run) instead of flipping back to `085` on the passes where nothing had noted it. The owner's dashboard **Approve** clears it the same way: the App-posted `/approve` comment carries `<!-- hive:pr-approval head=<sha> by=<login> -->`, and the release reads it when the comment is App-authored and unedited, its `head=` is the current head, and its `by=` login passes the same trusted-merger check an Approve review's author does. A marker on an older head, for a non-merger, edited, or posted by anyone but the App releases nothing ([#19536](https://github.com/hivecommons/hive/issues/19536)). The same approval also clears the merge-lane review gate over any non-approved swarm outcome, a perspective's `changes_requested` included (the `review_evaluated` audit line records `human_approver` and `overrode`); without it, `changes_requested` / `reject` still require fixes or manual merge. Under `review.self_authored_decision_policy: resolve`, a Hive-authored PR's reviewer decision question parks here only when it matches a named risk class (`review.DecisionRiskClasses`: permissions/credentials, security, sensitive paths, data loss/irreversible, merge/trust policy, external side effects, licensing/legal, unverifiable) or carries `<!-- hive-decision-risk: high -->`; any other question is resolved by policy and recorded as an advisory reason on the approving aggregate. Hive-authored non-risk incomplete-fix reviews with concrete remediation are normalized to `changes_requested` at verdict load/aggregation time and by the stage-label detail selector, even when the finding was marked high severity; duplicate summary/changelog intent-alignment cleanup with a concrete trim/reword fix is included. Those PRs go to `stage/070-fixing`, not here. On a hive-authored PR the trusted human can also answer with a **changes requested** review on the head, or `/hive decision <what to change>`, which moves the PR to `stage/070-fixing` and kicks the author agent with the text verbatim ([#13041](https://github.com/hivecommons/hive/issues/13041)); `/hive decision <text>` on a PR the hive did not open gets one reply naming the review-side equivalents, unless the hive adopted that PR in place and can still push its branch: then the text is recorded for the hive's own fixer and the PR stays at `stage/074-adopted-by-hive`. One `<!-- hive:stage-needs-decision -->` comment on entry names what is owed, and for a hive-authored `requires_human` park names the two actions: approve the head to merge as-is, or request changes and the hive pushes the fix. A `requires_human` verdict does not hold the trusted-author lane unless `governor.review_gate.mode` is effectively `enforce` (see [Trusted-author auto-merge](/docs/hive/operations/automation-and-review/hive-merge#trusted-author-auto-merge)): such a PR still parks here for the reviewer's question, but the comment leads with *Needs a decision, but the hive will still merge this PR*, says the lane merges the head once its checks are green, and names the first `auto_merge.trusted_authors.exclude_labels` entry (`hold` by default) as the label that stops it, instead of *the automerge lane will not merge this unattended* and an Approve step. The lane says it will merge only after an evaluation that merged or stopped on a wait that ends in its merge (CI pending, a branch update, the merge queue or train), never on a conflict, dirty head, unsigned squash, release hold, fence or merge refusal, and the comment is edited in place once each time that changes on a head ([#19421](https://github.com/hivecommons/hive/pull/19421)). When the PR owes an approval (a `requires_human` verdict, or a workflow-path fence an approval releases) and also carries an open sentinel alert, the comment says one action answers both: **Approve** on the PR's Activity monitor row (or `approve` through the admin MCP's `repository.item_decision`) records the approval for the head and clears the alert's label, while a GitHub **Approve** review or a typed `/hive approve` / `/hive decision approve` reply approves but leaves the label for a maintainer to remove; once the approval is on record, the only step left for the alert is clearing its label (on GitHub, or **Confirm safe** on the row). When the park is a `hold`, the comment says who set it — *the `hold` label was set by the hive itself: reporter trust (issue #N by @X, contributor)* or *by @login* — and for a hive-set hold offers *release the hold* / *keep it* (hivecommons/hive#15020). **Sentinel alerts are gates; hold-class labels prevent an otherwise ready PR from reaching 090.** The column is the PR's real progress — CI running or red → CI / 070, changes requested → Review / 071 (a reviewer's `requires_human` question stays a decision here, on a person's own PR too, [#20750](https://github.com/hivecommons/hive/issues/20750)), checks green and verdict approve (or no verdict required) → `085-needs-decision` with a hold, otherwise `090-ready-for-human-merge` — and the gate rides along as a pill (**Held · sentinel · confirm intent** / **Held · hold**) with the route reason ("a sentinel alert is open on this PR", "held by label `hold`") kept for the decision popover. The gate is still a hard merge stop: every lane and the dashboard's human-merge shortcuts refuse the merge on the label itself, never on the stage number, so a parked PR never merges unattended. `needs-human` keeps parking here (an explicit human ask, not a gate). When the PR leaves 085, to `stage/090-ready-for-human-merge` or any other stage, the hive edits its `<!-- hive:stage-needs-decision -->` comment in place (no new notification) to say it is superseded and name the stage the PR moved to, so the decision no longer reads as pending; a return to 085 rewrites it with the current question ([projectbluefin/server#653](https://github.com/projectbluefin/server/pull/653)) | none |
+| `stage/090-ready-for-human-merge` | PR | the head has an approving reviewer verdict, green required checks, DCO, no conflicts and an elapsed soak; a person's merge is the remaining step. A hold-class label or standing human change request prevents this stage; the hold must be lifted or the reviewer must re-review or the review be dismissed. A sentinel alert remains a gate on the stage, and the entry comment names it. One `<!-- hive:stage-ready-for-human-merge -->` comment on entry carries the evidence. Read alongside the `role/*` and `author/*` labels. (Was `stage/090-needs-human` before [#12528](https://github.com/hivecommons/hive/issues/12528); the engine renames the GitHub label in place) | none |
 | `stage/095-pre-merge-soak` | PR | lane admitted; the pre-merge soak window (`automerge.contributor_lane.soak_minutes`, default 30) is running before the merge is attempted. The dashboard shows it as **Soaking** on the merge-gate column with the time left; a quiet 095 past its dwell is a lane bug (the soak elapsed but the lane never promoted), so the stall note says so. 100 → 095 on a re-evaluation is a reclassification, not a regression | 45m (30m soak + 15m grace) |
-| `stage/100-merge-queue` | PR | lane admitted and soak complete: merge-eligible, waiting for tide / the merge window — and every check on the head is green (tide excluded). A red optional check is 070/071/072 like any red CI | 3h |
+| `stage/100-merge-queue` | PR | lane admitted and soak complete: merge-eligible, waiting for tide / the merge window. An optional check can still be red without sending the PR back to its author | 3h |
 
 Dwell thresholds are overridable per slug under `governor.labels.stage.dwell`
 (`review-pending: 1h`, `0` = never). The whole family is switched by
@@ -122,9 +184,11 @@ Labels tab.
 ```mermaid
 stateDiagram-v2
     direction LR
+    [*] --> s005: issue held, blocked, a standing tracker, decided for a person, or sidelined by the issue filter
     [*] --> s010: issue triaged
     [*] --> s015: issue from an untrusted reporter (needs-triage / reporter_triage)
     [*] --> s018: proposal / kind/design / architecture discussion issue, or an RFC-titled one, with no live claim
+    s005: 005 excluded
     s010: 010 actionable
     s015: 015 triage-needed
     s018: 018 open-for-discussion
@@ -145,7 +209,7 @@ stateDiagram-v2
     s100: 100 merge-queue
     s010 --> s020: scanner / relay claim
     s010 --> s045: needs-human / park label (agent escalates)
-    s010 --> s015: needs-triage added (reclassification)
+    s010 --> s015: needs-triage added to an untrusted author's issue (reclassification)
     s015 --> s010: maintainer triages: triage/accepted, hive/verified-open or approved-direction added, or needs-triage removed (not a regression)
     s015 --> s020: scanner / relay claim (015 is not a gate; needs-triage removed in the same write, once — left on if anything puts it back)
     s015 --> s045: needs-human / park label (agent escalates)
@@ -159,7 +223,8 @@ stateDiagram-v2
     s020 --> s018: claim released or lapsed with no PR on a proposal (not a regression)
     s030 --> s018: PR request failed / start mark lapsed with no PR on a proposal
     s040 --> s018: covering PR merged with Refs (hive/partially-addressed; progress, not a regression) or closed unmerged on a proposal
-    s020 --> s045: claim lapses on a parked issue
+    s020 --> s045: claim lapses on a parked issue; report_blocked(needs-decision) on a fresh claim
+    s030 --> s045: report_blocked(needs-decision) parks an in-progress issue
     s045 --> s010: eligible /hive approve or /hive decision (ordinary un-park; needs-human lifts for every applier; hold remains)
     s045 --> s015: park label removed by hand on an untriaged issue (approved-direction itself counts as triage, so /hive approve lands on 010)
     s020 --> s030: PR under way (hive-open-pr request or start marker naming a branch)
@@ -187,16 +252,19 @@ stateDiagram-v2
     s050 --> s071: human PR red / changes requested
     s050 --> s072: contributor PR red / changes requested
     s050 --> s085: swarm requires_human (reason reviewer-verdict:requires_human)
+    s050 --> s085: swarm changes_requested on a PR another bot opened and regenerates (reason bot-author:finding)
     s060 --> s070: new head red
     s095 --> s070: new head red during the soak (backward hop, commented)
     s095 --> s072: contributor head red during the soak (backward hop, commented)
     s100 --> s070: new head red (backward hop, commented)
     s100 --> s072: contributor head red (backward hop, commented)
+    s100 --> s085: merge queue failed the same head twice on the same base tip, or a slow retry failed (native-merge-queue-rejected-repeatedly)
     s070 --> s050: fixed head pushed
     s070 --> s085: the hive's adoption copy (hive/adopt-N) still conflicts with the base after the fixer's two rebase-resolve attempts (rebase-failed-twice)
     s071 --> s050: author pushes a new head
     s072 --> s050: author pushes a new head
     s072 --> s074: contributor agent unavailable (offline / unregistered / grace), adopted in place or superseded
+    s072 --> s085: adoption due on an unchanged head sent back for the review's asks, but the author replied on the PR after the nudge (author-replied-after-nudge)
     s074 --> s080: in-place fix green and approved (adoption outranks 050/060; the merge gate takes it)
     s074 --> s095: lane admits the hive's head, soak running
     s074 --> s100: lane admits the hive's head, soak complete
@@ -204,7 +272,7 @@ stateDiagram-v2
     s074 --> s085: close-first copy closed unmerged or red at two heads → original reopened, adoption-copy-failed
     s074 --> s085: the superseding copy still conflicts with the base after the fixer's two rebase-resolve attempts (adoption-stalled:rebase-failed-twice; Adopt into fresh branch / Close as superseded)
     s074 --> s072: superseder closed unmerged, or contributor pushed over an in-place adoption (handed back; 050 if that head is green)
-    s074 --> s085: adopted head unchanged past the dwell with CI idle and a real blocker the hive cannot push past (adoption-stalled:<reason>; a red optional check alone never counts), or the re-home failed
+    s074 --> s085: adopted head unchanged past the dwell with CI idle and a real blocker the hive cannot push past (adoption-stalled:<reason>; a red optional check alone counts only where auto-merge is off), or the re-home failed
     s085 --> s074: the adoption-stalled reason cleared (CI re-ran, check green, verdict landed); escalation released
     s085 --> s074: a 085 that is only the review swarm's requires_human yields to a live adoption in the adopting pass (the hive answers on the superseder); a hold, sentinel, needs-human a person applied, fork guard or manual-merge lane rule keeps 085
     s050 --> s085: hold / sentinel / human-only lane rule
@@ -274,18 +342,40 @@ final, and maps each row ([#12436](https://github.com/hivecommons/hive/issues/12
 |---|---|
 | carries `hive/likely-done` (a PR merged, awaiting confirmation) | no stage — every hive-owned label removed, timing forgotten |
 | actionable (no claim, no PR) | `010-actionable` |
-| actionable but held by the reporter-trust gate (needs-triage, or the reporter_triage bucket) | `015-triage-needed` |
+| actionable but awaiting a person's first look (an untrusted or unknown author's issue carrying needs-triage, or the reporter_triage bucket) | `015-triage-needed` |
+| actionable, carrying needs-triage, filed by one of this hive's own accounts, or by an author the reporter-trust predicate trusts | `010-actionable` |
 | live claim (`<!-- hive:claim … -->` marker / ledger) by anyone — a human, a relay contributor, or one of the hive's own agents (`hive-open-issue claim`, the in-progress start mark) — with **no PR evidence** | `020-claimed` |
 | live claim whose marker carries `pr_started=true` — the holder's `hive-open-pr --issues` request named the issue, or its start comment's `<!-- hive:start branch=<name> -->` / `pr=<n>` marker named where the PR lives (`claims.Claim.PRStarted` / `stageengine.ClaimFact.PRStarted`) | `030-pr-in-progress` — the label promises a PR, so a bare agent claim never wears it ([#13069](https://github.com/hivecommons/hive/issues/13069)) |
 | covered by an open PR, PR not yet staged by the automerge sweep | `040-covered-by-pr` |
 | covered by an open PR the sweep has staged (≥ 050) | still `040-covered-by-pr`; the reason reads `open PR #N covers it (PR at <stage>)`. `050`+ are PR-only stages and never land on an issue ([#12451](https://github.com/hivecommons/hive/issues/12451)) |
-| reporter triage (human-filed, held by the #9665 gate until the triage label lands) | `015-triage-needed` — the gate still withholds it from agents |
-| exempt / filtered / advisory / dependency dashboard | no stage |
+| reporter triage (human-filed, held by the #9665 gate until the triage label lands) | `015-triage-needed`, or `040-covered-by-pr` while the duplicate-PR claim ledger holds an open PR that covers it (the claim that buckets an admitted issue `claimed_by_pr`, red and stale PRs excepted); the gate still withholds it from agents either way |
+| exempt / filtered / advisory / dependency dashboard | `005-excluded` — the stage reason names which (`held: <label>`, `outside the pipeline: filtered`, `standing meta issue, not work: <bucket>`) |
+| filtered by `project.issue_filter.require_labels` (reason `Project issue filter`) | `005-excluded`, reason `outside the pipeline: filtered` — the filter is the admission gate, and the issue stays out of the actionable queue, governor counts and kick prompts until a required label lands. An out-of-cycle fact that reports the issue actionable (`/hive approve`, a claim release, a covering PR closed) is checked against the filter too, so it writes no 010/015 for the sweep to strip. An accepted `/hive approve` / `/hive decision` still takes `stage/045-needs-decision` off such an issue: the decision ends the park whether or not the filter admits the issue. The un-park reply reports a stage label as removed only when a re-read after the stage engine ran no longer finds it, and says the issue is still outside the agent queue and names the required label(s) that would admit it. The blocked sweep's unblocked notes say "re-triaging", never "actionable again" |
+| a tracker (`roadmap` / tracker label, title or task list) every listed item of which is delivered by an open or merged PR, with no claim and no PR of its own | `040-covered-by-pr`, reason `every listed item is covered by an open or merged PR`: it waits on its items and offers no work ([#22571](https://github.com/hivecommons/hive/issues/22571)) |
+| the same tracker, or an issue carrying `hive/likely-done`, with a **standing owner direction** — a recorded `/hive approve` / `/hive decision` (the `approved-direction` label plus Hive's "Decision:" reply, no maintainer comment after it) that nothing newer has covered | `010-actionable` (`015-triage-needed` while untriaged), reason `owner direction given: offered with the direction until a pull request opened after it covers the issue`. The direction outranks only those two rests: a hold, a block, a park, a live claim and an open covering PR are staged as in the rows above. It is spent once a pull request opened after it (open or merged), or a `no_work_needed` verdict recorded after it, covers the issue; the stage record remembers that (`direction_at` / `direction_answered_at`), so the issue rests again and stays rested after the PR leaves the claim ledger, until a newer direction. The scanner lane and the contributor queue read the same record, so they offer exactly the issues this row stages ([#25980](https://github.com/hivecommons/hive/issues/25980); see [A direction makes the issue work](/docs/hive/operations/automation-and-review/maintainer-commands#a-direction-makes-the-issue-work)) |
 | **decomposed parent** — an issue with tracked child issues (GitHub sub-issues the relay linked with `parent: N`; see below) | keeps the stage the rows above give it while any child is open, **never `stage/stalled`**; once every child is closed the parent is **closed as completed** by the sweep unless it is an epic/hold, was reopened by a person, or the repo disables it ([#12857](https://github.com/hivecommons/hive/issues/12857)) |
 
-Labels come from the issue list payload the cycle already fetched — no
-per-issue GETs — and are written only when the planned set differs from the
-current one. While an open PR covers the issue (040), `stage/stalled` belongs
+**An issue the hive answered without a PR.** An agent that answers an issue
+with no pull request ("no code change can fix this; the owner decides") is
+told to park it with `hive-open-issue comment … --needs-decision`. If it posts
+a plain comment instead, the issue would sit at `010-actionable` while the
+agent never returns to it (hivecommons/hive#16947). The sweep parks it for the owner.
+This happens once the issue is `stage/stalled` at 010, and only when all of these hold:
+
+- nothing claims or covers it, it is not held, and it delegates no work;
+- the newest comment on it is the hive's own agent speaking, after the issue
+  reached 010. The hive's bookkeeping comments (status card, menus, notes) do
+  not count, and a person's later comment leaves it alone.
+
+The sweep posts a note linking that answer, with `Option A: close it` and
+`Option B: keep it open` with instructions. It then parks the issue the way
+the relay parks a `--needs-decision` comment, so it moves to
+`stage/045-needs-decision`, appears on Your Turn and gets the "What to reply"
+menu. The comments of such an issue are read at most once an hour.
+
+Labels come from the issue list payload the cycle already fetched, with no
+per-issue GETs (except the comment read below for a stalled 010 issue), and
+are written only when the planned set differs from the current one. While an open PR covers the issue (040), `stage/stalled` belongs
 to the PR and is not written on the issue; for the issue's *own* stages
 (010–030) the dwell is still measured from stage entry, because the list
 payload carries no comment count or activity timestamp the hive did not
@@ -341,8 +431,8 @@ not read as the issue regressing.
 > Mode and the derivation / anomaly / healed counts are on
 > `/api/status.stageEngine` and in the activity tracker's status strip;
 > the operator notes are in
-> [operator-reference.md](https://github.com/hivecommons/hive/blob/v5/src/docs/operator-reference.md#central-stage-engine-rollout)
-> and the plan in [stage-engine-plan.md](https://github.com/hivecommons/hive/blob/v5/src/docs/stage-engine-plan.md).
+> [operator-reference.md](https://github.com/hivecommons/hive/blob/v6/src/docs/operator-reference.md#central-stage-engine-rollout)
+> and the plan in [stage-engine-plan.md](https://github.com/hivecommons/hive/blob/v6/src/docs/stage-engine-plan.md).
 
 ### Before any stage: `000-new` in the activity monitor
 
@@ -358,13 +448,31 @@ and until something places it the row reads `000-new` in the **Open** column
 with a caption naming the next mover — a maintainer (the triage gate is the
 next hop; the caption says which label to add) or the hive (the stage-label
 pass marks it `010-actionable`, then the scanner claims it, `020`) — and the
-governor's next-pass countdown. The gates ahead are always the same three,
+next-pass countdown. The gates ahead are always the same three,
 in order: **triage** (reporter gate, skipped for admitted reporters and the
 hive's own filings) → **actionable** (`010`, written by the stage-label pass)
 → **claimed** (`020`, the scanner). `triage/accepted` plus `help wanted` on
 a human-filed issue is actionable work at every level: once the label lands
 the next pass writes `010` and the scanner may claim it. The dashboard
-legend is in [dashboard-sections.md](/docs/hive/dashboard-sections#hive-activity-monitor).
+legend is in [dashboard-sections.md](/docs/hive/dashboard-sections/activity-monitor#hive-activity-monitor).
+
+`000-new` lasts one pass for an ordinary pull request, not several: when no
+lane has an opinion about a PR that has never been staged (the hive's own
+adoption and supersede PRs get `app-authored` from both the trusted-author
+and the contributor lane, which is a hand-off, not an opinion), the pass
+places it on the ladder's entry rung, `050-review-pending`, from the facts it
+already holds — open, no `stage/*` label, no store record, no hold, not a
+draft, and no lane sat the head out this pass (a mergeable state still
+unknown, or a merge to the destination in flight, says nothing about the PR,
+so the rung waits for a pass that actually looked)
+(`stageengine.entryRungPRDecision`). When any of those refuse, `000-new`
+lasts until one of them changes — a held or draft PR keeps its stage-0 row
+for as long as it is held or a draft. The rung is a weak opinion: any lane's
+real opinion on a later pass replaces it. A PR the store remembers is never
+re-placed, so a pass that lost its lane opinions cannot churn it, and a held
+PR is never forced into a stage — the hold is why it is not staged, and the
+row says so. Before [#25848](https://github.com/hivecommons/hive/issues/25848)
+a PR no lane judged was skipped outright and sat at stage 0 indefinitely.
 
 ### How a PR's stage is decided
 
@@ -380,22 +488,32 @@ used to admit the PR:
 | `draft` | no stage (stale stage removed) |
 | `contributor-lane:no-verdict`, `review-gate:no-review-bundle`, `review-gate:awaiting-review-approval`, CI pending with no verdict | `050-review-pending` |
 | CI pending, verdict approve | `060-reviewed` |
-| CI green, verdict approve, no modifier, yet the lane stopped on a reason no stage claims or tripped on a transient error (`review-state-check`, …) | `080-awaiting-merge-admission` (weak opinion: any lane's definite stage wins) |
+| CI green, verdict approve, no modifier, yet the lane stopped on a reason no stage claims or tripped on a transient error (`review-state-check`, `linked-issue-check`, a failed native merge-queue read `native-merge-queue-read` when the last good queue read did not park the head on the queue's answer, …) | `080-awaiting-merge-admission` (weak opinion: any lane's definite stage wins) |
 | a posted reviewer decision question (`decision_requested`) on a conflicting / not-mergeable / changes-requested head | `085-needs-decision`, reason `contributor-lane:decision-requested` — no fixer is kicked for such a head, and a conflict is moot if the answer is to close it ([#14607](https://github.com/hivecommons/hive/issues/14607)) |
 | a trusted maintainer answered that question on the same head — `/hive decision <instruction>` or a CHANGES_REQUESTED review (recorded in `review-human-change-requests.json`, head-scoped) | `070-fixing`, reason `contributor-lane:decision-answered`: the answer is folded into the reviewer verdict for that head on every tick and after a restart, so the stage never re-derives 085 from the stale `requires_human` verdict. A bare `/hive decision approve` instead answers that `requires_human` question; it does not remove a `hold` label or provide the broad GitHub-review override for `changes_requested`/`reject`. A new head draws a new verdict with no answer and asks again ([#14679](https://github.com/hivecommons/hive/issues/14679)) |
-| CI red (`check-failing:*`, `required-check-failing:*`, `status-*`), `conflicting`, `not-mergeable`, `changes-requested`, verdict changes_requested/reject, `needs-rebase` present | `070-fixing` (self-authored lane or `author/hive`) / `071-needs-author` (`author/human`) / `072-returned-to-contributor` (`author/clanker`) — see [Stage 07x by author kind](#stage-07x-by-author-kind). A head whose App-linked commits carry a `Signed-off-by` the squash would misattribute to the PR author (`hive-signoff-attribution`) follows the same split: the branch owner is the only one who can rewrite them. |
-| `contributor-lane:soaking(...)` — and no red check on the head | `095-pre-merge-soak` |
-| `head-changed-since-eval`, `merge-failed`, `merge-queue-required` (the base branch's ruleset only accepts merges through GitHub's merge queue and the transport is a static token that cannot enqueue, so the direct REST merge is refused; with App auth on a repo opted in through `auto_merge.native_merge_queue` these bases are enqueued instead, see [native-merge-queue.md](/docs/hive/operations/automation-and-review/native-github-merge-queues); logged as a skip rather than a merge error, [#14018](https://github.com/hivecommons/hive/issues/14018); the self-authored sweep then skips the direct merge on that base for 30 minutes and logs the skip once per PR head, [#14068](https://github.com/hivecommons/hive/issues/14068); the trusted-author, queued and contributor-lane sweeps skip it the same way), `required-checks-expected`, `behind`, `updated-branch`, `behind-update-budget-exhausted` (a behind self-authored PR the sweep did not update only because this tick's branch-update budget was spent; retried next tick, waits on the hive, [#12607](https://github.com/hivecommons/hive/issues/12607)), `release-hold*`, `native-merge-queued: queued (position N, STATE)` (the PR was enqueued into GitHub's native merge queue) and the failures `native-merge-queue-read`, `native-merge-queue-enqueue`, `native-merge-queue-method` — and no red check on the head | `100-merge-queue` |
-| CI red (required or optional check) while the PR is deferred to an open `[shared-ci]` incident (`<!-- hive-shared-ci-<n> -->`, the governor's `deferred_incident`) for the same head | `050-review-pending` / `060-reviewed`, reason `shared-ci-incident:<n>`: the base or a shared check is what is red, so the PR is never sent to 070/071/072, never nudged and never stalled; once the incident closes a still-red head is handed back as usual. Conflicts and requested changes stay author-facing ([#12606](https://github.com/hivecommons/hive/issues/12606)) |
-| CI red (required or optional) while **every** failing check on the head is also red on the base branch's tip — the governor's `base_red_checks` / `base_red`, set during CI enrichment when a same-named latest check run on the base ref (meta checks excluded) concluded failure / timed_out / cancelled / action_required / startup_failure / stale **and** the PR's changed files include none of `.github/workflows/*`, `Dockerfile` / `Dockerfile.*` / `*.Dockerfile`, `go.mod` / `go.sum` (a PR touching those plausibly owns the check and stays author-facing; a lookup error or a diff beyond the file-list page budget also stays author-facing) | `050-review-pending` / `060-reviewed`, reason `base-branch-red:<check>,<check>` ("waiting for the base branch's CI to recover (…) — not this PR's fault"): never 070/071/072, never nudged, never stalled, still not merged (the lane's skip reason is the same token). The fix loop counts no attempt, kicks no fixer, and posts one `<!-- hive-base-branch-red -->` hold comment per head; an escalation the hive itself raised (ledger `label_applied`) over such a head has its `needs-human` removed with the hold wording. The next evaluation after the base goes green re-evaluates the head: a still-red PR is handed back as usual. Conflicts and requested changes stay author-facing (seen on [#13270](https://github.com/hivecommons/hive/pull/13270) and [#13258](https://github.com/hivecommons/hive/pull/13258), 2026-10-20) |
-| CI red (required or optional) on a **fork** PR while **every** failing check's annotation says the check refuses forks (case-insensitive `fork pull request(s) cannot`, `maintainer must push this branch`, or `cannot publish` together with `fork` — a fork-publication / fork-secrets guard) | `085-needs-decision`, reason `fork-guard:<check>,<check>`: never 070/071/072, never nudged, never adopted (074) — neither the author nor the hive can turn the check green by pushing to the fork. The entry comment names the check and says a maintainer must push the branch to the repository (or approve the run as the repository requires). The guard's checks are remembered on the PR's stage record: a head the CI-enriched enumeration has not classified yet (a new push, or a snapshot that dropped the PR) parks the same way when every red check in its check digest is one the guard refused before, so a fork PR is not nudged and adopted on each new head first ([projectbluefin/utah-packages#869](https://github.com/projectbluefin/utah-packages/pull/869)). A same-repo PR with the same message, or a fork PR with any other red check, is handed back as usual ([#14273](https://github.com/hivecommons/hive/issues/14273)) |
-| any **non-required** check on the current head is red, whatever the lane's reason (the lane gates on required checks only, so it still soaks and merges; a reader of the rollup sees ✗). Parking modifiers (`hold`, `needs-human`, admission reasons) still win | `070-fixing` / `071-needs-author` / `072-returned-to-contributor` (by author kind), reason `optional-check-failing:<check>` (the nudge lists every red check); never 080 or 100. A red *required* check is the lane's own `required-check-failing:*` → 070/071/072 ([#12538](https://github.com/hivecommons/hive/issues/12538), seen on [#12457](https://github.com/hivecommons/hive/pull/12457)) |
-| `label:hold`, `held`, `sentinel`, `contributor-lane:sentinel-blocked` | **gate**, not a stage ([#17327](https://github.com/hivecommons/hive/issues/17327)): routed by the head's evidence (below) exactly as a trust cause — CI / 070 while checks run or fail, 071 on changes requested, 085 on a reviewer question, `090-ready-for-human-merge` when the head is otherwise clean — with the gate reason kept on the route so the popover and the entry comment say "Held: …". The lanes refuse the merge on the label, never on the stage |
-| `label:needs-human`, `exempt-label`, `excluded-label:*`, `human-merge-path*`, `intent-*`, `contributor-lane:workflow-path` / `tests-removed` / `no-reviewer` / `reporter-trust-hold` | human hand-off, **decision** cause → routed by the head's evidence (below); lands at `085-needs-decision` when the head is otherwise clean. `contributor-lane:workflow-path` reads "awaiting owner approval": a trusted merger's `APPROVED` review on the current head (or a dashboard `/hive decision approve`) releases the fence and the lane merges the PR itself (`owner_approval_releases_workflow_fence`, [#14664](https://github.com/hivecommons/hive/issues/14664)); only with the toggle off, or when the App lacks `workflows: write` for the merge (`hive:unauthorized`, `merge-workflow-path`), does an approved head park at `090-ready-for-human-merge` for a person's click |
-| `merge-refused:review-required` (GitHub answered the merge with 405 "At least N approving review(s) is/are required by reviewers with write access"), `merge-refused:method-not-allowed` (405 "Merge commits / Squash merges / Rebase merges are not allowed on this repository") | human hand-off, **decision** cause, as above: lands at `085-needs-decision` when the head is otherwise clean, and the entry comment names the rule GitHub refused the merge on. Every sweep (self-authored, trusted-author, queued, contributor lane) logs these as skips, not `merge-failed` errors, and stops calling merge: a review refusal is remembered per PR head and re-armed when the head moves, when GitHub's `mergeable_state` for the PR changes (an approving review turns `blocked` into `clean`), or after 30 minutes; a method refusal is remembered per repository and method for 30 minutes. The hive never switches the merge method on its own (a forward merge or a `merge-method/merge` PR must not be squashed), so `method-not-allowed` is a manual-merge park. Any other 405, 409 or 422 is still `merge-failed` |
+| CI red (`check-failing:*`, `required-check-failing:*`, `status-*`), `conflicting`, `not-mergeable`, `changes-requested`, verdict changes_requested/reject, `needs-rebase` present, `closing-contradiction:#N` (the PR body closes #N and also says #N stays open or is partial — a `Refs #N` line saying partial, remaining, deferred, follow-up or not (yet) addressed, or "#N stays open"; every lane refuses it right after its label checks, before admission, CI or soak, and a body edit releases it, [#15025](https://github.com/hivecommons/hive/issues/15025)), `closing-keyword-targets-pr:#N` (a closing keyword in the PR body, or in a commit message on a merge-ready head, names open pull request #N, which GitHub would close on merge; a closed pull request is left alone, since closing it again is a no-op; read with the linked-issue gate, [#15025](https://github.com/hivecommons/hive/issues/15025)). Neither applies to a PR whose base is not the repository's default branch (a forward-merge, say): GitHub acts on closing keywords only there, so such a PR closes nothing | `070-fixing` (self-authored lane or `author/hive`) / `071-needs-author` (`author/human`) / `072-returned-to-contributor` (`author/clanker`) — see [Stage 07x by author kind](#stage-07x-by-author-kind). A head whose App-linked commits carry a `Signed-off-by` the squash would misattribute to the PR author (`hive-signoff-attribution`) follows the same split: the branch owner is the only one who can rewrite them. |
+| `re-review-requested:<login>[,<login>…]`: a change request is standing on the PR (that login's latest Approve / Request changes / Dismiss review is Request changes), and every one standing is on an older commit with content pushed since — not on the head, and not carried to it by a merge of the base (the walk an approval uses, `automerge_review_head_binding.go`). GitHub keeps such a review blocking until its reviewer re-reviews or it is dismissed, so the PR waits on the reviewer, not on the author who pushed the fix. A request on the head (or one with no commit) is still `contributor-lane:changes-requested` / `changes-requested` above. The contributor lane, the trusted-author lane and the self-authored sweep's direct merge return it; when the self-authored sweep cannot read the reviews to tell, it reports `changes-requested-gate-unreadable` instead ([#25579](https://github.com/hivecommons/hive/issues/25579)) | human hand-off, **decision** cause → routed by the head's evidence like the lane rules below: red CI, a swarm `changes_requested` or a conflict on the new head is still the author's (070 / 071 / 072), a head with no verdict yet is `050`, otherwise `085-needs-decision`. Never 071 / 072 for the old review, so the author is not nudged, no adoption clock runs, and the Activity monitor asks the reviewer ("@reviewer requested changes on an older commit; @author pushed `<sha>` since. Re-review it, or dismiss the review?", wait kind `re-review-requested`, who the reviewer) instead of calling the author offline. The 085 note names each review, its commit and a compare link to the push since. The hive never dismisses the review itself (projectbluefin/chairlift#799) |
+| `contributor-lane:soaking(...)` | `095-pre-merge-soak` |
+| `head-changed-since-eval`, `merge-failed`, `merge-queue-required` (the base branch's ruleset only accepts merges through GitHub's merge queue and the transport is a static token that cannot enqueue, so the direct REST merge is refused; with App auth on a repo opted in through `auto_merge.native_merge_queue` these bases are enqueued instead, see [native-merge-queue.md](/docs/hive/operations/automation-and-review/native-github-merge-queues); logged as a skip rather than a merge error, [#14018](https://github.com/hivecommons/hive/issues/14018); the self-authored sweep then skips the direct merge on that base for 30 minutes and logs the skip once per PR head, [#14068](https://github.com/hivecommons/hive/issues/14068); the trusted-author, queued and contributor-lane sweeps skip it the same way, sharing one memory of such bases; while a base is remembered the dashboard shows its otherwise-green PRs as a person's to merge, not Merge-eligible; with `auto_merge.require_current_base` on, a head behind such a base is not updated for 24 hours after the last refusal and holds here instead, so the base moving does not reset its review), `required-checks-expected`, `behind`, `updated-branch`, `behind-update-budget-exhausted` (a behind PR a sweep lane did not update only because the lane's branch-update budget for that repository and sweep, `auto_merge.branch_updates.max_per_repo_per_sweep` (default 5), was spent; retried next sweep, waits on the hive, [#12607](https://github.com/hivecommons/hive/issues/12607). The budget is counted per repository and applies to the self-authored, trusted-author and contributor lanes' behind updates, [#26219](https://github.com/hivecommons/hive/issues/26219) (the merge train's update of a front-merged sibling on a base that does not require up-to-date branches is the train's own overlap repair and is not counted). On a base branch that requires up-to-date branches, with `auto_merge.branch_updates.merge_ready_only_on_strict_base` on (the default), a behind PR that is approved and green does not wait here: it waits at CI / Review as `base-refresh:queued-behind#N`, which names the PR whose refresh it is behind, and a behind PR that is not yet approved and green keeps its own review or CI reason and is not updated), `release-hold*`, `native-merge-queued: queued (position N, STATE)` (the PR was enqueued into GitHub's native merge queue), `native-merge-queued: already queued (position N, STATE)` (the contributor lane found the PR in that queue at its head while GitHub reported its mergeability unknown, whoever queued it, for example a maintainer by hand; see [native-merge-queue.md](/docs/hive/operations/automation-and-review/native-github-merge-queues)) and the failures `native-merge-queue-read` (reported with its error, so it is the tripped-lane row above, never an 085 park; when the last good queue read, under an hour old, reported the queue's method refusal or the merge queue's rejection of the same head, a failed read reports that remembered reason instead of the read failure, see [native-merge-queue.md](/docs/hive/operations/automation-and-review/native-github-merge-queues)), `native-merge-queue-enqueue` (while a failed enqueue waits out its backoff the reason carries GitHub's error text, `native-merge-queue-enqueue: last try failed (<error>), next try 4m after it`; see [native-merge-queue.md](/docs/hive/operations/automation-and-review/native-github-merge-queues#enqueues-github-does-not-accept)), `native-merge-queue-method`, `native-merge-queue-rejected` (the merge queue removed the hive's own entry for this head without merging it; a head that is not behind is retried after 30 minutes, once per base tip; see [native-merge-queue.md](/docs/hive/operations/automation-and-review/native-github-merge-queues#current-base-gate)) | `100-merge-queue` (unless a parking or refusal rule below applies) |
+| CI red (required or optional check) while the PR is deferred to an open `[shared-ci]` incident (`<!-- hive-shared-ci-<n> -->`, the governor's `deferred_incident`) for the same head | `050-review-pending` / `060-reviewed`, reason `shared-ci-incident:<n>`: the base or a shared check is what is red, so the PR is never sent to 070/071/072, never nudged and never stalled. A 072 nudge already posted for the head (the nudge goes out on entering 072, and the incident marker can land minutes later) is edited in place to say it was withdrawn, and the head's nudge count is reset. Once the incident closes the PR stays deferred until the shared-CI rerun sweep has re-run its failed jobs (at most 30 minutes); a head still red after that is handed back as usual, with a fresh nudge. Conflicts and requested changes stay author-facing ([#12606](https://github.com/hivecommons/hive/issues/12606)) |
+| CI red (required or optional) while **every** failing check on the head is also red on the base branch's tip — the governor's `base_red_checks` / `base_red`, set during CI enrichment when a same-named latest check run on the base ref (meta checks excluded) concluded failure / timed_out / cancelled / action_required / startup_failure / stale **and** the PR's changed files include none of `.github/workflows/*`, `Dockerfile` / `Dockerfile.*` / `*.Dockerfile`, `go.mod` / `go.sum` (a PR touching those plausibly owns the check and stays author-facing; a diff beyond the file-list page budget also stays author-facing). The governor remembers each base's red checks across passes: a check stays red on the base until a read sees the tip's run of it complete green, so a tip whose run is still queued or in progress, or a base listing that fails (logged at Warn), keeps the base's last red set; a check not seen red for 2 h is dropped. A new head the CI enrichment has not read yet is classified from that memory at the stage pass: every check red on the head (its check digest) is remembered red on the base and the head touches no CI-owning path (an unreadable file list stays author-facing). The memory lives in the process and is first published when the first CI enrichment after a start finishes; until then the stage pass reads the base tip itself, at most once per base every 10 minutes (a failed read is retried after a minute), and a head whose every red check is red there is base red the same way. That read is the head digest's own (commit statuses as well as check runs, latest run per name and app, ignorable checks skipped), not the enrichment's check-runs-only read; a check still running on the tip, or with no run there, is not red, and an unreadable tip stays author-facing. Because that read can miss the base's red, an automatic adoption also waits until the memory is published (logged once per head as `adoption deferred until the base-red memory is published`); an operator's Adopt now or `adoption/supersede` request does not wait. Before this, every base read as not red for that window, and a PR already past its 072 grace was adopted for the base's red ([projectbluefin/common#1689](https://github.com/projectbluefin/common/pull/1689), 2026-11-18) | `050-review-pending` / `060-reviewed`, reason `base-branch-red:<check>,<check>` ("waiting for the base branch's CI to recover (…) — not this PR's fault"): never 070/071/072, never nudged (a 072 nudge already posted for the head is edited in place to say it was withdrawn), never stalled, still not merged (the lane's skip reason is the same token). The fix loop counts no attempt, kicks no fixer, and posts one `<!-- hive-base-branch-red -->` hold comment per head; an escalation the hive itself raised (ledger `label_applied`) over such a head has its `needs-human` removed with the hold wording. The next evaluation after the base goes green re-evaluates the head: a still-red PR is handed back as usual. Conflicts and requested changes stay author-facing (seen on [#13270](https://github.com/hivecommons/hive/pull/13270) and [#13258](https://github.com/hivecommons/hive/pull/13258), 2026-10-20) |
+| CI red (`required-check-failing:*`, `check-failing:*`) on an approved, otherwise-ready head — the reviewer approved this head, no person asked for changes on it, no hold, park or standing decision — whose every red Actions run on the head GitHub concluded `cancelled` or `stale`: nobody failed, the runner was cut off or the run never finished reporting, so there is nothing for a fixer to fix (hivecommons/forager#145 sat hours on a cancelled `Accessibility gate (WebKitGTK)` job) | `050-review-pending` / `060-reviewed`, reason `check-cancelled:rerun`: the hub re-runs the affected workflows through the Actions API (caller `hive:cancelled_check_rerun`, at most once per head, a `ci_rerun` write-back) and the PR waits in review instead of going to 070/071/072. A `failure`/`timed_out` run is never re-run — that head is the author's as usual, the long-standing exception being a run whose failure is a pure git-transport fault, and since [#26198](https://github.com/hivecommons/hive/issues/26198) one whose failed job ended on a GitHub API rate-limit refusal (`API rate limit exceeded for installation`, a secondary rate limit, or a workflow script's `Rate limited:` failure), both of which the re-run paths answer as infrastructure — and neither is a human-held or human-parked PR; a `stale` run counts as red on this cause only, so the runner-shutdown re-run above keeps its cancelled-only reading |
+| CI red (required or optional) on a **fork** PR while **every** failing check's annotation says the check refuses forks (case-insensitive `fork pull request(s) cannot`, `maintainer must push this branch`, or `cannot publish` together with `fork` — a fork-publication / fork-secrets guard) | `085-needs-decision`, reason `fork-guard:<check>,<check>`: never 070/071/072, never nudged, never adopted (074) — neither the author nor the hive can turn the check green by pushing to the fork. The entry comment names the check and says a maintainer must push the branch to the repository (or run or approve it for head `<sha>` as the repository requires). A new head on the same fork PR (a merge of the base, or the author's push) keeps the guard while the lane's red check is one of the recorded `fork-guard:` checks, so the PR does not drop to 072 and nobody is nudged before the annotation for that head is read. A fork PR head that nothing has classified yet (its first red head, or a PR that came to 072 for another reason first) is classified from its own check annotations with the same rule, once per head and set of red checks, before it can be nudged: a head red only on fork-guarded checks goes straight to 085 and the guard is recorded for later heads (projectbluefin/utah-packages#972, where the author was nudged and sent relay rework for a fork-gated Canary five minutes before the annotation was read). That holds when the lane stopped at a gate or fence before its CI step too (`contributor-lane:sentinel-blocked`, `contributor-lane:workflow-path`): whether the head is red then comes from its own check digest, the 085 reason is still `fork-guard:<checks>` (unless a reviewer's `requires_human` question is owed on the head too: the verdict's reason is kept then, and the note lists both), and the entry comment names the guard and keeps the gate or fence beside it (a sentinel alert, a hold, the workflow-path rule). A pass that cannot read the head's checks keeps a PR parked on the guard where it is, rather than dropping it to 050/060 for the ten minutes the failed read is cached. Before, such a head's annotations were never read and the red guard sent the PR to 072 with a nudge (projectbluefin/utah-packages#1258 and #1263). The hive also does not update the branch of a fork head that waits on a fork-guarded check: the run a maintainer dispatches proves one exact head, and a merge of the base would discard it. That includes the stale-red base refresh, which used to read the guard (green on the base, which is not a fork) as fixed by the base and merged it in (projectbluefin/utah-packages#1258). Once the check is green the guard drops and updates resume before merge. While the PR stays parked across new heads, the entry comment is rewritten in place for each one, so it always names the current head, and it says that a run which passed on an earlier head does not cover this one even when the patch is the same, because a rebase or a merge of the base changes the code the check runs (projectbluefin/utah-packages#917). The dashboard's 085 question asks a maintainer to act on the guarded check as its own message asks (run or admit it for this head, or push the branch to the repository), or close the PR. *Let hive decide* reads the same guard, from the park reason, the stage record or the enumeration's copy of the head, so it also sees it on a fork PR parked for another reason (an adoption that stalled on the fork) whose only red checks are guarded. It never asks the author or the hive's fixer to make CI green there: with nothing else owed it recommends the maintainer's step and keeps the park (rule `fork-guard-maintainer`). With a conflict, a missing sign-off, a review finding or another red check owed too, those go to their owner as usual (an offline contributor's PR is still adopted, as the adoption engine adopts it) and the decision names the guarded check as the maintainer's step after them. A PR another person's or the hive's PR already covers is still closed as a duplicate, and a reviewer's question on a person's PR is still the maintainer's decision. A same-repo PR with the same message, or a fork PR with any other red check, is handed back as usual ([#14273](https://github.com/hivecommons/hive/issues/14273), projectbluefin/utah-packages#862 and #869) |
+| GitHub holds workflow runs on the head behind its approve-workflows gate (`action_required`), and the hive's approval sweep decided it will not approve them: its trust policy does not cover the head (an untrusted author or a fork head), `governor.ci.auto_approve_workflows` is off, or GitHub refused the approval (no `actions: write`). Whatever the lane said next (`contributor-lane:author-association`, `contributor-lane:no-linked-issue`, `contributor-lane:no-verdict`, a lane error) | `085-needs-decision`, reason `workflow-approval-required:held-runs:<run id>,<run id>`: no required check can report until a maintainer clicks **Approve and run** (or approves the head on the dashboard, which the sweep honours), so this wins over the lane's own reason. A trusted head the sweep has not decided on yet is not parked. Closed, merged, draft, held and sentinel-flagged PRs keep their own stage, and a lane that already reports `workflow-approval-required:<ctx>` (after posting `/ok-to-test`) or `unauthorized:<step>` keeps its own, more specific reason. The reason clears on the next enumeration after the runs start or the head changes. The missing-check base refresh never updates such a PR: a new head's runs would be held again (projectbluefin/server#686). |
+| a **non-required** check on the current head is red | A `contributor-lane:soaking(...)` reason keeps `095-pre-merge-soak`; a merge-queue reason (for example, `native-merge-queued` or `release-hold*`) keeps `100-merge-queue`. The check stays visible in the rollup but does not return the PR to its author or trigger a contributor fix task ([#24214](https://github.com/hivecommons/hive/issues/24214)). Existing precedence is unchanged: human parking and merge refusals (such as `merge-refused:required-check-failing:<check>` or `native-merge-queue-method`), fork guards, shared or base-branch CI failures, and red required checks are still handled before soak or queue. On an unadmitted head, the optional failure can still be named in `optional-check-failing:<check>` at 071/072; the hive's own PR is exempt ([#23223](https://github.com/hivecommons/hive/issues/23223)). Another bot's PR that only a person merges can park at `085-needs-decision` with `bot-author:optional-red:<check>` (see the stage-pass rows below). |
+| `label:hold`, `label:blocked`, `held`, `sentinel`, `contributor-lane:sentinel-blocked` | A gate stops the merge. The head's evidence determines earlier stages: pending CI stays in review and conflicts or failing checks return to the author. A hold-class label prevents an otherwise clean head from reaching 090; it parks at `085-needs-decision` until the hold is lifted. Sentinel and `blocked` remain gates on the progress stage. A fork PR whose red checks are fork guards goes to 085 with reason `fork-guard:<checks>`. A held head reported `dirty` goes back to its author (070 / 071 / 072); an unknown or older-head mergeability state is not a conflict. |
+| `label:needs-human`, `exempt-label`, `excluded-label:*`, `human-merge-path*`, `intent-*`, `contributor-lane:workflow-path` / `tests-removed` / `no-reviewer` / `review-off` (a verdict is required but the review swarm is off, so none will be requested) / `reporter-trust-hold`, `workflow-permission` (GitHub refused update-branch or the merge-forward with a 403 because the base changed `.github/workflows/` and the token the hive used lacks the workflows permission; no token the hive holds can push that update, so it is not sent to 070), `fork-workflow-update` (the same update-branch refusal on a fork head: the App is not installed on the fork, so no grant lets it push there; this row is a person's PR and every agent's head except one that is approved, all green and owes nothing else, which goes to `072-returned-to-contributor` like `fork-not-editable` because its relay can push to its own fork branch, and comes back to this row after the 072 dwell spent there if the head never moves), `linked-issue:hold:#N:<label>` / `linked-issue:needs-decision:#N:<label>` (an open issue the PR closes is held or parked — see [Holding an issue](/docs/hive/labels-and-control-signals/glossary-and-operations#holding-an-issue)) | human hand-off, **decision** cause → routed by the head's evidence (below); lands at `085-needs-decision` when the head is otherwise clean. `contributor-lane:workflow-path` reads "awaiting owner approval": a trusted merger's `APPROVED` review on the current head (or a dashboard `/hive decision approve`) releases the fence and the lane merges the PR itself (`owner_approval_releases_workflow_fence`, [#14664](https://github.com/hivecommons/hive/issues/14664)); only with the toggle off, or when the App lacks `workflows: write` for the merge (`hive:unauthorized`, `merge-workflow-path`), does an approved head park at `090-ready-for-human-merge` for a person's click. A head that also touches `auto_merge.human_merge_paths` (and that the pin-only exception cannot admit) is never asked for that approval, because the human-merge-path rule refuses the merge after it: no decision is owed, so it routes to `090-ready-for-human-merge` under the human-merge-path reason once it is reviewed, green and soaked; a PR wearing the hive's own human-merge-path `hold` stays at 085 until the hold is lifted |
+| `merge-refused:review-required` (GitHub answered the merge with 405 "At least N approving review(s) is/are required by reviewers with write access"; on a base with a native merge queue it is GitHub refusing the enqueue with an `UNPROCESSABLE` error while its `reviewDecision` for the PR reads `REVIEW_REQUIRED` or `CHANGES_REQUESTED`, whatever words the refusal uses: the hive asks once per commit, does not enqueue that commit again while `reviewDecision` stays the same (it re-arms like the direct merge, after 30 minutes included), and enqueues on the first pass after the approval, see [native-merge-queue.md](/docs/hive/operations/automation-and-review/native-github-merge-queues#enqueues-github-does-not-accept)), `merge-refused:method-not-allowed` (405 "Merge commits / Squash merges / Rebase merges are not allowed on this repository") | human hand-off, **decision** cause, as above: lands at `085-needs-decision` when the head is otherwise clean, and the entry comment names the rule GitHub refused the merge on. A red check on the head does not outrank the refusal. A lane sends the merge (or the enqueue) only after its own CI gate passed on that head, and that gate stops on a red required check, so a check that is still red is one the lane does not gate on: it merges past it as soon as the person has done their part. The PR therefore stays at `085-needs-decision` under this reason instead of going to 070/071/072 with `check-failing:<check>`, which hid the request for the person's step behind a repair stage, and the entry comment's head digest still names the red check (`2/3 checks green, red: e2e`) so the person asked to act sees it. This holds on every lane and for every red check on the head, whether it is the pull request's own, red on the base branch too, or covered by a shared-CI incident. A red fork-guard check beside the refusal keeps its own `fork-guard:<checks>` ask, since the maintainer approving the merge is the person who can run it. The same holds for `native-merge-queue-method` (the hive elected a merge commit to keep a PR's mixed authorship and the queue's merge method is not `MERGE`, so the hive does not enqueue it; see [native-merge-queue.md](/docs/hive/operations/automation-and-review/native-github-merge-queues)). A merge conflict, a missing DCO sign-off, a `changes_requested` verdict or a person's change request on the head still sends the PR back to its author first (the evidence table below). One limit: the lane's gate is only as exact as the required set it read. Where the hive could not read the base's required checks, or gated on the configured `auto_merge.required_checks` list in their place, a check GitHub requires may be red past the gate, and GitHub's refusal may then still be named `merge-refused:review-required`: on the merge-queue path any `UNPROCESSABLE` refusal while `reviewDecision` reads `REVIEW_REQUIRED` or `CHANGES_REQUESTED` is, and on the direct path the review wording can match a 405 that also names a failing check. The comment still names the red check in its head digest, and GitHub keeps refusing the merge for it after the approval. Every sweep (self-authored, trusted-author, queued, contributor lane) logs these as skips, not `merge-failed` errors, and stops calling merge: a review refusal is remembered per PR head and re-armed when the head moves, when GitHub's `mergeable_state` for the PR changes (an approving review turns `blocked` into `clean`), or after 30 minutes; a method refusal is remembered per repository and method for 30 minutes. The hive never switches the merge method on its own (a forward merge or a `merge-method/merge` PR must not be squashed), so `method-not-allowed` is a manual-merge park. Any other 405, 409 or 422 is still `merge-failed` When a person's change request still stands on the PR (their latest review is `CHANGES_REQUESTED`, on any head, and it was neither dismissed nor followed by their approval), the `review-required` comment does not ask for an approval over it. It names each reviewer, the commit they reviewed and a compare link to what the hive pushed since, and asks them to re-review, or a maintainer to dismiss the review. GitHub keeps such a review standing across pushes ([projectbluefin/utah-packages#633](https://github.com/projectbluefin/utah-packages/pull/633)). A 405 "Pull Request has merge conflicts" is reported as `conflicting` (070), not `merge-failed`, and the self-authored sweep re-reads `mergeable_state` right before the merge call and skips a head GitHub now calls `dirty`, so it does not call merge on a conflicting PR. |
+| `native-merge-queue-rejected-repeatedly` (GitHub's merge queue removed the hive's own entry for the same head with `failed_checks` more than once on the same base tip, so its 30-minute retry is spent; see [native-merge-queue.md](/docs/hive/operations/automation-and-review/native-github-merge-queues#current-base-gate)) | human hand-off, **decision** cause: `085-needs-decision`, and the entry comment links the repository's merge-group runs. The hive retries the same head on its own 2 hours after the second failure and then every 6 hours; a retry that passes merges, one that fails returns here on the next pass. The row's **Retry now (the cause is fixed)**, or a `/hive decision approve` comment, after the failure re-queues it on the next pass (a plain approving review on GitHub does not); Give direction and Let hive decide are off on that row. A new head retries at once; a base that moves past the head takes the update-branch path where the lane has one. |
+| `merge-refused:required-check-failing:<check>` (GitHub refused the native merge-queue enqueue in words that name a required check failing on the head, `Pull request has failing required statuses` or `Required status check "<check>" is failing`, although the hive's own CI gate had passed the head; the bare `merge-refused:required-check-failing` when GitHub named no check; see [native-merge-queue.md](/docs/hive/operations/automation-and-review/native-github-merge-queues#enqueues-github-does-not-accept)) | human hand-off, **decision** cause: `085-needs-decision`, not `100-merge-queue`. The hive's GitHub App cannot re-run a check, so the entry comment names the check, links the PR's checks and asks a person to re-run it or push a fix. The hive does not enqueue that commit again until the commit changes, GitHub's `mergeable_state` or `reviewDecision` for the PR changes, the hive's own CI read of the commit shows that check itself red or running (it failed there too, or a re-run started; another check that is not green does not count, and a refusal that names no check waits for the other triggers), or 30 minutes have passed. The dashboard's 085 question says the same and leaves Approve off, since approving does not re-run the check. Before, the refusal had no name: it backed off at `100-merge-queue` for up to an hour at a time, and the Overview card read "merges on its own" while nothing would clear it without a person (a fork PR whose required check failed was retried hourly for 13 hours). |
+| `unresolved-review-threads` (GitHub refused the merge, or the native merge-queue enqueue, with "All comments must be resolved" or "A conversation must be resolved before this pull request can be merged.": the base requires conversation resolution and at least one open thread is not one the hive resolves itself — a person's or another bot's thread, a hive thread someone has replied in (the pull request author's own reply stops counting once the commented lines change or the hive's review approves a newer head after it), or a hive finding not marked non-blocking, outdated or not — or GitHub refused three times on the head with nothing visible to resolve; with `review.severity.block_at: P3` no hive finding is non-blocking, so every such refusal parks here) | human hand-off, **decision** cause, as above: lands at `085-needs-decision` when the head is otherwise clean. The entry comment names the rule and which kinds of thread the hive leaves for a person; it does not list the threads. A red check on the head does not outrank this refusal either, for the reason given for `merge-refused:review-required` above: the PR stays at `085-needs-decision` and the red check is named in the entry comment's head digest. When every open thread is the hive's own and marked non-blocking, the lane resolves them instead and reports `review-threads-resolved` (`100-merge-queue`), and the next pass merges or enqueues the same head; when nothing explains the refusal (the thread read failed, a thread was resolved meanwhile, the resolve calls failed) it reports `review-threads-pending` (`100-merge-queue`) and asks again after 5 minutes, parking here after three such refusals. See [The hive's own review threads](/docs/hive/operations/automation-and-review/review-bot-threads#the-hives-own-review-threads) for which merge paths do this. A park is remembered per PR head: the lane does not call GitHub again for it until the head moves or 30 minutes have passed, and after a park expires one more unexplained refusal parks it again at once (no fresh retries). `review-threads-pending` is not a ready merge-train front: the train merges the PRs behind it while it waits. The enqueue refusal used to be logged as "effect outcome uncertain, reconciliation required" and retried on every sweep (projectbluefin/gutenprint-printer-app#254, projectbluefin/ps-printer-app#221) |
 | `unresolved-review-threads` (GitHub refused the merge, or the native merge-queue enqueue, with "All comments must be resolved": the base requires conversation resolution and at least one open thread is not one the hive resolves itself - a person's or another bot's thread, a hive thread someone has replied in, or a hive finding not marked non-blocking, outdated or not - or GitHub refused three times on the head with nothing visible to resolve; with `review.severity.block_at: P3` no hive finding is non-blocking, so every such refusal parks here) | human hand-off, **decision** cause, as above: lands at `085-needs-decision` when the head is otherwise clean. The entry comment names the rule and which kinds of thread the hive leaves for a person; it does not list the threads. When every open thread is the hive's own and marked non-blocking, the lane resolves them instead and reports `review-threads-resolved` (`100-merge-queue`), and the next pass merges or enqueues the same head; when nothing explains the refusal (the thread read failed, a thread was resolved meanwhile, the resolve calls failed) it reports `review-threads-pending` (`100-merge-queue`) and asks again after 5 minutes, parking here after three such refusals. See [The hive's own review threads](/docs/hive/operations/automation-and-review/review-bot-threads#the-hives-own-review-threads) for which merge paths do this. A park is remembered per PR head: the lane does not call GitHub again for it until the head moves or 30 minutes have passed, and after a park expires one more unexplained refusal parks it again at once (no fresh retries). `review-threads-pending` is not a ready merge-train front: the train merges the PRs behind it while it waits. The enqueue refusal used to be logged as "effect outcome uncertain, reconciliation required" and retried on every sweep (projectbluefin/gutenprint-printer-app#254, projectbluefin/ps-printer-app#221) |
 | `contributor-lane:no-claim` / `claim-*` / `author-association` / `no-linked-issue`, `untrusted-author-role`, `author-permission-missing` | human hand-off, **trust** cause → routed by the head's evidence (below); lands at `090-ready-for-human-merge` when the head is otherwise clean |
-| hand-offs (`not-app-authored`, `trusted-bot-lane`, `trusted-author:app-authored`, `contributor-lane:app-authored`), transient fetch errors | no opinion — the owning lane decides; nothing is written. An App-authored PR is handed off by the trusted-author and contributor-lane tiers under their own reason; the self-authored lane owns it, and its `review-gate:no-review-bundle` is the stage's reason while the swarm has not reviewed the head ([#14482](https://github.com/hivecommons/hive/issues/14482)) |
+| hand-offs (`not-app-authored`, `trusted-bot-lane`, `trusted-author:app-authored`, `contributor-lane:app-authored`), transient fetch errors, `base-refresh:merge-guard` (the lane skipped the PR because a merge to its destination was in flight; no opinion even though the lane reports it as an error, so it never reads as 080 over a standing 085, [utah-packages#917](https://github.com/projectbluefin/utah-packages/pull/917)), `mergeable-unknown` (GitHub has not computed the merge yet, so the contributor lane stopped before admission, review or CI; no other lane's weak opinion, such as the trusted-author lane's `untrusted-author-role`, stands in for it either, so a 090, 072 or 095 never drops to 080 or 090 for the pass, [utah-packages#1222](https://github.com/projectbluefin/utah-packages/pull/1222)) | no opinion — the owning lane decides; nothing is written. An App-authored PR is handed off by the trusted-author and contributor-lane tiers under their own reason; the self-authored lane owns it, and its `review-gate:no-review-bundle` is the stage's reason while the swarm has not reviewed the head ([#14482](https://github.com/hivecommons/hive/issues/14482)) |
+
+**The human-merge-path label is not a gate on the fixer.** A PR the human-merge-path rule labelled `needs-owner-merge` reaches the stage as `human-merge-required` (the lanes skip it as an `auto_merge.human_merge_labels` label). When the hive put the label on (the App applied it last and its human-merge-path notice is on the PR), the route reads it as `human-merge-path`, a person's merge, not as a breaking change; a label a person added keeps the breaking-change wording. Either way the PR is not held: a red head goes to the fixing stage like any other, and a trusted maintainer's *changes requested* review on the head (or on the head the App only merged the base into) makes the lane reason `human-changes-requested`, so the fixer is kicked. Only the merge waits for a person.
+
+**Whose check run it is.** GitHub lists check runs per commit, and two PRs can share a head (a maintainer's in-repo copy of a fork PR). When a PR is evaluated, a red check run another PR produced on that head does not count against it. A run whose `pull_requests` names other PRs but not this one is dropped, and so is a run naming no PR (how GitHub reports a fork PR's runs) that ran for a different head: the Actions workflow run behind its check suite names the head repository and branch, so an in-repo copy pushed under the fork's branch name is still told apart; a suite from another app, with no workflow run, is judged on its head branch. projectbluefin/utah-packages#890 went to 072 for "Failing checks: Canary" on the fork PR #878's Canary run at the same SHA, before #890's own Canary had started. A lookup that fails keeps the run. For a check the base requires, a run of the same check, from the same app on the same commit, from a suite that ran for another branch does not outrank the PR's own run either, whatever its state: once a run is known to be the PR's (it names the PR, or its suite ran for the PR's head), the other branch's run of that check is dropped, since GitHub judges a required check on the PR's own run. A check the base does not require keeps every run, so a maintainer's run of a fork-guarded check dispatched on another branch still clears the guard. A passing run dispatched on another branch at the same commit used to hide the PR's own failed run, so the hive enqueued a head GitHub refused for that failure. With no run known to be the PR's, the other branch's run counts as before, and a suite that cannot be read keeps its run.
 
 When several lanes see the same PR the self-authored lane outranks the
 trusted-author lane, which outranks the contributor lane; the trusted-author
@@ -408,6 +526,16 @@ queued sweep), so one pass can drain a maintainer PR's trusted-author
 observation and the next hold only the contributor lane's `no-claim`; an
 incomplete pass is treated as no opinion rather than written as 090 and
 flipped back a minute later.
+
+The same holds for an owned opinion. The tracker remembers which lane set a
+PR's stage and for which head. When that lane outranks the lane deciding now,
+did not report this pass, and last reported on the same head within 30
+minutes, the lower lane's different stage is not written: the self-authored
+lane runs only in the engine's ticker, so a trusted-bot fork PR it put at
+`070-fixing` otherwise went to `072-returned-to-contributor` on every queued
+sweep and back on the next tick (projectbluefin/utah-packages#878). A new
+head, a closed or merged PR, or the owning lane staying away past 30 minutes
+lets the other lane's stage through.
 
 A maintainer's own PR is therefore not a 090 case at all: with
 `auto_merge.trusted_authors` on (the hive's default spoke config —
@@ -433,18 +561,36 @@ conflict reason and the contributor lane's soak — and
 
 | Evidence | Stage |
 |---|---|
-| verdict changes_requested at the head, any red gating check, DCO sign-off missing, merge conflict (`conflicting` / `needs-rebase`) | `071-needs-author` (`author/human`) / `072-returned-to-contributor` (`author/clanker`); `070-fixing` when self-authored or `author/hive`. The 072 nudge lists every reason. Moving 085/090 → 071/072 is not a regression |
-| no verdict for this head yet, or nothing has reported on the head (just pushed) and the verdict is not already `requires_human` | `050-review-pending` — never 090 without a current-head approve |
+| verdict changes_requested at the head, any red gating check (except when the lane's reason is a merge or enqueue refused for a person's step: `merge-refused:review-required`, `merge-refused:method-not-allowed`, `unresolved-review-threads` or `native-merge-queue-method`. The lane's own CI gate passed before it reached that merge step, so the red check does not outrank the refusal: the PR stays at `085-needs-decision` and the check is named in the entry comment's head digest), DCO sign-off missing, merge conflict (`conflicting` / `needs-rebase`, or a sentinel- or hold-gated head GitHub reports `dirty`) | `071-needs-author` (`author/human`) / `072-returned-to-contributor` (`author/clanker`); `070-fixing` when self-authored or `author/hive`. The 072 nudge lists every reason. Moving 085/090 → 071/072 is not a regression |
+| after the rows above, in the stage pass: the swarm's verdict changes_requested/reject at the head of a PR another bot opened (a `review.bot_authors` login that is not this hive's App, with no agent attribution and no adoption), and no person's change request on that head | `085-needs-decision`, reason `bot-author:finding`. The bot rewrites its branch and cannot act on a review, and the fixer never pushes to it, so the PR does not wait at 071 on an author that never answers. The once-per-head decision comment (write-back gated as `needs_decision_comment`) names the finding and the options: fix it on the base branch so the bot's next run brings it in, merge it as is by hand, or close it. The tracker disables *Give direction* on it |
+| after the rows above, in the stage pass: another bot's PR (a dependency bot's branch, a login `review.bot_authors` names exactly (its `*[bot]` pattern does not count, so a contributor agent posting as an App is not taken for a bot) or an `auto_merge.trusted_bot_authors` login; not this hive's App or agents, not a contributor agent, not adopted) that a lane handed to a person because only a person merges it (`human-merge-required`, for example `needs-owner-merge`, or a manual-merge lane rule no trusted merger's approval releases: an owner-approval human-merge path or a workflow-path fence an approval releases is not one, since after that approval the lane merges past a red optional check itself), which the human route sent to its fixing stage only for red checks (reason `check-failing:<check>`), where every red check concluded `failure` or `timed_out`, the base branch's required set is known and not empty and holds none of them, nothing is still running and no required check is missing, and there is no gate (hold, `blocked`, sentinel alert), conflict, refused merge, fork guard, `changes_requested` or `requires_human` verdict, decision question or person's change request on the head | `085-needs-decision`, reason `bot-author:optional-red:<check>` (the first red check). This PR needs a person to merge it, the merge-request relay refuses a PR with any failed check, and the hive never pushes to a branch another bot regenerates, so 070 "the hive fixing this head" (the self-authored lane sweeps trusted bots) or 071 left it with nobody on it and out of the person's inbox whenever the check went red ([projectbluefin/dakota-iso#417](https://github.com/projectbluefin/dakota-iso/pull/417)). The once-per-head decision comment (write-back gated as `needs_decision_comment`) names the check and the options: merge it by hand if the failure is acceptable, re-run or fix the check (on the base branch, so the bot's next run brings it in), or close or hold it. Once parked, the park stands on that head (no 060 and back) while the checks re-run or the check digest or the required set cannot be read; only positive evidence ends it: a green head, a new head, a red required check, a required check reported missing, a gate, a reviewer verdict or question, a person's change request, or a lane reason other than a person's merge. The comment is built from the reason alone, so it is never edited while the park is kept. The tracker disables *Give direction* and *Approve* on it. A red required check keeps its 070 / 071 row, and a bot's PR the lanes merge on their own past a red optional check (no human-merge rule; reason `optional-check-failing:<check>`) is never held here |
+| no verdict for this head yet, or nothing has reported on the head (just pushed) and the verdict is neither `requires_human` nor approve | `050-review-pending` — never 090 without a current-head approve |
 | verdict `requires_human` at the head (even on a fresh head nothing has reported on yet, [#13115](https://github.com/hivecommons/hive/issues/13115)), no reviewer configured, or a non-trust human-only lane rule | `085-needs-decision` + one entry comment naming the decision ("Needs a decision, not a merge: the reviewer asked for a human decision.") |
-| everything above clean but a sentinel alert or hold-class label on the PR | `090-ready-for-human-merge`, held ([#17327](https://github.com/hivecommons/hive/issues/17327)): the entry comment carries the evidence and adds "Held: a sentinel alert is open on this PR. The hive never merges this head while the gate stands." The gate never changes the stage; it only stops the merge |
-| checks still running / unreadable, or the lane's soak not yet elapsed | `060-reviewed` (not 095: that stage means the lane has *admitted* the head, which a trust-blocked PR never is) |
-| everything above clean and only trust in the way | `090-ready-for-human-merge` + one entry comment: "Ready for a human merge: verdict approved @abc1234, 55/55 checks green, DCO yes, soak 1h0m0s elapsed. Blocked only by `role/newcomer` (below require_tiers)." |
+| a head GitHub reports `dirty` that nothing above sent back (gated or not) | the author's fixing stage for the conflict (070 / 071 / 072), never 060 or 090: neither the hive nor a person's merge click can land it |
+| everything above clean but a hold-class label on the PR, except `ready-for-review` | `085-needs-decision`: a person must lift the hold before the PR is ready for human merge. The hive's `ready-for-review` hand-off label alone does not prevent 090. |
+| everything above clean but a sentinel alert on the PR | `090-ready-for-human-merge`, held: the entry comment names the sentinel gate, which still stops the merge. |
+| checks still running / unreadable, a required check (branch protection or ruleset) with nothing reported on the head (a PR opened with `GITHUB_TOKEN` triggers no workflow; projectbluefin/utah#1074), an approved head nothing has reported on yet (just pushed, or a first-time contributor's workflow runs waiting for a maintainer's "Approve and run"), or the lane's soak not yet elapsed | `060-reviewed` (not 095: that stage means the lane has *admitted* the head, which a trust-blocked PR never is) |
+| everything above clean and only trust in the way | `090-ready-for-human-merge` + one entry comment: "Ready for a human merge: verdict approved @abc1234, 55/55 checks green, DCO yes, soak 1h0m0s elapsed. Blocked only by `role/newcomer` (below require_tiers)." When GitHub reports the head behind a base that requires up-to-date branches, the stage is still 090, but the comment adds "behind `main`" to the digest, says "Blocked by" instead of "Blocked only by", and says GitHub will not merge the head until `main` is merged into it ([projectbluefin/common#1619](https://github.com/projectbluefin/common/issues/1619)) |
+| everything above clean and a person merges for another reason: the repo's hive auto-merge is off, the repo refuses the merge method, branch protection wants a review the hive cannot give, the App lacks the merge permission, a reviewer deferred | `090-ready-for-human-merge` + one entry comment that states that reason in the same words the dashboard's gate cell uses (`prstage.HumanMergeReasonWords`), e.g. "Auto-merge is off for this repo, so a person merges.", instead of "Blocked only by `role/…`" ([projectbluefin/website#1036](https://github.com/projectbluefin/website/pull/1036)) |
 
 The entry comments are posted once per stage visit (a flip 085 ↔ 090 is a
 new visit) and never as a GitHub review: the hive does not approve on a
-maintainer's behalf, so prow/tide see nothing until a person acts. The
+maintainer's behalf, so prow/tide see nothing until a person acts. The 090
+comment's closing line asks for `/lgtm` `/approve` only when the PR wears
+one of Prow's plugin labels (`approved`, `size/*`, `do-not-merge/*`,
+`ok-to-test`, `needs-ok-to-test`, `tide/*`); otherwise it asks the person to
+approve and merge it on GitHub, since nothing in that repository answers
+`/lgtm` ([projectbluefin/actions#757](https://github.com/projectbluefin/actions/pull/757)). The
 check digest costs two REST calls per head and is cached 10 minutes; it is
 read only for human-routed PRs.
+
+The 085 comment always names a cause. A PR the stage pass holds at 085 on
+the same head, after the lane's own route came back without a decision, is
+re-parked with the reviewer's `requires_human` verdict, finding and question
+from the stage pass's verdict read. A route that still reaches 085 with no
+reason renders "Needs a decision, not a merge: the reviewer asked for a human
+decision." and the hive logs a warning naming the PR, head and lane reason
+([projectbluefin/fsdk-containers#553](https://github.com/projectbluefin/fsdk-containers/pull/553)).
 
 ### `role/*` — would the hive auto-merge this?
 
@@ -473,6 +619,9 @@ not configurable.
 
 One per PR, written by the stage pass from the PR's **commits** — not copied
 from any CI context or bot label ([#12542](https://github.com/hivecommons/hive/issues/12542)).
+On Forgejo the stage pass does not read commits; there the Forgejo queue pass
+is the only writer of `dco`, applying it with the automerge label after an
+approving verdict (see [forge-app-setup](https://github.com/hivecommons/hive/blob/v6/src/docs/forge-app-setup.md)).
 On each new head the pass reads the PR's commits once (cached per head in
 the stage store) and counts the non-merge commits without a `Signed-off-by:`
 trailer:
@@ -510,8 +659,9 @@ it (see [Sandbox isolation](/docs/hive/security/sandbox-isolation)).
 On a **person's PR** (GitHub author not the hive App and not a bot) an agent
 pushes no commit of its own and never re-signs the person's commits, unless the
 PR carries `merge-method/merge`. The squash lands every commit under the PR
-author, and the attribution check counts no `Co-authored-by`, so an agent's
-self-signed follow-up (a test fix or refreshed citations after a rebase, a
+author, and the attribution check accepts only a human sign-off represented in
+the squash (see [sign-off and authorship on multi-author and agent PRs](/docs/hive/dco-multi-author-signoff)),
+so an agent's self-signed follow-up (a test fix or refreshed citations after a rebase, a
 coverage fix) fails it just like a re-signed commit
 ([#19110](https://github.com/hivecommons/hive/pull/19110),
 [#19102](https://github.com/hivecommons/hive/pull/19102),
@@ -524,11 +674,10 @@ re-engagement kick states it for any author. The rule is prompt-level for
 agents that push outside the sandbox push broker, which only sees sandboxed
 kicks.
 
-The labels are written on every managed repo; the **072 routing is per
-repo**. It applies only where the repo actually enforces DCO — detected when
-a `dco` / `DCO` context is in the branch's required checks or reported on
-the PR head (the DCO GitHub App, Prow's plugin) during the lane's CI walk,
-no extra API call — or where `governor.labels.stage.dco.required` says so:
+For the stage pass itself, early DCO routing is per repo. It applies when a
+`dco` / `DCO` context is in the branch's required checks or reported on the
+PR head (the DCO GitHub App, Prow's plugin), or when
+`governor.labels.stage.dco.required` says so:
 
 ```yaml
 governor:
@@ -540,8 +689,30 @@ governor:
           acme/playground: false
 ```
 
-On an ungated repo an unsigned head keeps the lane's stage, carries `no-dco`
-as information only, and the nudge does not ask for a rebase.
+The automatic merge lanes apply the same per-repo rule before merging a
+non-Hive PR: on a repo that requires DCO (the `dco.required` override above,
+else a `dco` / `DCO` context seen by the head's CI walk), a `no-dco` label
+or a non-merge commit without a `Signed-off-by:` matching its own author
+refuses the PR with `contributor-lane:no_dco`. A head the lane has not
+walked CI for is treated as required. The author gets the corresponding 071
+or 072 stage; at 072 the nudge asks for sign-off. A `dco` label or approval
+does not override this guard. On a repo without a DCO requirement the
+`no-dco` label is informational and does not hold the merge
+([#24229](https://github.com/hivecommons/hive/issues/24229)). A `[bot]`
+author (Renovate, Dependabot, a trusted bot) is exempt, matching the squash
+attribution policy: a bot cannot sign a DCO trailer and its squash stays
+bot-authored, so the stage reconciler's own `no-dco` label does not stop it.
+
+A PR that references or closes an open, same-repo issue labeled `blocked`
+or held also stays out of automatic merge. The reason names the issue and
+label. A PR approval can release `needs-human` or a decision park on the
+issue, but does not lift a hold.
+
+Independently, Hive rebuilds squash bodies to preserve branch
+`Signed-off-by` trailers ([#18203](https://github.com/hivecommons/hive/issues/18203)).
+The squash writer refuses a squash with no sign-off (`squash-unsigned`) where
+the repo requires DCO or the head's checks cannot be read. This also applies
+to the merge relay (`MergePR`).
 
 Prow's `dco-signoff: yes` / `dco-signoff: no` (the Prow `dco` plugin's
 hard-coded names, also written by the repo's DCO workflow) are **foreign**:
@@ -553,6 +724,11 @@ disabled in `plugins.yaml`. Readers (`stagelabels.DCOFromLabels`, used by
 the merge-eligible export) honour the Prow pair when neither hive label is
 present. GitHub cannot colour one label name two ways, which is why the red
 case is `no-dco` rather than a red `dco`.
+
+On a person's PR the write-back gate holds the stage and role labels until
+the author opts in, but the DCO pair is exempt: it is a factual
+commit-check verdict, so `dco` / `no-dco` is published even when the rest of
+the plan is held back ([#22842](https://github.com/hivecommons/hive/issues/22842)).
 
 
 ### `author/*` — who wrote this PR?
@@ -619,7 +795,7 @@ the label, and with it the tracker word and whether the hive has anyone to
 
 | Kind | Stage | Tracker word | Contributor nudge (`<!-- hive:contributor-nudge -->` + relay interrupt) | Offline adoption (074) |
 |---|---|---|---|---|
-| `author/human` | `stage/071-needs-author` | Needs author | no — plain wait on the person; they push or comment (a `role/trusted` human still gets one `<!-- hive:human-071-note head=… -->` comment per head naming the reason, always on and not gated on `ContributorNudge`, [#13636](https://github.com/hivecommons/hive/issues/13636)) | no |
+| `author/human` | `stage/071-needs-author` | Needs author | no — plain wait on the person; they push or comment (a `role/trusted` human still gets one `<!-- hive:human-071-note head=… -->` comment per head naming the reason, always on and not gated on `ContributorNudge`, [#13636](https://github.com/hivecommons/hive/issues/13636); once the PR leaves 071 the note is retired: the quiet-mode `human-071-note` status-card section is dropped and a standalone note is edited to say it is superseded; a later return to 071 posts the note again, @-mentioning the author only for a new head or a new cause; a reviewer's `requires_human` question on a person's own PR is not a 071: it is the maintainer's decision at `stage/085-needs-decision`, whoever pushed the PR, and the trusted-author lane's "will still merge" wording rides that 085 comment, [#20750](https://github.com/hivecommons/hive/issues/20750)) | no |
 | `author/clanker` | `stage/072-returned-to-contributor` | Returned to contributor | yes — the contributor's clanker is poked to fix its own PR | yes — after the grace, the hive adopts |
 | `author/hive` (and any self-authored PR) | `stage/070-fixing` | Fixing | n/a — the hive's own lanes rework the head | n/a |
 
@@ -627,11 +803,47 @@ The split also covers a head whose commits GitHub links to the hive App while
 the PR author is someone else — a hive follow-up commit on the branch, or a
 contributor who committed from inside a hive pod with the App's noreply
 address (hivecommons/pluk#315 and the other OWNERS PRs of 2026-10-20). The
-required "Sign-off survives the squash" check is red there, and no hive push
+hive will not squash-merge such a head. On a repository that runs
+`.github/workflows/dco-squash-attribution.yml`, the "Sign-off survives the
+squash" check is red there too. The hive's notes name that check only when
+the head's required or reported checks include it, because most managed
+repositories do not carry the workflow. No hive push
 lands on a non-App-authored branch (`review.fix_human_prs` does not authorize
-one and the hive must not forge the author's `Signed-off-by`), so the PR
-goes back to its author by kind under `hive-signoff-attribution`: `071` for
-a human, `072` for a contributor agent — never `070`, where nothing can act. The human
+one and the hive must not forge the author's `Signed-off-by`). Who put
+those commits there decides the route. When the hive did — the
+contributor's own self-signed commits sit beside the App-signed ones (mixed
+authorship), or the hive recorded pushing the head — the contributor has
+nothing to fix, so the PR parks at `085` under `hive-signoff-attribution`
+for a maintainer, with one `<!-- hive:maintainer-signoff-attribution
+head=… -->` note per head naming what clears it (approve the head, merge
+with a merge commit, or lift `auto_merge.squash_only`) and no contributor
+nudge (projectbluefin/testsuite#991). In a repository listed in
+`auto_merge.squash_only` a merge commit is not a route. The note for the
+squash-only refusal itself (every commit self-signed, so only the policy
+stood in the way) offers lifting squash-only or re-authoring the hive's
+commits. Every other refusal (unsigned commits, a hive-only head, role, a
+manual-merge rule, suppressed labels), in the 085 note and the
+adoption-stalled note alike, keeps its own question but names the routes
+that repo has: accept the squash and squash by hand with a message that keeps
+each commit's `Signed-off-by` line (edited in the web UI, or passed with
+`gh pr merge N --squash --body-file`; GitHub's default squash message and a
+merge queue's squash can drop them), once the `Sign-off survives the squash`
+check passes or an admin bypasses it where that check runs; re-author the
+hive's commits under a maintainer's own sign-off and push a new head; or lift
+squash-only, which also needs merge commits allowed on GitHub (repo settings
+and branch ruleset). A hive-only head leads with re-authoring, since its
+squash carries no sign-off from the PR author and fails DCO
+(projectbluefin/bluefin-bling#200). Outside squash-only repos, when the lane
+never merges the head unattended, approved or not — tests removed, a human-merge path, or a
+`workflow-path` fence the owner's approval cannot release (toggle off, or
+the App lacks `workflows: write`) — the note, and the adoption-stalled note
+that carries the same ask, offer only the by-hand merge with a merge commit
+and name the rule; an open sentinel alert is named as a label a maintainer
+must clear first (projectbluefin/testsuite#1037). Only a head made solely of App-signed
+commits the hive never pushed — a person's own commit made with the App's
+identity — goes back to its author by kind under
+`hive-signoff-attribution`: `071` for a human, `072` for a contributor agent — never
+`070`, where nothing can act. The human
 gets one comment per PR (`<!-- hive:signoff-attribution -->`) with
 the exact fix (`git commit --amend --reset-author -s && git push
 --force-with-lease`, or the `git rebase --exec` form for several commits);
@@ -642,8 +854,8 @@ the contributor agent's regular 072 nudge carries the same ask. An adoption cann
 fix it by rewriting (the hive may not touch the contributor's authorship,
 and a supersede would carry the same head), and the hive's own in-place fix
 commits create exactly this shape — a contributor commit beside a commit
-signed as the App (hivecommons/hive#13777). So on a **`role/trusted`** PR
-whose head mixes the contributor's commits with App-linked ones, every
+signed as the App (hivecommons/hive#13777). So on a **`role/trusted`** PR,
+or any PR whose current head a trusted merger approved, whose head mixes the contributor's commits with App-linked ones, every
 commit self-signed and the repo not in `auto_merge.squash_only`, the lane
 elects a **merge commit** instead of parking the PR: it puts the hive-owned
 `merge-method/merge` label on the PR, posts one
@@ -684,7 +896,10 @@ App's `Signed-off-by`, no human commit rewritten. If the merge is clean the
 PR waits for CI on the new head (`check-pending`); if git hits a real
 conflict nothing is pushed and the author gets one
 `<!-- hive:merge-forward-conflict head=… -->` comment naming the files both
-sides changed, and the PR stays at 071. Fork heads are never written (the
+sides changed, and the PR stays at 071. If GitHub refuses the merge because
+the base changed `.github/workflows/` and the App lacks the workflows
+permission, the PR goes to 085 as `workflow-permission` for that head, not
+071. Fork heads are never written (the
 071 note still explains the conflict). `behind` keeps using GitHub
 update-branch. Default off.
 
@@ -728,6 +943,29 @@ the open-issue snapshot instead — and then:
   "delivered" comment is posted until the close succeeds.
 - **No children** → nothing changes.
 
+The same relation keeps a parent from being handed out or marked done while
+a child is open. The contributor offer path withholds it as a `tracker`
+(detail `has N open sub-issues`), on the assignment path and in the queue
+alike, whether the children are native sub-issues a maintainer linked by
+hand or ones the hive split. The PR-claim label sync does not give the
+parent `hive/likely-done` for a merged PR that claims it, and takes off one
+it carries. A merged PR that names the parent with a closing keyword does
+not close it either, by either path that used to: close-on-merge posts no
+`Fixed by` or awaiting-confirmation comment, adds no `hive/likely-done` and
+does not close while a sub-issue is open (result `skipped`, reason
+`open_sub_issues`, read from the sub-issue summary on the issue payload it
+already fetches), and this sweep's own merged-PR close (the
+`<!-- hive:closed-by-merged-pr pr=N -->` comment and the close described
+for 030) is skipped for it, so the parent drops its merged claim and waits
+at its unclaimed stage, never stalled; that move (040 or 030 to 010,
+`…; waiting on N open child issue(s)`) is recorded as progress, not as a
+regression, and gets no regression note. A contributor's "already done"
+verdict on it records no claim,
+applies no `hive/likely-done` or already-done label, posts no comment and
+closes nothing: the parent closes through the sweep above, when its children
+have. A webhook re-read of the parent keeps the sub-issue count on its row,
+so the relation holds between enumerations too.
+
 Reopen the parent if something it asked for is still missing. A parent a
 person reopens after a hive auto-close is **never auto-closed again**
 ([#18869](https://github.com/hivecommons/hive/issues/18869)): once every
@@ -748,6 +986,41 @@ Per repo, `repos.<repo>.parent_autoclose` chooses the policy:
 | `epics_too` | also close `epic`/`hold`-labelled parents |
 | `trackers_too` | `epics_too`, and also close tracker/umbrella issues that have no sub-issue children once everything they reference is finished (below) |
 | `false` | never auto-close a parent in this repo |
+
+Under every value, a parent labelled `hive/partially-addressed`, `proposal`,
+`kind/proposal`, `rfc` or `kind/design` is never auto-closed by its children
+([#22998](https://github.com/hivecommons/hive/issues/22998)), because such an
+umbrella's children may cover only part of it. The exception is a
+Spek-published RFC, whose body carries the `<!-- spek:publish ... -->` marker
+with no `task=`: its children are the whole plan, so it closes as completed
+with its last child even when it wears an RFC or proposal label, and it needs
+no `epic` label to stay unclaimed meanwhile
+([#23569](https://github.com/hivecommons/hive/issues/23569)). The sweep reads
+the marker from the enumeration whichever list the RFC came in, including a
+work-detail row that carries no body
+([#23709](https://github.com/hivecommons/hive/issues/23709)). When the RFC
+carries a plan (`<!-- spek:plan ... -->`), it also waits until every planned
+task has a filed sub-issue carrying that task's Spek child marker: closed
+children alone, or an unrelated sub-issue in a missing task's place, do not
+close it while a task is still unfiled
+([#23693](https://github.com/hivecommons/hive/issues/23693)). A child closed
+as not planned counts as closed, as for any parent. `hive/partially-addressed`,
+`epic` and `hold` keep such an RFC open as they would any parent.
+
+**Checklist boxes tick as children complete.** When a tracked parent (a
+decomposed parent or a Spek RFC) lists its children as a task list
+(`- [ ] #N title` or `- [ ] owner/repo#N title`), the sweep ticks a child's box
+once that child closes as completed
+([#23562](https://github.com/hivecommons/hive/issues/23562)). Only lines whose
+leading reference is one of the parent's own children change, and only from
+`[ ]` to `[x]`; other boxes (requirements, acceptance criteria, fenced
+examples) are never touched, and nothing is ever unticked. A child closed as
+not planned or as a duplicate stays unticked. The hive records each child it
+ticked in a hidden `<!-- hive:checklist-ticked ... -->` marker in the body, so
+a box a person unticks afterwards stays unticked. The edit is the
+`parent_issue_edit` write-back kind. Ticked boxes never close a parent on
+their own: the task-list sweep leaves an issue with an open sub-issue alone,
+and the parent closes through parent auto-close as above.
 
 ```yaml
 repos:
@@ -824,8 +1097,21 @@ does not bump itself.
   lands. Existing pending fix rows are replaced with the next bounded attempt
   (adopted PRs at once; any other hive-owned PR once the row is older than
   `review.pending_fix_ttl`, default 2h, with the head unchanged);
-  once the attempt cap is exhausted the PR is visibly parked for a human at
-  085 with reason `fix-attempts-exhausted`, not left silent.
+  once the attempt cap is exhausted (the dispatcher's `fix-attempts-exhausted`)
+  and no fix is running, the PR is visibly parked for a human at 085 with
+  reason `fixer-exhausted:<N>`, not left silent. For an adopted contributor
+  PR the head's verdict also becomes `requires_human` ("fix cycle cap
+  reached (6/6)"), so a maintainer's GitHub **Approve**, `/hive approve` or
+  `/hive decision approve` on that head releases it; the hive never
+  re-authors a contributor's PR. Its decision comment and tracker row lead
+  with Approve and offer no *Give direction*. At the cap the dispatcher
+  refuses further fixes, with two exceptions. A person's direction recorded
+  on that head after the newest fix was kicked (for example
+  `/hive decision <direction>`) earns exactly one more fix, spent by the
+  kick it allows (hivecommons/hive#23538). And when the attempt that spent
+  the cap closed its findings and the review of the head it pushed blocks
+  only on new findings that each name a concrete fix, the hive's own PR
+  earns one more fix limited to those findings (hivecommons/hive#23643).
 - **Cleared at once on any activity.** The next cycle that sees a new head,
   a new comment, a new review submission (an Approve / Request changes with
   only a body counts: the comment counters miss it) or a changed
@@ -882,7 +1168,14 @@ When a contributor-agent PR goes red the hive does not just relabel it (a human-
 1. `stage/072-returned-to-contributor` and ONE `<!-- hive:contributor-nudge
    reason=<slug> head=<sha> n=<1|2> mode=<comment|queued|spawn|preempt> -->`
    comment per PR and reason class @-mentioning the author with the failing
-   checks / review asks and "reply here or push a new head". A new head or a
+   checks / review asks and "reply here or push a new head". On a review-swarm
+   `changes_requested` the review asks list the verdict's findings
+   (`review finding: path:line title`), or the blocking reviewers' summaries
+   when it has none, and they do so on a PR a sentinel alert or a hold label
+   holds too (see [hive-merge.md](/docs/hive/operations/automation-and-review/hive-merge#stage-labels)). When the CI gate
+   names no check (a base branch with no required checks), the nudge lists
+   the checks that are red on the head instead of the gate's `check-failure`
+   token. A new head or a
    changed reason **edits** that comment in place (no notification) rather
    than posting another; re-nudged once more after
    `governor.labels.stage.contributor_nudge.renudge_interval` (default =
@@ -901,7 +1194,31 @@ When a contributor-agent PR goes red the hive does not just relabel it (a human-
    within `governor.labels.stage.contributor_nudge.ci_failure_cooldown`
    (default 6h) is folded into the comment too; after the cooldown it
    counts as a fresh nudge. The ledger lives in the stage-label store, so
-   a restart does not re-nudge.
+   a restart does not re-nudge. The CI gate's bare tokens (`check-failure`,
+   `status-error` and the like, emitted when the base's required-check set
+   is unknown) are the same class (hivecommons/hive#22886): a reason
+   flipping between `check-failure` and `check-failing:<name>` on one head
+   is a flap, not a new nudge and not a new `fix-pr` task.
+   A red head that is not the author's to fix is re-run instead of nudged:
+   when every red Actions run on it was cancelled (a runner shutdown,
+   hivecommons/hive#22622, at most twice per head), the hive's own scanner
+   triaged every failing check as transient (`hive-ci-transient`,
+   hivecommons/hive#22886, once per head, whatever the runs concluded), or
+   the PR is approved and otherwise ready and every red run on the head
+   concluded `cancelled` or GitHub's own `stale` (a cancelled required
+   check, caller `hive:cancelled_check_rerun`, once per head, never for a
+   `failure`/`timed_out` run or a held PR; the wait is recorded as
+   `check-cancelled:rerun`, which classifies as CI pending so the board
+   shows the PR progressing at 050/060 — hivecommons/forager#145), the
+   hub re-runs them through the Actions API — the failed jobs of a
+   `failure`, the whole workflow of a `cancelled` or `stale` run, which has
+   no failed job to re-run — and a nudge the head was due is held while
+   that re-run is in flight or the runner queue is saturated (the
+   approved-PR cause reaches no nudge: the PR waits at 050/060 as
+   `check-cancelled:rerun` instead). The re-run is a `ci_rerun` write-back
+   on the contributor's PR: where the gate refuses it (by default a
+   contributor PR needs the review opt-in label), or the head's budget is
+   spent, the nudge proceeds.
    One outcome per head (hivecommons/hive#18872): a head the hive adopts
    anyway gets **no** "back in your court" comment. When the author's relay
    is offline or not registered here (live presence is known), adoption is
@@ -911,7 +1228,10 @@ When a contributor-agent PR goes red the hive does not just relabel it (a human-
    *recorded* (the clock starts on it, the relay still receives its
    `fix-pr` task) and the adoption note is the author's one notification.
    An author whose relay is online keeps the nudge and the full online grace
-   (`contributor_grace_online`); a withheld nudge is posted as soon as the
+   (`contributor_grace_online`), unless the relay is push-held from the PR's
+   repository (hivecommons/hive#23927): it receives no `fix-pr` task there and
+   the PR is adopted on the sweep that nudges its head (reason
+   `contributor-push-held`). A withheld nudge is posted as soon as the
    adoption stops being certain (the relay reconnects, the adoption is held
    or blocked). The operator's "Let hive decide" ladder agrees: rung 5
    (`contributor-offline`, supersede now) only fires for an author who is not
@@ -981,7 +1301,7 @@ When a contributor-agent PR goes red the hive does not just relabel it (a human-
    maintainer's PR for an owner's decision instead — the stage record
    notes `author-is-maintainer`, the activity monitor row reads
    "waiting on @author (maintainer, offline 26h) — adopt?" and its menu
-   offers **Adopt**, which sets `adoption/supersede` (the owner-delegate's
+   offers **Adopt now**, which sets `adoption/supersede` (the owner-delegate's
    own request label) so the next sweep adopts as `contributor-offline`;
    `never` is the earlier hands-off rule (projectbluefin/utah-packages#619):
    never adopt, and release an existing adoption of a maintainer's head.
@@ -1033,6 +1353,85 @@ When a contributor-agent PR goes red the hive does not just relabel it (a human-
      2h); and, on a hub that reports no presence at all, the nudge-time
      graces (`contributor_grace_online` 2h / `contributor_grace_offline` 15m
      after a comment-only nudge);
+   A **fork** PR is adopted by any of these rules only when the hive can
+   finish it on the fork's own branch (`mode=in-place`: the contributor
+   allows maintainer edits and the base-sync touches no workflow file). A
+   fork PR the hive cannot push to waits with its author at `072` (the
+   nudge and its relay's queued `fix-pr` task). After the `072` dwell (24h)
+   since the nudge on that head, or at once while the author's relay is
+   away past the adoption clock, the hive takes it over onto
+   `hive/adopt-<n>` through its ordinary supersede path when every guard
+   holds: the fork allows maintainer edits, the PR's own diff publishes no
+   `.github/workflows/` change, a diff fence it trips (a test deletion) is
+   carried so the copy's merge stays a person's, and no sentinel alert,
+   hold (a `hold`-class label, a configured hold or a `hive-pause/<id>`
+   pause) or reviewer hand-off to a person (or a red check only the fork guard explains) stands. A head that cannot be
+   taken over parks at `085` as `adoption-stalled:fork-rehome-refused` with
+   one note naming the guard, asking a maintainer to review it and bring it
+   in or close it. When the hive can read why it also could not update the
+   fork, the note names the one action as well: if the base changed a file under
+   `.github/workflows/` since the branch was cut (GitHub refuses any App
+   push to a fork that carries a workflow change, whatever the App is
+   granted on the base repository), a person brings the branch up to date
+   with **Update branch** or `gh pr update-branch` (or merges the base in
+   locally when it conflicts); if the fork allows no maintainer edits, the
+   author turns them on or pushes the fix (the note posts once per head and reason, retried on later sweeps until GitHub
+   accepts it; an errored lane's weak 080 does not lift it). A new head from the author re-arms the normal path. An explicit
+   owner-delegated adoption request is still recorded and parks at once.
+   An author who **answered the review in writing** is not adopted
+   automatically. When one of these rules comes due on a head the review
+   swarm's verdict asks for changes on (exactly `changes_requested`; a
+   `reject` is not held), that has not changed since the nudge, and the
+   PR's author replied on the PR after the nudge (a comment, a review, or a
+   comment in a review thread), the hive does not adopt: the PR moves to
+   `085` with the reason `author-replied-after-nudge`, one entry comment
+   says the author replied instead of pushing and that a maintainer
+   decides, and the Decide card names the author and offers **Approve**
+   (merge as is), **Give direction** and **Adopt now**. A `072` for red CI,
+   a conflict or DCO adopts as before. When no verdict was noted on the
+   pass (the contributor lane stops early on a conflict, or a restart
+   drained it), the hive reads the head's verdict from the reviewer
+   directly; only when there is none at all does a `072` whose own reason
+   is the changes-requested one count, and with any other reason an author
+   reply makes the adoption wait for a pass that has the verdict. The
+   reply's words are not read, and only the author's own replies count
+   (not a bot's, the hive's or another person's). The replies are read
+   only when adoption is otherwise due: a reply found is kept for the head,
+   and a "no reply" read is kept with its time, so a due adoption that
+   keeps deferring re-reads the comments and review-thread comments only
+   from the last read on, and the reviews at most every 10 minutes, except
+   right before an adoption, when they are always read. The head stays at
+   `085` whatever the lanes read on it until a person answers or the author
+   pushes a new head, which ends the hold and restarts the clock as above.
+   The hive's own merge of the base branch into the head (its update-branch)
+   does not: the hold, and any approval of it, follow the PR onto that
+   head. A direction lifts the hold: a maintainer's new GitHub
+   change-request review on the head (one that was not already standing
+   when the hive held it; on a PR the hive did not open, Give direction and
+   `/hive decision <text>` point there), or any other decision recorded on
+   the head after the hold that is not an approval. The adoption clock is
+   not restarted, so if the author's hive is still offline the hive adopts
+   the PR on its next pass. An approval made after the hold by a trusted
+   merger other than the PR's author (Approve on the dashboard, `/hive
+   decision approve` counted from when it was typed, or a GitHub **Approve**
+   review of the head, which the hive records on the hold when it reads it)
+   answers the swarm's requested changes for that head only. A write
+   collaborator who is not a trusted merger, a bot, and "Let hive decide"
+   never answer it; while a person's change request stood when the head was
+   held, only that person's own approval does. A recorded GitHub approval is
+   checked against the PR's reviews each time they are read, and always by
+   the contributor lane before it merges: once its author dismisses it (or
+   their latest review is no longer an approval) it is dropped and the park
+   returns. Every pass reads it the same way,
+   whichever lane noted the verdict: the park lifts, the head reads as
+   approved, and it goes on to the normal merge gates (CI, holds and the
+   rest still apply), so it merges as is; the merge comment says the review
+   asked for changes and who approved it as is. If a gate sends it back to
+   `072` (red CI, a conflict, DCO), the adoption due there goes ahead as
+   before. A head a person's change request stood on when it was held, a
+   `reject`, and a head the hive has adopted are not cleared by an
+   approval. Adopt now and an owner-delegated adoption request still adopt
+   at once.
    - `reason=dco-rehome` (always `mode=supersede`) — not a fresh adoption
      but a second takeover: an in-place-adopted head stayed
      DCO-red with unsigned commits the hive cannot rewrite on the contributor
@@ -1056,7 +1455,11 @@ When a contributor-agent PR goes red the hive does not just relabel it (a human-
      074 dwell, supersede in that sweep rather than escalate to 085. Each
      fixer attempt is routed once and gets
      `governor.labels.stage.adoption.rebase_attempt_timeout` (default 15m)
-     to push; one with no push counts as failed and the next attempt is
+     to push, counted from the delivery of the first fixer kick that
+     carries it (routing only lists the row for the fixer's next kick, so
+     an attempt still waiting for that kick is not failed at that deadline;
+     one no kick carries ends after 8× the timeout from routing); one
+     with no push by then counts as failed and the next attempt is
      dispatched (the row reads "Rebasing · attempt 1/2 · waiting for
      scanner 12m" meanwhile). Once both attempts are spent the adoption
      supersedes at once instead of waiting out the dwell (#16023).
@@ -1135,8 +1538,14 @@ When a contributor-agent PR goes red the hive does not just relabel it (a human-
      `stage/085-needs-decision` with "a maintainer must review and merge
      this PR manually" — the lane does not merge it unattended, and the 085
      note says the hive adopted it to repair CI and why it still will not
-     merge it (for `workflow-path`, a trusted merger's approval on the
-     current head releases the fence, [#14664](https://github.com/hivecommons/hive/issues/14664)).
+     merge it (for `workflow-path` with the owner-approval release on, the
+     085 note instead asks for a trusted merger's approval on the current
+     head, which releases the fence, [#14664](https://github.com/hivecommons/hive/issues/14664);
+     with `auto_merge.contributor_lane.workflow_fence_scope:
+     human_merge_paths`, an edit to a workflow file the repository does not
+     list there is no merge fence, so the adoption comment does not say the
+     merge stays manual and the lane merges the green head after review).
+     Supersession still refuses every workflow edit, whatever the scope.
    - **supersede** (and the `dco-rehome`, `signoff-rehome` and
      `in-place-stalled` second takeovers): the App PR's body opens with
      `<!-- hive:carried-fence reason=<contributor-lane:…> from=#<n> -->`
@@ -1170,13 +1579,32 @@ When a contributor-agent PR goes red the hive does not just relabel it (a human-
    branch (`governor.labels.stage.adoption.in_place`, default `true`):
    - **in place** (`mode=in-place`) — the head is in the base repo, or the
      fork allows edits by maintainers (`maintainer_can_modify`, resolved with
-     one `GET pulls/N` at adoption time): the hive posts ONE
+     one `GET pulls/N` at adoption time). If the base changed a file under
+     `.github/workflows/` since the PR's merge-base, a head in the base repo
+     stays in place only when the fixer that rebases and fixes adopted heads
+     (`scanner`) can push workflow files itself: its token tier (trusted or
+     merger) asks for the Workflows permission and the App installation
+     grants `workflows: write`. A fork head stays in place across such a
+     change only when its fix needs no base sync: the repository does not
+     require a current base, GitHub reads the PR as mergeable (known, not
+     `dirty` or `behind`), no conflict or red check is reported on the head,
+     and the PR's own diff leaves `.github/workflows/` alone; the fixer then
+     pushes on top of the existing head without syncing the base
+     (hivecommons/hive#22751). Otherwise it is not adopted (see above). The same
+     check decides whether a DCO-red adopted head is repaired in place or
+     re-homed. The hive posts ONE
      `<!-- hive:adopted by=<hive-id> reason=<r> mode=in-place head=<sha> -->`
      comment, moves the PR to `stage/074-adopted-by-hive` and files it in
      `ci-failing.json` as its own (`"adopted": true`, `reachable_action:
      push`, conflicted rows included — ordinarily only hive-authored
      conflict PRs are listed) so the scanner's FIX-BEFORE-NEW kick rebases
-     and fixes CI **on the PR's branch**. No superseding PR, no `hive/adopt-<n>`
+     and fixes CI **on the PR's branch**. A red row is logged as
+     `adopted PR routed to fixer` once per red episode (its head plus its
+     set of failing checks), not on every sweep. Once the adoption parks at
+     085 `adoption-stalled:<reason>` on that head, the row leaves
+     `ci-failing.json` (one `fix-ci not routed` line names the reason)
+     until the head moves or the escalation is released.
+     No superseding PR, no `hive/adopt-<n>`
      branch — with one exception, the DCO re-home described below, which
      converts the in-place adoption into a supersession. The hive's own
      pushes keep the adoption and the stage stays
@@ -1187,7 +1615,35 @@ When a contributor-agent PR goes red the hive does not just relabel it (a human-
      admits it under the hive's own authority
      (`contributor-lane:adopted-by-hive`, `governor.labels.stage.adoption.auto_merge`,
      default `true`) without the original author's trust tier, so 074 moves
-     to 095/097 and merges instead of parking on a maintainer `/lgtm`. A later head keeps that ownership
+     to 095/097 and merges instead of parking on a maintainer `/lgtm`.
+     Each hive push is first checked against the PR's own change
+     (`automerge_adoption_intent.go`): the PR's diff against its base
+     (three-dot, so a merge of the base is not counted) must still carry at
+     least half of the lines the PR changed at the contributor's head the
+     adoption started from (`adopted_intent_head`; older records fall back to
+     the adopted head). Every push is judged against that head, so a push on
+     top of a refused one is refused too, and a chain of pushes cannot erode
+     the change below half. A push that undoes more is refused: the PR goes
+     to `stage/085-needs-decision` with reason `adoption-fixer-reverts-pr`
+     and one "Fixing CI would undo this PR's change" note per head, and the
+     contributor lane will not merge that head; stale-red recovery may re-run
+     its CI but never releases the refusal (projectbluefin/utah#1091: the
+     fixer re-added the 25 entries the PR removed). One exception: when the
+     hive adopted the PR for the review swarm's requested changes with CI
+     not red (`adopted_for_review`), the review may have asked for part of
+     the change to go, so a refused push is taken once the reviewer's
+     verdict on that exact head is approve. The approve is read on every
+     sweep, so a park posted before the verdict arrived is released then,
+     with no second note (projectbluefin/utah-packages#943: the review asked
+     for both wontfix entries to stay pending, and the hive's push did
+     that). Any other verdict keeps the park, and an adoption for red CI
+     never takes this path, approve or not. Until the check has
+     passed, the lane refuses the head as
+     `contributor-lane:adoption-intent-pending`, and the relay rewrites an
+     agent's `hive/awaiting-ci: … sweep will merge when green` note on a hive
+     push (recorded, or App-linked on GitHub) to say the check comes first;
+     an author's push keeps the note as written. A diff of 300 files or more
+     is not judged. A later head keeps that ownership
      only when the commit's GitHub-linked author/committer is the App bot
      (the stage store remembers SHAs that already passed that check; it is
      not a separate evidence source)
@@ -1217,8 +1673,15 @@ When a contributor-agent PR goes red the hive does not just relabel it (a human-
      A review verdict of `changes_requested` on an in-place adoption is the
      hive's work: the review-fix dispatcher may push signed fixer commits to
      that adopted branch and keeps the PR in the fixer's work list every cycle
-     until a new head lands. If the bounded fix-attempt cap is exhausted, the
-     PR is escalated visibly with reason `fix-attempts-exhausted`. When no
+     until a new head lands. If the bounded fix-attempt cap is exhausted (the
+     dispatcher's `fix-attempts-exhausted`) and no fix is running, the PR
+     moves from 074 to 085 with reason `fixer-exhausted:<N>` and the
+     decision comment, and is never re-authored; the head's verdict becomes
+     `requires_human` ("fix cycle cap reached (6/6)"), so a maintainer's
+     approval of the head releases it. The park keeps that one reason and
+     one note past the 074 dwell: the generic `adoption-stalled:<lane
+     reason>` escalation below does not replace it (a specific blocker such
+     as a refused fork re-home still does). When no
      such fix lands for the 074 dwell the adoption converts to a supersession
      (`reason=in-place-stalled`, above) rather than sitting silently.
      **Stalled adoption → 085.** Whatever the mode, an adopted PR the hive
@@ -1238,18 +1701,31 @@ When a contributor-agent PR goes red the hive does not just relabel it (a human-
      each hive push restarts the clock, and a record written before the head
      clock existed starts it at the first sweep that sees it rather than
      reading days back to the original adoption (hivecommons/hive#13040). A
-     red **optional** check alone (`optional-check-failing:<name>`) is never
-     the reason: the merge gate does not read it, so there is nothing for a
-     person to decide and the PR stays 074. The escalation holds only while
+     red **optional** check alone (`optional-check-failing:<name>`) is not
+     the reason where the hive merges: the lane merges past it, so there is
+     nothing for a person to decide and the PR stays 074. On a repo whose
+     auto-merge is off (the lane only observes, `repo-auto-merge-disabled`)
+     a person merges, so it counts like any other red check and the note
+     says the check is optional (projectbluefin/actions#752). The escalation holds only while
      its reason holds — the sweep re-evaluates it every pass and when the
      blocker clears (CI re-runs, the check goes green, a verdict lands) the
-     PR returns to 074 and the lane carries on; the comment is posted once
-     per head even if the blocker flaps, and a hive push to a new head
-     starts over. A pending `tide` or missing `lgtm` is never the reason —
+     PR returns to 074 and the lane carries on. A weak opinion is not such
+     a release: a lane that errored on an approved head (080 at role rank)
+     leaves the escalation at 085 for that pass instead of flipping the PR
+     085 → 080 → 085. The comment is posted once per (head, reason): the
+     same blocker flapping back stays silent, a different blocker on the
+     same head (a check failure, then the hive's own sign-off attribution)
+     gets its own note, and a post GitHub refuses is not counted, so the
+     next sweep retries it until it lands. A hive push to a new head starts
+     over. A pending `tide` or missing `lgtm` is never the reason —
      the lane has not admitted the head; the comment says so.
    - **supersede** (`mode=supersede`) — the fork forbids maintainer edits,
-     `in_place: false`, or the adopted head has unsigned commits (`no-dco`)
-     that the hive cannot repair by amending the contributor branch:
+     `in_place: false`, the base-sync of a head in the base repo carries a
+     `.github/workflows/` change the hive cannot push (no `workflows: write`
+     grant, the fixer's token cannot push workflows, or the head...base
+     compare failed), or the adopted head has
+     unsigned commits (`no-dco`) that the hive cannot repair by amending the
+     contributor branch:
    - pushes `hive/adopt-<n>` in the base repo at the contributor's head SHA
      (the fork's commits, authorship and `Signed-off-by` preserved byte for
      byte — "sign-off survives the squash");
@@ -1267,8 +1743,9 @@ When a contributor-agent PR goes red the hive does not just relabel it (a human-
      superseded_by=M head=<sha> close_first=true -->` comment reading
      "Superseded by hive: re-authored as #M with the same commits and
      sign-off because <the author's clanker is offline / an operator asked
-     for it / CI stayed red and the author was unavailable>. This PR is
-     closed; if #M fails, hive reopens it.", applies `hive/superseded`, and
+     for it / an operator (@login) asked for it with Adopt now / CI stayed
+     red and the author was unavailable>. This PR is closed; if #M fails,
+     hive reopens it.", applies `hive/superseded`, and
      **closes the original**. The order is push branch → open copy → note →
      label → close, never with a sweep between, so the note names the copy
      and the Activity Monitor never shows the original as active once the
@@ -1279,7 +1756,7 @@ When a contributor-agent PR goes red the hive does not just relabel it (a human-
      contributor's PR, so the pass first asks the write-back gate as kind
      `contributor_adopt` (default L6 + opt-in label; see the write-back
      table in
-     [operator-reference.md](https://github.com/hivecommons/hive/blob/v5/src/docs/operator-reference.md#what-hive-writes-to-github-and-when)):
+     [operator-reference.md](https://github.com/hivecommons/hive/blob/v6/src/docs/operator-reference.md#what-hive-writes-to-github-and-when)):
      refused, nothing is written and the original stays open on the
      keep-open path below until the copy merges. A clanker- or
      hive-authored original does not need the label: the gate admits its
@@ -1360,6 +1837,11 @@ When a contributor-agent PR goes red the hive does not just relabel it (a human-
      the same recovery instead of answering "no change" — its outcome reads
      "Re-adopting: hive's earlier copy #N was closed by mistake; opening a
      fresh copy" (or, past the loop guard, a recommendation to a person).
+   If a person merges the original instead, the self-authored lane closes
+   the `hive/adopt-<n>` PR with one `<!-- hive:adoption-original-merged -->`
+   note when the original merged at the adoption PR's own head (checked at
+   most every 10 minutes); an adoption PR carrying extra hive commits stays
+   open for a person.
    If an adopted head is DCO-red, an empty signed commit is never enough.
    "Hive-authored" is decided the same way as head attribution above: an
    unsigned commit is the hive's own only when GitHub links its author or
@@ -1402,15 +1884,18 @@ When a contributor-agent PR goes red the hive does not just relabel it (a human-
    path; no adoption. After a superseding adoption the author can still push
    a new head on the original and say so on the superseder; after an
    in-place adoption their push makes the hive yield (above).
-   The contribute page's "PRs awaiting rework" list for a relay shows
-   `adopting (contributor offline)` on a nudged PR whose relay connection is
-   stale; once the PR is in 074 it is the hive's and leaves that relay's
-   list.
-5. Backpressure — the per-contributor fix budget. Capacity = the relay's
-   advertised `max_parallel_fixes` (fix sub-sessions beside the primary),
-   clamped by `contribute.max_parallel_fixes` (default 2); an unadvertised
-   relay has capacity 1 (preempt mode). At most that many `fix-pr` tasks are
-   in flight per contributor; the rest wait in a per-contributor FIFO
+   A relay's `pending_rework_prs` on `/api/contribute/fleet` marks a nudged
+   PR whose relay connection is stale `adopting (contributor offline)`; once
+   the PR is in 074 it is the hive's and leaves that relay's list. (The
+   contributor card shows only the count and a pointer to the Rework queue
+   card, #25450.)
+5. Backpressure — the per-relay-connection fix budget. Capacity = the
+   relay's advertised `max_parallel_fixes` (fix sub-sessions beside the
+   primary), clamped by `contribute.max_parallel_fixes` (default 2); an
+   unadvertised relay has capacity 1 (preempt mode). At most that many
+   `fix-pr` tasks are in flight per relay connection — a contributor running
+   several relays can hold that many on each
+   (hivecommons/hive#25905); the rest wait in a per-contributor FIFO
    (oldest PR first, a human changes-requested before CI-red) carrying stage
    072 and the GitHub comment only. Preempt mode allows ONE preemption at a
    time and never preempts again until the parked task has resumed and run
@@ -1441,6 +1926,238 @@ When a contributor-agent PR goes red the hive does not just relabel it (a human-
 
 All seven steps ship with the stage engine and the contribute hub
 (hivecommons/hive#12436).
+
+### Abandoned contributor PRs: the idle clock
+
+A contributor PR the hive cannot move ends in one of two parks:
+`071-needs-author` (the author has to act) or `085-needs-decision` with an
+`adoption-stalled:` reason (the hive adopted it but has nothing it can push:
+a fork with workflow files, or a red check it cannot fix). The hive posts
+one note there and, before this, nothing else ever happened.
+
+`governor.labels.stage.abandon_after` (a Go duration; unset or `0` is off,
+the default) turns on an idle clock for those two parks, on contributor PRs
+only. A maintainer's PR and the hive's own PRs are never flagged or closed.
+A maintainer is one of this hive's owners (`dashboard.authorized_users`;
+the trusted-author and merger authorizers admit only people on that list),
+an author with an `OWNER` / `MEMBER` / `COLLABORATOR` association, or a
+trusted bot (`auto_merge.trusted_bot_authors`). Once a PR's author has been
+seen as a maintainer, the record remembers it, so a later pass that misses
+the signal cannot flag it.
+
+A **trusted contributor** is an author the hive trusts only through the
+contributor tier (`role/trusted` on the PR, or a registry tier listed in
+`auto_merge.contributor_lane.require_tiers`), with none of the maintainer
+signals above. Their PRs get their own, longer
+threshold, `governor.labels.stage.abandon_after_trusted` (a Go duration;
+unset or `0`, the default, never flags them, as before). It works only
+while `abandon_after` is set and is never shorter than it: Settings →
+Labels and the admin MCP refuse a shorter value, and a shorter one written
+in the YAML reads as `abandon_after`. Past it, a trusted contributor's PR
+takes the same path as any contributor's (flag, then in a listed repository
+notice, grace and close), and its row says "(trusted contributor timer)".
+Before it flags, warns or closes such a PR, the hive reads the author's
+permission on the repository (cached for ten minutes). An author whose
+`permission` or `role_name` is `write`, `maintain` or `admin` can push to
+the repository, so the PR is marked as a maintainer's and never flagged; an
+author with `read`, `triage` or no access stays on the timer. This catches
+a PR rebuilt from the forge-state cache, which carries no author
+association. If the read fails, nothing is flagged, warned or closed that
+pass, and the next pass reads again. The read is only made once the
+trusted threshold has passed. (Adoption's own maintainer check is
+unchanged: it counts `admin` and `maintain` only.)
+The record remembers a trusted contributor too, so a pass whose role falls
+back to untrusted does not move the PR to the shorter `abandon_after`. An
+author later seen as a maintainer leaves the clock for good: the flag and
+any countdown are cleared. Records written before `abandon_after_trusted`
+existed carry one "seen as trusted" mark for both kinds. On the next pass
+with a clock on, the hive checks the maintainer signals before it picks a
+threshold, so a maintainer's record is re-marked first and never flagged; a
+maintainer the signals miss is caught by the permission read above. The
+hive's own PRs get the same lasting mark.
+**Idle since** is the later of two times:
+
+1. **The last outside activity.** That is a head push the hive did not
+   make, a new comment, or a new review by a person. This is the clock's own
+   anchor. Unlike `stage/stalled`'s `LastActivityAt`, it ignores verdict, CI
+   and label changes, which flip on every `085 ↔ 074` hop. Comments other
+   hive processes post, such as the review swarm's, are counted as comments,
+   so they can restart the clock (late, never early). The anchor is kept
+   only while the clock runs for the PR; after the setting was off (or the
+   PR was not eligible) it is re-seeded from `LastActivityAt`, so a push or
+   comment made meanwhile is not lost.
+2. **The start of the current park run.** An `085 ↔ 074` flap (the adoption
+   retried and stalled again) is one run, so it does not restart the clock.
+
+For 085, only adoption-stalled visits count toward the run. An earlier 085
+for another decision (a reviewer's `requires_human`, a sentinel alert) does
+not start it. When the reason of the current 085 visit changed after the
+visit began — it began as another decision, went to another decision and
+back, or its blocker changed — the run starts at that last change.
+
+The hive's own comments and its stage-label writes never move the clock.
+
+When a PR has been idle for `abandon_after` (`abandon_after_trusted` for a
+trusted contributor's), its stage record gets an
+**abandoned flag**. Nothing else about the PR changes: the stage stays 071 or
+085 (no new stage, no 071 → 085 move), the stage label and the recorded
+reason stay as they were, and the `adoption-stalled:` prefix keeps meaning
+what it meant. What the flag changes:
+
+- the dashboard row reads `abandoned 9d: <the original blocker>` (the blocker
+  is the reason without its `adoption-stalled:` prefix) and its caption leads
+  with "Stale: close or take over";
+- the inbox puts it in its own `CLOSE` group, ownership reason
+  `abandoned_recommended_close` (the `review_queue` MCP's `to_close` count);
+- the delegate ("Let hive decide") answers it with the recommend-only rule
+  `abandoned-stale`: close it as stale or have a person take it over. It
+  never closes or adopts anything itself;
+- an issue the PR locks shows the withheld reason `covering_pr_stalled` (see
+  [contributor-relay.md](/docs/hive/contributor-relay)). The issue stays locked.
+
+Outside activity of the kind listed above clears the flag and restarts the
+clock. So does raising `abandon_after` past how long the PR has been idle.
+A flagged PR that goes back to 074 (the hive retried the adoption) keeps its
+flag and any pending notice, so a flap never posts a second warning. The flag needs no extra GitHub reads in the
+common case. One exception: a PR can cross the threshold on a sweep that did
+not fetch its comment and review counts. Then the hive reads once, usually
+two calls (issue comments since the clock started, paged up to ten pages so
+a crowd of bot comments cannot hide a reply, and the PR's reviews), so that
+a reply the counts missed is not taken for silence. Only the App and other
+bots are left out of that read; a `project.ai_author` login counts, since it
+may be a person. A failed read is
+retried after an hour, never every sweep.
+
+**Closing (opt-in per repository).** `governor.labels.stage.abandon_close_repos`
+(default empty) lists the repositories where the hive may close an abandoned
+PR. It works only at ACMM L6 (Autonomous), like
+`supersession_sweep.close_contributor_prs`. In a listed repository the
+hive:
+
+1. posts one polite notice (`<!-- hive:stage-abandoned-notice -->`) saying the
+   PR will be closed as stale unless someone comments or pushes;
+2. waits 24 hours (`config.AbandonCloseGrace`, the supersession sweep's
+   default grace);
+3. reads the PR's comments and reviews once more, then closes it and posts a
+   comment (`<!-- hive:stage-abandoned-close -->`) that ends "Reopen if that's
+   wrong". It closes only when no one but the hive has acted since the notice,
+   the PR carries no hold label, and it has no `hive/keep-open` label. The
+   close comes first and the comment after it, so a close GitHub refuses
+   posts nothing; the retry waits an hour.
+
+Any activity after the notice cancels the close and clears the flag. A hold
+label or `hive/keep-open` added after the notice cancels the countdown too:
+once it is removed the hive posts a fresh notice and waits a full grace
+again. Both
+writes go through the write-back gate under the supersession kinds
+(`supersession_notice`, `supersession_close`). Human-merge paths
+(`auto_merge.human_merge_paths`) gate merges, not closes, so they do not apply.
+
+### A person's idle PR: the opt-in takeover timer
+
+The hive never takes over a person's PR on its own
+([#15202](https://github.com/hivecommons/hive/issues/15202)). A person's PR
+is one labelled `author/human`, or one whose author is one of this hive's
+owners (`dashboard.authorized_users`), even when the owner's own agent wrote
+it. It waits at `071-needs-author` or `072-returned-to-contributor` until its
+author pushes or an operator presses **Adopt now**. "Let hive decide" never
+adopts one either (`RefusalAdoptPersonAuthored`).
+
+An owner can switch on a timed exception, per repository
+([#19395](https://github.com/hivecommons/hive/issues/19395)). All four
+settings sit under `governor.labels.stage.adoption`:
+
+| Setting              | Default     | What it does                                                                                                |
+| -------------------- | ----------- | ----------------------------------------------------------------------------------------------------------- |
+| `person_after`       | `7d`        | How long a person's sent-back PR may sit idle before the hive posts a takeover notice, in a listed repository and at ACMM L6. An explicit `0` turns the timer off. |
+| `person_grace`       | `24h`       | How long the hive waits after the notice before it takes the PR over. `0`, empty or invalid means `24h`.    |
+| `person_repos`       | empty       | Repositories where the timer applies to owners' agent-written PRs (not labelled `author/human`).            |
+| `person_human_repos` | empty       | Repositories where the timer applies to hand-written `author/human` PRs, an owner's or anyone else's.       |
+
+Both lists take `owner/repo` or a bare repository name, matched without
+regard to case. The two lists are separate switches: an owner's offline agent
+is close to the contributor-offline case, a person's own PR is not. The timer
+works only at ACMM L6 (Autonomous), the level the abandoned-PR close needs,
+because it acts on a person's PR with no operator click. With
+`person_after: 0`, nothing changes; unset uses the `7d` default.
+
+The hive takes over a PR only when **all** of these hold:
+
+1. It is at 071 or 072 in a repository listed for its kind, and adoption is
+   on (`governor.labels.stage.adoption.enabled`).
+2. It has been idle for `person_after`. This is the same idle clock as
+   [`abandon_after`](#abandoned-contributor-prs-the-idle-clock): a head push
+   the hive did not make, a new comment or a new review by anyone but the
+   hive restarts it. The hive's own comments, label writes and CI results do
+   not. Leaving 071 / 072 ends the run; coming back starts a new one.
+3. Nothing says stop: no `hold`, `do-not-merge`, `needs-human` or
+   `hive/keep-open` label. The head is not on a fork: a fork head takes the
+   fork takeover route (the `072` dwell, with its guards) instead of this
+   timer, so the timer never promises a takeover it cannot make. No operator's Adopt now or reroute
+   to another clanker is pending.
+4. It is work the hive can do. The PR was sent back for a merge conflict, a
+   failed check, or a change request from the review swarm or a review bot.
+   A change request from a person (any reviewer who is not a bot and not the
+   hive) means a person is engaged, so the hive keeps waiting for the
+   author. So does a maintainer's `/hive decision`, a reviewer's question for
+   the author, a missing sign-off, and anything parked at 085.
+
+Then the hive:
+
+1. reads the PR's comments and reviews once, and posts one notice
+   (`<!-- hive:person-takeover-notice -->`) saying it will take the PR over
+   after `person_grace` unless someone pushes, comments or reviews, or adds
+   `hold`;
+2. waits `person_grace`;
+3. reads the comments and reviews again, and hands the PR to the same path as
+   an operator's **Adopt now**: the forced-adoption mark on the stage record,
+   recorded by the timer (`AdoptForcedBy` `hive:person-timer`) instead of an
+   operator's login. The adoption is a hive copy (supersession) that keeps the
+   author's commits and sign-off, exactly as Adopt now makes it. A person's original is closed
+   only under the existing rule for human originals: when the copy merges, or
+   earlier with the write-back opt-in label.
+
+Any push, comment or review after the notice cancels the countdown, and the
+idle clock starts again from it. A stop label added during the grace cancels
+it too; once the label is gone the hive posts a fresh notice and waits a full
+grace. The notice goes through the write-back gate under its own kind,
+`person_takeover_notice`. With no `writeback.kinds.person_takeover_notice`
+of its own, that kind follows `supersession_notice` (the default L5 with the
+opt-in label, or whatever an operator set there), so below write-back `full`
+mode a PR without the opt-in label gets no notice and is never taken over.
+To let the timer work on unlabelled PRs without opening every supersession,
+stack-landed and abandoned-PR notice, lift the label for this kind alone:
+
+```yaml
+writeback:
+  kinds:
+    person_takeover_notice:
+      require_label: false
+```
+
+Fields set there win over `supersession_notice`'s, one by one; fields left
+out still follow it. The gate is asked before any read, and a refusal is
+retried an hour later. It is asked again when the grace runs out, before the
+fresh read: if it no longer allows the kind (the policy changed, the
+repository was paused or set to another mode), the countdown is withdrawn
+and nothing is taken over; once it allows the kind again the hive posts a
+fresh notice and waits a full grace.
+`adoption.supersede.close_first` does not apply to the timer's copy: the
+person's original stays open until the copy merges. A PR whose diff touches
+workflow files is refused at the takeover like any Adopt now, and goes to 085.
+
+The record shows it was the timer: the adoption reason is `person-timer`, not
+`operator-forced`; the adoption comment's marker reads `by=<hive id>
+reason=person-timer`; the log lines carry `trigger=person-timer`; and the
+record keeps `person_takeover_at`. Everything an operator's Adopt now
+bypasses (presence, the nudge grace, `maintainer_policy`), the timer bypasses
+too, once its own conditions held. On the dashboard, a 071 / 072 row the timer
+applies to says when the hive will take the PR over instead of "the hive
+never rewrites a person's PR".
+
+Dashboard: Settings → Labels, next to `abandon_after`. Admin MCP:
+`governor.stage_labels` (`person_after`, `person_grace`, `person_repos`,
+`person_human_repos`).
 
 ### Supersession: closed issue, another merged PR
 
@@ -1536,12 +2253,13 @@ reported from #13041 / #13042 where `hive/claimed-by-clubanderson` appeared):
 a per-login label mints one label per person in every repo and leaks
 identities into the label vocabulary. The claimant's login lives in the
 claim record (ledger), the `<!-- hive:claim who=<login> … -->` marker
-comment and the dashboard claim detail (`@login` next to the claim).
+comment (an MCP-queue agent claim writes `who=<sponsor>/<name>` instead, never a login, so it does not satisfy the contributor-lane claim-marker path and relies on the registry path) and the dashboard claim detail (`@login` next to the claim).
 
 | Claim | Marker | Label |
 |---|---|---|
 | A person — dashboard, `/claim`, hivectl, or a Copilot CLI / Claude Code / Codex session acting on their behalf | `kind=human who=<login>` | `hive/claimed-by-human` |
 | A relay contributor or external bot | `kind=contributor` / `kind=external`, `who=<login>` | `hive/claimed-by-human` |
+| An external agent claiming through the contributor MCP queue | `kind=contributor`, `who=<sponsor>/<name>` | `hive/claimed-by-human` |
 | A hive agent with no human principal | `kind=agent who=<agent>` | `hive/claimed-by-<agent>` (e.g. `hive/claimed-by-scanner`) |
 
 **A person outranks a contributor, ledger entry or not.** The ledger ranks
@@ -1557,6 +2275,10 @@ the relay task and records the person as the claim holder; see
 [Maintainer commands](/docs/hive/operations/automation-and-review/maintainer-commands#claiming-an-issue). The hive's
 own `hive/claimed-by-human` label (applied for a person's or a contributor's
 ledger claim) is never read as a person's claim; only a hand-applied one is.
+On a hive with `governor.claims.enabled` on, the label mirrors the ledger: the
+stage sweep removes it from an issue the ledger holds no live claim on and that
+carries no live `hive:claim` marker, so a hand-applied label alone does not
+survive there. Claims-off hives leave it alone.
 
 A backend or model name (`copilot`, `claude`, `codex`, `gemini`, `pi`) is
 **never** a suffix: it names the tool, not who answers for the work. A
@@ -1614,7 +2336,7 @@ every open item it writes a stage for, so open items lose
 `claimed` / `hive/in-progress` / `🐝 covered by PR` and gain their stage label;
 the repo-level labels can be deleted afterwards. The legacy writers are gone:
 the claim relay and ledger mirror write `stage/020-claimed` /
-`stage/030-pr-in-progress`, the PR-claim sync writes `stage/040-covered-by-pr`,
+`stage/030-pr-in-progress`, the issue stage reconciler writes `stage/040-covered-by-pr` (planning against the labels GitHub returned, not the in-memory covered annotation — [#13316](https://github.com/hivecommons/hive/issues/13316)),
 and the in-progress sweep still recognises `hive/in-progress` as a trigger for
 one migration cycle so a lapsed mark from an older spoke is cleared rather
 than orphaned. `hive/claimed-by-<who>` is kept as the grey "who" modifier.

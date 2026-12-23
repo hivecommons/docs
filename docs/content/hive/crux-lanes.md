@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/crux-lanes.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/crux-lanes.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Crux durable lanes
 
@@ -396,4 +396,4 @@ high-water reuse, broker restart and lost-response fencing.
 Existing API/SSE tests remain in their normal CI selection. For AI agents,
 repository policy prohibits local Go test/build/vet; their executable verdict
 comes from CI. Human contributors should follow the
-[CONTRIBUTING local development guide](https://github.com/hivecommons/hive/blob/v5/CONTRIBUTING.md#local-development).
+[CONTRIBUTING local development guide](https://github.com/hivecommons/hive/blob/v6/CONTRIBUTING.md#local-development).

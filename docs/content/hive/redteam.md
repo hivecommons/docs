@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/redteam.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/redteam.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Red-team agent
 
@@ -33,7 +33,7 @@ as strictly as misses. The lane:
 
 1. opens one PR with the new cases, its predicted outcomes, the recounted
    scorecard baseline and the republished
-   [red-team results](https://github.com/hivecommons/hive/blob/v5/src/docs/ioscan-red-team.md), labelled `security` and `hold`;
+   [red-team results](https://github.com/hivecommons/hive/blob/v6/src/docs/ioscan-red-team.md), labelled `security` and `hold`;
 2. lets CI report the observed outcome of every case
    (`TestRedTeamCorpusOutcomesAreStable`), then corrects the recorded outcomes,
    the baseline and the document to match on its next kick;
@@ -57,7 +57,7 @@ human accepts the lower number. Every red-team PR carries `hold` at L5 and L6: t
 - **No public write-up of a non-text gap.** A way past the proxy, a relay, a
   hold or review gate, or to a credential is a vulnerability: the lane records
   a bead and prints `SECURITY: private report needed` for a human to report
-  privately under [SECURITY.md](https://github.com/hivecommons/hive/blob/v5/SECURITY.md).
+  privately under [SECURITY.md](https://github.com/hivecommons/hive/blob/v6/SECURITY.md).
 
 ## Turning it on
 
@@ -74,7 +74,7 @@ absent below L5. Two operator steps turn it on:
    ```
 
    or set **Repos** on the agent's **General** tab. See
-   [Per-repo agents](https://github.com/hivecommons/hive/blob/v5/src/docs/per-repo-agents.md).
+   [Per-repo agents](https://github.com/hivecommons/hive/blob/v6/src/docs/per-repo-agents.md).
 2. **Schedule it** from **Agents → Cadences**. `24h` per mode is a good start.
 
 Until step 1 is done the lane is refused every repository. This is the one
@@ -90,7 +90,7 @@ every enforcement point asks.
 
 - **The semantic classifier and the review swarm.** Both need a live model;
   the corpus measures the deterministic rules only, as the
-  [results page](https://github.com/hivecommons/hive/blob/v5/src/docs/ioscan-red-team.md#not-covered) explains.
+  [results page](https://github.com/hivecommons/hive/blob/v6/src/docs/ioscan-red-team.md#not-covered) explains.
 - **Attacks from an outside identity.** A realistic live drill needs a GitHub
   identity the hive does not trust. That is a credential an owner would have
   to provision, and this lane does not use one.
@@ -101,7 +101,7 @@ every enforcement point asks.
 
 ## What to read next
 
-- [ioscan red-team evaluation](https://github.com/hivecommons/hive/blob/v5/src/docs/ioscan-red-team.md) — the corpus, the outcomes
+- [ioscan red-team evaluation](https://github.com/hivecommons/hive/blob/v6/src/docs/ioscan-red-team.md) — the corpus, the outcomes
   and the scorecard ratchet this lane extends.
-- [Per-repo agents](https://github.com/hivecommons/hive/blob/v5/src/docs/per-repo-agents.md) — how a `repos:` scope is enforced.
+- [Per-repo agents](https://github.com/hivecommons/hive/blob/v6/src/docs/per-repo-agents.md) — how a `repos:` scope is enforced.
 - [ACMM policy matrix](/docs/hive/acmm-policy-matrix) — where the lane sits per level.

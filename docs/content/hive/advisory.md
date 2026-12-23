@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/advisory.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/advisory.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Advisory digest
 
@@ -333,10 +333,17 @@ quietly:
   post error naming the remedy: enable Issues in the repo's **Settings >
   General > Features**, or point the hive at the upstream repo. This is not an
   App-permission problem; the App banner stays down.
-- **Someone closed the pinned issue.** The hive reopens the existing issue rather
+- **Someone closed the pinned issue.** When a bot (or the hive itself) closed it,
+  or GitHub does not say who did, the hive reopens the existing issue rather
   than filing a new one. Filing a new one splits the digest: the hive writes to
   the new issue while everyone subscribed to the old one watches a comment that
-  never changes again — which looks exactly like a wedged digest. If a repo
+  never changes again — which looks exactly like a wedged digest. When a
+  **person** closed it, that is a decision: the hive leaves it closed and files
+  a new advisory issue that opens with "This replaces #N, which X closed…",
+  says the hive does not reopen an issue a person closed, and names
+  `advisory.target: linear` (with `advisory.linear_issue`) as the way to keep
+  the digest off GitHub. To go back to the old issue, reopen it and close the
+  new one. If a repo
   already has several `🐝 Hive Advisory Report` issues from before this behavior,
   close the stale duplicates and keep the one the hive is currently updating (the
   one with the newest digest comment).
@@ -519,15 +526,34 @@ Two families of rules feed the block:
 | `reduce-blocked-prs` | Blocked PRs ≥ `blocked_pr_pct` of open PRs | the dominant cause and the first action: *"41 of 70 fail check `go-security-analysis` — fix the check before touching cadence"*, *"N have merge conflicts — rebase or close the oldest"*, or the top blocked-verdict reason |
 | `fix-failing-check` | one check fails on ≥ `check_share_pct` of CI-blocked PRs (at least 2) | the check name and how many PRs it holds |
 | `throttle-lane` | one agent lane produced ≥ `lane_share_pct` of Blocked PRs (at least 2) | the lane to slow down |
-| `clear-human-gate-prs` | Needs-human PRs ≥ `needs_human_pr_pct` of open PRs | how many are held, labelled `needs-human`, or `needs-decision` |
-| `unblock-human-issues` | Needs-human issues ≥ `needs_human_issue_pct` of open issues | the `needs-decision` / `blocked` / `2-discussing` split |
+| `clear-human-gate-prs` | PRs that are your turn (the inbox's N plus M) ≥ `needs_human_pr_pct` of open PRs | how many wait on a person, **why** they wait (grouped by reason, with where they sit) and **how to help** |
+| `unblock-human-issues` | Issues that are your turn (the inbox's N plus M, parked issues included) ≥ `needs_human_issue_pct` of open issues | the same why / how to help breakdown for issues |
 | `review-stale-prs` | Blocked PRs past `dashboard.issue_bands.stale_days` ≥ `stale_blocked_prs` | stale = no activity past the threshold, not proven dead |
 | `confirm-and-close` | any issue in Confirm & close | how much of the backlog confirming them removes |
+
+The two needs-human rules also carry:
+
+- **Why they wait:** the your-turn items grouped by the reason the dashboard
+  recorded for each (its ownership reason code), in plain words, largest
+  group first, each with where it sits, for example *"24 parked until a
+  maintainer decides (20 in utah-packages, 3 in utah, 1 in testsuite)"*. A
+  reviewer's requested changes and a code owner's review are their own
+  groups, apart from approvals branch protection requires. The five largest
+  groups are named; the rest fold into one "N more for other reasons" line.
+- **How to help:** the action for the three largest groups, naming the
+  repositories only when two of them hold most of that group, for example
+  *"answer the parked decisions in utah-packages and utah; approve PRs in
+  common and actions"*.
 
 Every queue-health recommendation carries:
 
 - **First:** the first five issues/PRs it is about (oldest activity first),
   each with why it is listed (the failing check, "merge conflict", "held").
+  A needs-human item's note is its verb and reason, cut to the reason's first
+  clause when it runs past 100 characters (a parked hive review lists every
+  reviewer's summary); a review-decision note drops "Waiting on a person's
+  review:", which the REVIEW verb already says. The inbox and the CSV keep the
+  whole reason.
 - **Full list:** the matching Overview export, e.g.
   `/api/overview/prs.csv?band=blocked` (plus a `repo=` link when one repo
   holds half the blocked PRs). The digest prefixes the link with
@@ -536,6 +562,9 @@ Every queue-health recommendation carries:
 - **Band rules:** the one-line rule for each band the advice names, the same
   text the Overview tooltips print — so *Blocked* is read as "blocked sweep
   verdict, merge conflicts, or failing CI", not the `blocked` label.
+- **Numbers behind this:** the raw signals the rule read (including the
+  per-verb split), last in the digest and folded away on the dashboard
+  card.
 
 ### Which count is quoted
 
@@ -560,6 +589,12 @@ struck through and marked *cleared*, with its stale numbers dropped; a rule
 that starts firing mid-epoch waits for the next epoch. An epoch that froze
 only the "Keep observing" placeholder is not kept once real advice appears.
 
+The dashboard card and the digest say this in plain words rather than in
+these terms: "Hive picked this list on 2026-10-26 and keeps it until
+2026-11-02, so it does not jump around", then that the numbers under each item
+are recomputed, then that a change of mode picks a new list sooner. The card's
+header badge reads *picked weekly*.
+
 ### Tuning the thresholds
 
 The trigger points are starting values to calibrate against real hives, not
@@ -571,8 +606,8 @@ governor:
   advisory:
     queue_health:
       blocked_pr_pct: 50         # Blocked PRs as % of open PRs
-      needs_human_pr_pct: 25     # Needs-human PRs as % of open PRs
-      needs_human_issue_pct: 30  # Needs-human issues as % of open issues
+      needs_human_pr_pct: 25     # your-turn PRs as % of open PRs
+      needs_human_issue_pct: 30  # your-turn issues as % of open issues
       stale_blocked_prs: 10      # count of Blocked PRs past stale_days
       lane_share_pct: 50         # one lane's share of Blocked PRs
       check_share_pct: 50        # one check's share of CI-blocked PRs
@@ -580,10 +615,10 @@ governor:
 
 ## Related
 
-- [Advisory digest staleness](https://github.com/hivecommons/hive/blob/v5/src/docs/advisory-staleness.md) — the other side of the
+- [Advisory digest staleness](https://github.com/hivecommons/hive/blob/v6/src/docs/advisory-staleness.md) — the other side of the
   section above: which of these failures light the hub's stale-advisory pill,
   which are deliberately suppressed, and how to measure the suppressed ones.
-- [`bd` beads CLI](https://github.com/hivecommons/hive/blob/v5/src/docs/beads-cli.md) — inspecting advisory beads directly, including
+- [`bd` beads CLI](https://github.com/hivecommons/hive/blob/v6/src/docs/beads-cli.md) — inspecting advisory beads directly, including
   their `close_reason`.
 - [Governor mode thresholds](/docs/hive/operations/agent-and-governor-controls/governor-thresholds) — the eval cycle the digest
   is built on.

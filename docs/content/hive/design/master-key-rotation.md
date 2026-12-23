@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/design/master-key-rotation.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/design/master-key-rotation.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Hub master secret rotation
 
@@ -363,7 +363,7 @@ empty master.
 It is not a bug. Those three sites are inside `spokeDomainKey`,
 `SpokeHeartbeatKey`, and `SpokeSSOPublicKey` — all SPOKE-side resolvers. The
 `hive` binary serves both roles but selects between them at startup:
-`runHub()` (`src/cmd/hive/main.go:6899`) is the only caller of
+`runHub` (`src/cmd/hive/main.go:7454`) is the only caller of
 `hub.NewHubServer`, and it is a distinct mode from the spoke path. On a hub
 pod those three functions are never called, so the empty `HIVE_HUB_SECRET`
 they would read is never consulted.

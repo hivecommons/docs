@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/github-app-setup.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/github-app-setup.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # GitHub App setup
 
@@ -8,7 +8,7 @@
 > equivalent setup to perform: those forges are **not supported for running a
 > hive** today. The adapters exist in the source tree but are not wired into any
 > running code path, and the agent execution path is GitHub-only. See
-> [Forge setup: GitLab, Gitea, and Forgejo](https://github.com/hivecommons/hive/blob/v5/src/docs/forge-app-setup.md) for exactly what
+> [Forge setup: GitLab, Gitea, and Forgejo](https://github.com/hivecommons/hive/blob/v6/src/docs/forge-app-setup.md) for exactly what
 > is and is not implemented before you attempt an install.
 
 Hive can authenticate with either a personal access token or a GitHub App. A PAT is enough only for L1-L2. **L3 and above need a GitHub App**, because agents never write to GitHub directly: every agent issue, claim, review, PR, and merge goes through request relays that start only when the hive has a usable App (`app_id` set and an installation). On a PAT-only hive those requests stay queued on disk, unprocessed, with no warning. Use a GitHub App for production hives because installation tokens are scoped to selected repositories and can author PRs as the app bot when `github.app_authored_prs` is enabled.
@@ -45,7 +45,7 @@ Fine-grained PATs are supported — the token is sent as a plain bearer, same as
 | Actions | Read and write | Read and write | Read and write — needed by the default-on gated-run approval sweep (`governor.ci.auto_approve_workflows`); Read suffices with it set to `false`, see below |
 | Commit statuses | Read | Read | Read and write — needed when `governor.labels.automerge` is the default `lgtm` on a Prow repository, so the queue action can set the `prow/lgtm` status beside the label. With only Read the hive says so once at boot, every queue action still applies the label, the PR gets one comment that the status could not be set, and the refused write is not retried for an hour. |
 
-Since the gated-run approval sweep (`governor.ci.auto_approve_workflows`, **default on**, [#16603](https://github.com/hivecommons/hive/issues/16603)) Hive approves `action_required` `pull_request` runs with the App token — `POST /actions/runs/{id}/approve`, once per PR head, for Dependabot/Renovate/App-authored or -triggered runs and for heads a verified owner or merger admitted from the dashboard — which needs **Actions: Read and write**. With only **Actions: Read** the call fails with `403`, the hive records one `permission_error` in `/api/status` `workflow_approvals`, logs `workflow approval refused; needs workflow approval on GitHub`, and the CI caption reads `CI waiting · needs workflow approval on GitHub`; the refusal is recorded per PR head and not retried, so granting the permission afterwards takes effect for new heads (or after a hive restart), while an already-refused head needs **Approve and run** on GitHub or a fresh push; set `governor.ci.auto_approve_workflows: false` to stay on Read and leave approvals to the `/ok-to-test` workflow described below. The other direct approval Hive performs — a contributor-lane PR whose author the contributor registry admitted at a `require_tiers` tier (`auto_merge.contributor_lane.approve_held_runs_for_registry_trusted`, default on) — needs the same grant. For that path it is **optional**: without it the call fails with `403 Resource not accessible by integration`, the hive labels the PR `hive:unauthorized`, posts one comment naming the permission and the human step (**Approve and run** on the checks banner or Actions tab, with the run ids), logs `lane unauthorized` once per head, parks the PR at 085 (`Awaiting human: approve workflow runs` in the activity monitor), and clears all of it the tick the required checks report ([#14589](https://github.com/hivecommons/hive/issues/14589)). When GitHub leaves same-repository `pull_request` runs in `action_required` on trusted Dependabot/Renovate/App PRs or registry-trusted `author/clanker` PRs, and the approval sweep is off or lacks the grant, Hive posts `/ok-to-test` once for that head and reports `workflow-approval-required:<ctx>` / `stage/085-needs-decision` until the repository's own self-contained `hive-ok-to-test` workflow approves the held runs. The approval is performed by that repository's `GITHUB_TOKEN` through `.github/workflows/hive-ok-to-test.yml`; that path needs no Prow and no Hive App Actions-write grant, and it never covers fork heads. Fork heads are reached only by the two App-token paths above — the gated-run approval sweep and the registry-trusted contributor lane — since GitHub holds only fork `pull_request` runs behind the gate; a trusted head's workflow files then run on the repository's runners, which is what the **Actions: Read and write** grant buys. No path approves runs on PRs carrying `sentinel-alert`.
+Since the gated-run approval sweep (`governor.ci.auto_approve_workflows`, **default on**, [#16603](https://github.com/hivecommons/hive/issues/16603)) Hive approves `action_required` `pull_request` runs with the App token — `POST /actions/runs/{id}/approve`, once per PR head, for Dependabot/Renovate/App-authored or -triggered runs and for heads a verified owner or merger admitted from the dashboard — which needs **Actions: Read and write**. With only **Actions: Read** the call fails with `403`, the hive records one `permission_error` in `/api/status` `workflow_approvals`, logs `workflow approval refused; needs workflow approval on GitHub`, and the CI caption reads `CI waiting · needs workflow approval on GitHub`; the refusal is recorded per PR head and not retried, so granting the permission afterwards takes effect for new heads (or after a hive restart), while an already-refused head needs **Approve and run** on GitHub or a fresh push; set `governor.ci.auto_approve_workflows: false` to stay on Read and leave approvals to the `/ok-to-test` workflow described below. The other direct approval Hive performs — a contributor-lane PR whose author the contributor registry admitted at a `require_tiers` tier (`auto_merge.contributor_lane.approve_held_runs_for_registry_trusted`, default on) — needs the same grant. For that path it is **optional**: without it the call fails with `403 Resource not accessible by integration`, the hive labels the PR `hive:unauthorized`, posts one comment naming the permission and the human step (**Approve and run** on the checks banner or Actions tab, with the run ids), logs `lane unauthorized` once per head, parks the PR at 085 (`Awaiting human: approve workflow runs` in the activity monitor), does not POST that head again until it changes or the installation gains **Actions: Read and write** (unlike the gated-run sweep above, the contributor lane re-reads the grant at most every five minutes and tries a refused head once more when it appears; a restart also tries each head once more), and clears all of it the tick the required checks report ([#14589](https://github.com/hivecommons/hive/issues/14589)). When GitHub leaves same-repository `pull_request` runs in `action_required` on trusted Dependabot/Renovate/App PRs or registry-trusted `author/clanker` PRs, and the approval sweep is off or lacks the grant, Hive posts `/ok-to-test` once for that head and reports `workflow-approval-required:<ctx>` / `stage/085-needs-decision` until the repository's own self-contained `hive-ok-to-test` workflow approves the held runs. The approval is performed by that repository's `GITHUB_TOKEN` through `.github/workflows/hive-ok-to-test.yml`; that path needs no Prow and no Hive App Actions-write grant, and it never covers fork heads. Fork heads are reached only by the two App-token paths above — the gated-run approval sweep and the registry-trusted contributor lane — since GitHub holds only fork `pull_request` runs behind the gate; a trusted head's workflow files then run on the repository's runners, which is what the **Actions: Read and write** grant buys. No path approves runs on PRs carrying `sentinel-alert`.
 
 Install the workflow in each governed repository: run `hivectl ok-to-test-template > .github/workflows/hive-ok-to-test.yml` against your hive (it reads the App bot login from `/api/config`; pass `--app-login <your-app>[bot]` to override), or copy `src/docs/templates/hive-ok-to-test.yml` and replace `HIVE_APP_LOGIN[bot]` with the App bot login shown by Hive for that installation.
 
@@ -96,13 +96,57 @@ Repository permissions used by the dashboard setup UI are:
 | Administration | Read-only | Read branch-protection rules before the merge-request watcher lands a PR; Hive refuses closed if it cannot verify the base branch is protected. |
 | Commit statuses | Read/write | Needed when `governor.labels.automerge` is the default `lgtm` on a repository running Prow's commit-bound `lgtm` (prow-github-actions v3): the queue action sets a `prow/lgtm` success status on the approved head so Prow does not strip the label. Without the write grant the label and approval still land: the hive logs the degraded status paths once at boot (or, when the boot grant read could not tell, the first 403 once per run), posts one PR comment saying the status could not be set, and skips that repository's `prow/lgtm` write for an hour before probing again. Choose a distinct label such as `hive/auto-merge` if you would rather keep this at Read. |
 | Dependabot alerts | Read-only | Required for the sec-check agent's Dependabot scanning (`gh api repos/<org>/<repo>/dependabot/alerts`, [#17426](https://github.com/hivecommons/hive/issues/17426)). Least privilege: only the token minted for an agent with role `sec-check` at ISSUES_AND_PRS or ISSUES_PRS_MERGE ([#17496](https://github.com/hivecommons/hive/issues/17496)) requests `vulnerability_alerts: read`; every other agent's token is unchanged. The App itself must still declare the permission, and that is a GitHub UI change only the App owner can make — see [Adding a permission to an existing App](#adding-a-permission-to-an-existing-app). Optional: until it is declared and re-accepted, the sec-check mint logs `scoped token mint with vulnerability_alerts:read failed; retrying without it`, mints without the grant, and the Dependabot call returns 403; the hive still mints tokens and every other agent is unaffected. |
-| Workflows | Read/write | Let trusted-tier agents push branches that modify `.github/workflows/`, and let the contributor lane merge an owner-approved PR that edits `.github/workflows/**` (`auto_merge.contributor_lane.owner_approval_releases_workflow_fence`, [#14664](https://github.com/hivecommons/hive/issues/14664)); without the grant such a merge is refused and the hive marks the PR `hive:unauthorized` (`merge-workflow-path`) and parks it at 090 for a maintainer's **Merge** click. Without it GitHub also rejects any GitHub App-token push touching those files server-side ("refusing to allow a GitHub App to create or update workflow … without workflows permission") no matter what the token requests. Maintainer user credentials are separate and can still push workflow-file changes when their account has the normal repository rights; the Hive App cannot until this grant is added **and re-accepted on each installation** (an existing install must approve the new permission under Settings → Integrations → the app → Review request). See [`hive-open-pr`](https://github.com/hivecommons/hive/blob/v5/src/docs/hive-open-pr.md#workflow-file-pushes-rejected-by-app-tokens) for the agent delivery procedure and [#6985](https://github.com/hivecommons/hive/issues/6985) for the outstanding permission change. |
+| Code scanning alerts | Read-only (optional) | Only for the opt-in code scanning sweep (`code_scanning`, off by default): it reads a repository's open alerts to file grouped issues ([code-scanning.md](/docs/hive/code-scanning)). This is GitHub's `security_events` permission. Without it the sweep shows a "Code Scanning Alerts Not Readable" notice for that repository and retries every six hours; nothing else uses it. |
+| Repository security advisories | Read-only (optional) | Only for the account menu's security advisory count ([#24076](https://github.com/hivecommons/hive/issues/24076)): every 15 minutes the hive lists each repository's advisories to count them by state, and the dashboard shows the open (triage + draft) count linked to GitHub's advisories page, never an advisory's details. This is GitHub's `repository_advisories` permission. GitHub answers a caller without it with only the advisories that caller collaborates on, so without the grant the count reads `—` (unknown), never an undercount. A token-authenticated hive needs a token whose user is a repository admin, for the same reason. |
+| Workflows | Read/write | Let trusted-tier agents push branches that modify `.github/workflows/`, and let the contributor lane merge an owner-approved PR that edits `.github/workflows/**` (`auto_merge.contributor_lane.owner_approval_releases_workflow_fence`, [#14664](https://github.com/hivecommons/hive/issues/14664)); without the grant such a merge is refused and the hive marks the PR `hive:unauthorized` (`merge-workflow-path`) and parks it at 090 for a maintainer's **Merge** click. Without it GitHub also rejects any GitHub App-token push touching those files server-side ("refusing to allow a GitHub App to create or update workflow … without workflows permission") no matter what the token requests. Maintainer user credentials are separate and can still push workflow-file changes when their account has the normal repository rights; the Hive App cannot until this grant is added **and re-accepted on each installation** (an existing install must approve the new permission under Settings → Integrations → the app → Review request). See [`hive-open-pr`](https://github.com/hivecommons/hive/blob/v6/src/docs/hive-open-pr.md#workflow-file-pushes-rejected-by-app-tokens) for the agent delivery procedure and [#6985](https://github.com/hivecommons/hive/issues/6985) for the outstanding permission change. |
 
 Organization permission:
 
 | Permission | Level | Why |
 | --- | --- | --- |
 | Members | Read-only | Identify contributors and owners where configured. |
+
+### Permission preflight banner
+
+The dashboard preflights the App's declared permissions (`GET /app` →
+`permissions`) against the source App's permission set — the hub-published
+desired-permissions manifest, merged over the set the hive's **enabled
+features** need — and raises one warning in the
+`systemAlerts` list of `/api/status` (`github-app-missing-permission:all`) that
+names every gap, for example:
+
+> this hive's GitHub App `hivecommons-hive` is missing 2 permissions the source
+> App `hivecommons-app` declares: `organization_hooks: write` and
+> `workflows: write`.
+
+The link points at the App's Permissions & events page for the account that
+**owns** the App, resolved from `GET /app` (`owner.login` and `slug`) — not the
+installation's account, which can differ, for example
+`https://github.com/organizations/<app-owner>/settings/apps/<slug>/permissions`.
+When `GET /app` cannot be resolved the banner omits the link rather than
+emitting a guessed URL. The installation's own grants
+(`GET /app/installations/{id}` → `permissions`) are consulted too, so the banner
+can also say which permissions the App declares but this installation has not
+yet accepted. The banner clears once the App declares the grants and the
+installation has accepted them. A failed probe leaves the existing banner alone
+so a transient GitHub outage cannot hide a real gap.
+
+The required set is a table (`permissionRules` in
+`pkg/apphealth/permissions.go`) so a new feature adds one entry rather than
+teaching every caller a permission name:
+
+| Permission | Level | Required when | Needed for |
+| --- | --- | --- | --- |
+| `issues` | write | the hive has `project.repos` | issue tracking, digests and review comments |
+| `pull_requests` | write | the hive has `project.repos` | opening and updating pull requests |
+| `contents` | read | the hive has `project.repos` | reading repository contents and checks |
+| `checks` | read | the hive has `project.repos` | reading CI check runs and statuses |
+| `workflows` | write | `auto_merge.contributor_lane` is enabled (default on) | merging or pushing changes under `.github/workflows/` |
+| `organization_hooks` | write | webhooks are configured on this hive, and it is not polling by design (`owner_chose_polling` or `not_reachable`) | the one-click **Create webhook for me** action |
+
+The same remedy is used by the `412` returned when **Create webhook for me**
+finds the installation lacks `organization_hooks`/`repository_hooks` write, so
+the banner and the failed action point at the same page.
 
 ### Adding a permission to an existing App
 
@@ -135,6 +179,47 @@ The hive confirms the grant landed when the `scoped token mint with
 vulnerability_alerts:read failed` (or `workflows:write failed`) warning stops
 appearing in the spoke log on the next mint for that tier.
 
+### Fleet-wide permission changes (hub manifest)
+
+A permission requirement belongs to the App, not to one hive
+([#22480](https://github.com/hivecommons/hive/issues/22480)). On a hub-linked
+fleet the App owner declares it once, and the hub tells the fleet:
+
+- **The App's webhook URL is the hub.** `installation` and
+  `installation_repositories` are App-level events: GitHub delivers them only
+  to the webhook URL configured on the App itself (the hub's
+  `POST /api/github/webhook`, verified with the App's webhook secret), never
+  to an org or repository webhook a hive creates. The hub is therefore the one
+  subscriber that sees every installation's grant change, for every org the
+  App is installed on, and records each installation's granted permissions
+  from those events. A hive needs no webhook of its own for this. See
+  [App-level installation events](/docs/hive/webhooks#app-level-installation-events).
+- **The manifest is where requirements live.** The App owner (the hub
+  operator) declares "as of manifest version N, hives need X" in the hub's
+  desired-permissions manifest, `/data/saas/app-permissions-manifest.json` or
+  the path in `HIVE_HUB_PERMISSIONS_MANIFEST`: add or raise the permission's
+  entry (`name`, `level`, and optionally `feature`, `rationale`,
+  `min_hive_version`, `since`) and bump `version`. The hub reloads it within a
+  minute and serves it on the heartbeat channel. Declare the permission on
+  the App first (step 1 above): the manifest states what hives need, it does
+  not change what the App asks installations for. Format and validation are
+  in [hub-deployment.md](/docs/hive/hub/self-hosted-hub-deployment#desired-permissions-manifest).
+- **One fleet report, not one banner per hive.** When a recorded grant is
+  below the manifest, the hub files a single issue per App slug, permission
+  and manifest version, listing the installations that are short; later ones
+  join that issue's seen-log comment. A new manifest version that is still
+  short files a new report.
+
+**Guarantee:** a revoked or newly required grant is visible on every hive
+within 10 minutes, independent of webhooks. Each hive's own preflight (above)
+re-reads `GET /app/installations/{id}` every 10 minutes and compares it with
+its requirement set, whether or not the hive is hub-linked or receives any
+webhook. That set is the compiled table, merged with the hub manifest once a
+hive consumes it ([#22484](https://github.com/hivecommons/hive/issues/22484)).
+The hub's installation events only make the signal faster and fleet-wide:
+its heartbeat answer carries `permission_recheck` for a short grant, and it
+files the fleet report above.
+
 ### Optional shared-CI recovery
 
 The shared-CI rerun sweep (`shared_ci_rerun.enabled`, default on) can inspect
@@ -144,8 +229,24 @@ baseline permission for every Hive App. A refusal is an operator handoff, not
 a source-code defect: Hive records `unauthorized:rerun-shared-ci`, posts one
 head-scoped actionable note using the existing unauthorized mechanism, and
 retries no more than once per repository per permission cooldown (one hour).
+The refusal becomes the PR's stage (085, "re-run CI") only when CI is what
+holds the PR. When a reviewer requested changes or asked for a decision, or
+the PR is already at 085 for another reason, that stays the stage and the
+re-run ask is only the extra note, so the real blocker is not hidden.
 An unchanged PR remains eligible after the cooldown; a successful rerun or
-observing no failed runs clears the recovery block.
+observing no failed runs clears the recovery block. A hive that does not grant
+the permission can turn the sweep off with the **Re-run PRs after a shared-CI
+incident** toggle (Settings → Features → Quality loops & release health →
+Shared-CI recovery) or the admin MCP `governor.feature_settings` field
+`sharedCiRerunEnabled`, which stops the attempts and their notes.
+
+The transient-CI re-run (a red hive or trusted-bot PR whose failing runs all
+carry `hive-ci-transient`, see ADR-0010) uses the same `rerun-failed-jobs`
+call and the same per-repository refusal backoff. Without Actions write it
+logs `transient CI rerun forbidden` and posts no note, and the head goes back
+to the ordinary fix loop (a trusted-bot PR goes to a person, with a hand-off
+comment saying the re-run was not allowed). It is turned off together with the fix loop by
+`escalation.disabled`.
 
 A maintainer may re-run the named workflow with their already-authorized
 identity. That manual recovery does **not** change the App's permissions. For
@@ -338,6 +439,36 @@ When the reviewer App loads and `app_slug` is set, the review relay posts review
 
 A reviewer APPROVE is always posted as COMMENT, and merging stays with the author App. There is no `allow_approve` setting: the loader refuses the key. It also refuses a reviewer `app_id` equal to `github.app_id`, a missing reviewer `installation_id`, a reviewer on a PAT-only hive (no author App), and `identities` on a hive whose repos are all on a non-GitHub forge.
 
+### Restricting which accounts may install the App
+
+A private GitHub App can only be installed on the account that owns it, so a hive that works repos in more than one org needs a **public** App, and GitHub cannot restrict who installs a public App. A stranger's installation grants nothing in your orgs, but your hive would receive validly signed webhooks for it and your App key could mint tokens on it. List the accounts you accept with `github.allowed_installation_accounts` (#22836):
+
+```yaml
+github:
+  allowed_installation_accounts:
+    - id: 12345678        # numeric account ID; the only field matched
+      login: example-org  # readable label only: logins can be renamed
+    - id: 23456789
+      login: example-secondary-org
+```
+
+Find an account's ID with `gh api /orgs/<org> --jq .id` (or `/users/<login>`). Include the account that owns the App. When the list is non-empty, an installation on any other account:
+
+- is never used to mint a token: every mint looks up the installation's account with the App JWT first, and refuses when that lookup fails;
+- has its webhooks dropped at `/api/webhook/github` before any handler runs (the account comes from `installation.account`, `organization` or `repository.owner` of the signed payload; a delivery naming an installation but no account is dropped too);
+- is listed under **Settings → Forge App → GitHub webhooks → App installation allowlist**, with the account login and ID and whether it was removed. The hive records it when its `installation` webhook arrives and in a sweep of `GET /app/installations` at startup.
+
+By default the allowlist is report-only: refused installations stay installed, and the dashboard shows each one as *not removed* with the report-only reason. Uninstalling an App cannot be undone by the hive (only the installing account can reinstall it), so deleting off-list installations is a separate opt-in:
+
+```yaml
+github:
+  remove_off_list_installations: true  # default false
+```
+
+With it on, each refused installation is also deleted with `DELETE /app/installations/{id}`, both while its `installation` webhook is answered and in the startup sweep. Two installations are refused but never deleted, even then. The hive's own configured `installation_id` (and `docs_installation_id` and the reviewer App's installation) is protected, so a typo in the list cannot uninstall the App from your own org: fix the list or the ID instead. And a hive only deletes installations when the App's owner account is itself on the list, so a hive on a shared fleet App cannot uninstall other tenants; it still refuses their tokens and drops their webhooks. An empty list keeps today's behavior. Both settings are read at startup; restart the hive after changing them.
+
+If your organizations belong to a GitHub Enterprise Cloud enterprise, an enterprise-owned App can be installed across the enterprise's orgs while staying private. That is the stronger option when it is available, because GitHub itself then refuses outside installations; keep the allowlist as a second layer.
+
 ## Choosing a Setup URL
 
 The Setup URL is a **browser redirect target**, not a callback GitHub's servers
@@ -425,16 +556,18 @@ To rotate a private key, generate a new key in GitHub, mount it at the configure
 
 ## API quota: conditional requests and post-reset pacing
 
-An installation token has an hourly REST allowance (about 6,650 requests for a 16-repo installation) shared by everything that uses that installation — the hive's own sweeps and every agent's scoped token. Two behaviours in the shared HTTP transport keep the hive's share small ([#7430](https://github.com/hivecommons/hive/issues/7430)):
+An installation token has an hourly REST allowance (about 6,650 requests for a 16-repo installation) shared by everything that uses that installation — the hive's own sweeps and every agent's scoped token. These behaviours in the shared HTTP transport keep the hive's share small ([#7430](https://github.com/hivecommons/hive/issues/7430), [#22866](https://github.com/hivecommons/hive/issues/22866)):
 
 - **Conditional requests.** Every repeat `GET` of a resource the hive has already fetched carries `If-None-Match` with the remembered `ETag`; GitHub answers `304 Not Modified`, which is **not charged** against the quota, and the hive replays the remembered body. Unchanged issue and PR lists — the common case between two governor cycles — cost nothing. Cached bodies are keyed by the requesting identity as well as the URL, so an agent's scoped token never reads a body the App fetched. A replayed response carries `X-Hive-Cache: revalidated`. The cache is bounded — `github.etag_cache_max_mb` (default `128` MiB of gzip-compressed bodies, env `HIVE_GITHUB_ETAG_CACHE_MAX_MB`) and `github.etag_cache_max_entries` (default `8192`) — and evicts least-recently-used bodies past either bound. A body evicted before its next poll costs a charged fetch instead of a free `304`, so a hive whose hit rate slides while **Debug → GitHub API budget → ETag cache** sits at the cap should raise the cap; the change applies from Settings → Forge App without a restart.
 - **Post-reset pacing.** When GitHub answers a primary-limit `403` (`X-RateLimit-Remaining: 0`), the hive does not fire everything it had queued the instant the window resets — that is how a spoke re-exhausted its quota one second after every reset. For ten minutes after the reset, requests are spaced ~2 s apart (the same slow start already used after a secondary limit), so the new window is spent gradually.
+- **Critical reserve.** Once the hive's own core bucket is below `github.api_critical` (default `250`), only the governor's enumeration and reconcile pass may spend what is left until the reset. Every other request on that bucket fails at once and logs `github api budget below the critical reserve: only enumeration may spend until the reset` (once a minute per caller). The hive therefore keeps seeing new issue and PR state instead of going blind until the reset. Searches, GraphQL, `/rate_limit`, the reviewer App and agent traffic (held back separately by the proxy's reserve floor) are not refused here.
+- **Cold-start pacing.** After a restart every loop runs its first pass at once, against an empty conditional-request cache. When the first rate-limit reading after the restart shows less headroom above `github.api_reserve` than the window's linear share (limit × time to reset ÷ one hour), the first ten minutes are paced the same way as after a reset, and the hive logs `github cold-start pacing engaged`.
 
 If a hive is still exhausting its quota, look for consumers outside the hive process on the same installation: agents' `gh` calls and the API proxy count against it too.
 
 ## Hub-distributed App keys (hosted fleet) — operator runbook
 
-On a hosted fleet the hub — not the hive owner — is the App-key authority. The hub keeps one PEM per cluster at `/data/saas/app-keys/<clusterID>.pem` (owner-only file modes, on the same PVC as the hub's other secrets) and reconciles it to every spoke on that cluster over the heartbeat. A claimed hive whose cluster has no stored key is delivered `key_delivered=false` at claim time and then receives nothing on any beat — it stays `Degraded` on `key-missing` forever until an operator uploads a key. **The hive owner cannot see, supply, or fix this key**; every owner-facing surface deliberately stays silent for the operator-side states (`key-missing`, `key-invalid`, `no-app-assigned`).
+On a hosted fleet the hub — not the hive owner — is the App-key authority. The hub keeps one PEM per cluster at `/data/saas/app-keys/<clusterID>.pem` (owner-only file modes, on the same PVC as the hub's other secrets) and reconciles it to every spoke on that cluster over the heartbeat. The one exception is a forge-only spoke: when the spoke reports that every one of its repos is off GitHub (`forge_kind` not `github` and `no_github_repos` set), the hub skips the cluster App for it. A mixed hive with any GitHub repo still gets the key, and an older spoke that does not send `no_github_repos` keeps the previous behaviour. A claimed hive whose cluster has no stored key is delivered `key_delivered=false` at claim time and then receives nothing on any beat — it stays `Degraded` on `key-missing` forever until an operator uploads a key. **The hive owner cannot see, supply, or fix this key**; every owner-facing surface deliberately stays silent for the operator-side states (`key-missing`, `key-invalid`, `no-app-assigned`).
 
 ### Uploading (or replacing) a cluster's App key
 
@@ -457,7 +590,7 @@ The response echoes back only the key's **fingerprint** (never the key), so you 
 {"cluster_id": "oke-frankfurt-1", "app_id": 123456, "has_key": true, "fingerprint": "sha256:..."}
 ```
 
-Compare that fingerprint with one computed locally from the PEM you meant to upload. Delivery to the spokes then happens automatically on the next heartbeats — no restart needed.
+Compare that fingerprint with one computed locally from the PEM you meant to upload. Delivery to the spokes then happens automatically on the next heartbeats — no restart needed. Forge-only spokes (see above) are skipped.
 
 ### Checking which clusters hold a key
 

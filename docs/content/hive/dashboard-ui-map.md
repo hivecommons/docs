@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/dashboard-ui-map.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/dashboard-ui-map.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Dashboard UI map
 
@@ -58,6 +58,8 @@ terminal, sign in that agent's CLI (for example Copilot or Claude); see
 | Add a repository | Settings, **Repos** tab: type `org/repo` or a GitHub URL, click **+ Add**, then **Save & close**. See [Repos](/docs/hive/dashboard/dashboard-settings-explained#repos). |
 | Pause or resume one agent | Sidebar, **Agents**, **Control panel**: on the agent's card click **⏸ pause**, and **▶ resume** to lift it. Owner only. See [Resuming a paused agent](/docs/hive/dashboard/dashboard-page-reference#resuming-a-paused-agent). |
 | Pause every agent at once | The fleet breaker chip in the top bar. Releasing it restores only the agents the breaker paused. |
+| Upgrade, restart, pause or resume a self-hosted hive you registered | Hub site, **My Hives**, **Self-hosted hives**: the entry's owner-only buttons ask for an approval signed with `hivectl owner-action sign`; the hive runs it on its next heartbeat and the badge shows `done`, `failed` or `rejected`. See [Upgrade, restart or pause a self-hosted hive from the hub](/docs/hive/hub/hosted-hive-hub-onboarding#5-upgrade-restart-or-pause-a-self-hosted-hive-from-the-hub). |
+| See when the GitHub API budget runs out | The ⏳ **GitHub API** chip in the top bar: calls left, the reset and the burn, amber or red when the pace reaches conserve or critical before the reset. In the Advanced view, click it for Debug → GitHub API budget. See [Burn rate and projected run-out](/docs/hive/operator-reference/runtime-and-quota#burn-rate-and-projected-run-out). |
 | Configure one agent | The ⚙ button on the agent's card opens its settings tabs (listed below). |
 | Add an agent | Sidebar, **Agents** group: **＋ Add agent**. |
 | Change the ACMM level | The level chip in the top bar, or Settings, **General**. See [ACMM levels](/docs/hive/agent-configuration#acmm-levels-agent-rosters-as-packs). |
@@ -65,6 +67,7 @@ terminal, sign in that agent's CLI (for example Copilot or Claude); see
 | Approve or reject a proposed action | The **Approvals** section. |
 | Change the dashboard theme | Settings, **Appearance**. See [Appearance themes](/docs/hive/dashboard/dashboard-page-reference#appearance-themes). |
 | Choose which sections show and in what order | Drag a section by its ⠿ grip, or reorder the **Dashboard** group in the sidebar. See [Reorder sections](/docs/hive/dashboard/dashboard-page-reference#reorder-sections). |
+| Reorder or collapse sidebar groups | Drag a group heading by its ⠿ grip, use its ↑/↓ buttons or Alt+↑/↓, and click the group name to collapse or expand it. See [Arrange sidebar groups](/docs/hive/dashboard/dashboard-page-reference#arrange-sidebar-groups). |
 | Read what a section means | The **?** mark beside its heading opens its entry in [Dashboard sections explained](/docs/hive/dashboard-sections). |
 | Report a bug | Sidebar, **Help**, **Report an Issue**. |
 
@@ -79,6 +82,7 @@ terminal, sign in that agent's CLI (for example Copilot or Claude); see
 | Dashboard | **Overview** | Overview | How many issues and pull requests Hive is tracking right now, and how many of them it can work on. | [Overview](/docs/hive/dashboard-sections#overview) |
 | Dashboard | **Hive activity monitor** | Hive activity monitor | A progress strip per open issue and pull request showing which step of the pipeline it is on and who must act next. | [Hive activity monitor](/docs/hive/dashboard-sections#hive-activity-monitor) |
 | Dashboard | **Governor** | Governor | How busy Hive thinks your projects are right now, and how often it wakes its workers as a result. | [Governor](/docs/hive/dashboard-sections#governor) |
+| Dashboard | **Runs** | Runs | Longer pieces of work Hive is carrying out in stages, and which ones are waiting for you. | [Runs](/docs/hive/dashboard-sections#runs) |
 | Dashboard | **Throughput** | Throughput | How many pull requests were opened, merged and closed over a chosen time window, and who did the work. | [Throughput](/docs/hive/dashboard-sections#throughput) |
 | Collaborate | **Inbox** | Inbox | Voice recordings and dictations waiting for you to file them as an RFC or keep as knowledge. | [Inbox](/docs/hive/dashboard-sections#inbox) |
 | Collaborate | **Calendar** | Calendar | Meetings hive will join, about a minute before each starts: add one, approve or decline requests, or skip and cancel. | [Calendar](/docs/hive/dashboard-sections#calendar) |
@@ -87,12 +91,13 @@ terminal, sign in that agent's CLI (for example Copilot or Claude); see
 | Collaborate | **Inception (spek)** (only when switched on) | Inception (spek) | Named terminal sessions running command-line AI tools inside Hive; everyone who can see one watches live and one person at a time holds the keyboard. | [Inception (spek)](/docs/hive/dashboard-sections#inception-spek) |
 | Agents | **Control panel** | Control panel | One card per worker with its status and buttons to pause, restart or configure it. | [Control panel](/docs/hive/dashboard-sections#control-panel) |
 | Agents | **Activity** | Activity | One line per worker showing what it is doing now, how long since it last acted, and which issues it has reserved. | [Activity](/docs/hive/dashboard-sections#activity) |
-| Agents | **All agents (n)**: one entry per agent, plus **＋ Add agent** and **＋ Group** | | Opens that agent's card. Collapsing the list keeps the entries above it visible. | [Control panel](/docs/hive/dashboard-sections#control-panel) |
+| Agents | **All agents (n)**: one entry per agent, plus **＋ Add agent** and **＋ Group** | | Opens that agent's card. A ClankeR row is one person+role with a ×N count: click it to expand each live instance, the items it is working on right now (with an idle marker when it holds none). A runner the hub would refuse carries a 🔒 not-authorized pill naming the missing gate, with owner-only Authorize/Block actions under the row; granted roles with no live relay show as quiet "unregistered" rows only when work, a replica floor or a max_runners cap expects a runner. Collapsing the list keeps the entries above it visible. | [Control panel](/docs/hive/dashboard-sections#control-panel) |
 | Resources | **Projects** | Projects | One card per repository Hive looks after, listing its open issues and pull requests grouped by what each one needs next. | [Projects](/docs/hive/dashboard-sections#projects) |
 | Resources | **Contributors** | Contributors | The people who lend their computers or AI helpers to your projects, and how far Hive trusts each of them. | [Contributors](/docs/hive/dashboard-sections#contributors) |
 | Intelligence | **Advisory** | Advisory | Reports, advice and suggestions Hive has written about your projects and about how it is running. | [Advisory](/docs/hive/dashboard-sections#advisory) |
 | Intelligence | **ACMM Eval** | ACMM Eval | How ready your repositories are for Hive to work on them alone, scored against a published checklist. | [ACMM Eval](/docs/hive/dashboard-sections#acmm-eval) |
 | Intelligence | **Knowledge** | Knowledge | The facts Hive has learned about your projects, where they came from, and how much Hive trusts each one. | [Knowledge](/docs/hive/dashboard-sections#knowledge) |
+| Intelligence | **Search** (only when switched on) | Search | Find past pull requests, issues, review records and findings across your projects by keyword, with a link to each one. | [Search](/docs/hive/dashboard-sections#search) |
 | Intelligence | **Experiment Lab (nous)** (only when switched on) | Experiment Lab | An experimental planner that tries out code changes in your repositories and records what it learned. | [Experiment Lab](/docs/hive/dashboard-sections#experiment-lab) |
 | Pull requests | **Review** | Review | Review Pipeline shows pull requests by stage first; Review Queue lists the same open pull requests in Hive's suggested review order. | [Review](/docs/hive/dashboard-sections#review) |
 | Pull requests | **PR timeline** | PR timeline | A timeline of recent pull requests, from when they were opened to when they were merged or got stuck. | [PR timeline](/docs/hive/dashboard-sections#pr-timeline) |
@@ -117,6 +122,7 @@ Open **⚙ Settings** in the top bar. The tabs, in the order the dialog shows th
 |---|---|
 | **General** | [Settings: General](/docs/hive/dashboard/dashboard-settings-explained#general) |
 | **Appearance** | [Settings: Appearance](/docs/hive/dashboard/dashboard-settings-explained#appearance) |
+| **Skins** | [Settings: Skins](/docs/hive/dashboard/dashboard-settings-explained#skins) |
 | **Dashboard** | [Settings: Dashboard](/docs/hive/dashboard/dashboard-settings-explained#dashboard) |
 | **Agents** | [Settings: Agents](/docs/hive/dashboard/dashboard-settings-explained#agents) |
 | **Thresholds** | [Settings: Thresholds](/docs/hive/dashboard/dashboard-settings-explained#thresholds) |
@@ -125,16 +131,20 @@ Open **⚙ Settings** in the top bar. The tabs, in the order the dialog shows th
 | **Workflows** | [Settings: Workflows](/docs/hive/dashboard/dashboard-settings-explained#workflows) |
 | **Budget** | [Settings: Budget](/docs/hive/dashboard/dashboard-settings-explained#budget) |
 | **Notifications** | [Settings: Notifications](/docs/hive/dashboard/dashboard-settings-explained#notifications) |
+| **Channels** | [Settings: Channels](/docs/hive/dashboard/dashboard-settings-explained#channels) |
 | **Health** | [Settings: Health](/docs/hive/dashboard/dashboard-settings-explained#health) |
 | **Sensing** | [Settings: Sensing](/docs/hive/dashboard/dashboard-settings-explained#sensing) |
 | **Logging** | [Settings: Logging](/docs/hive/dashboard/dashboard-settings-explained#logging) |
 | **Features** | [Settings: Features](/docs/hive/dashboard/dashboard-settings-explained#features) |
+| **Extensions** | [Dashboard settings explained](/docs/hive/dashboard/dashboard-settings-explained) |
+| **Skills** | [Dashboard settings explained](/docs/hive/dashboard/dashboard-settings-explained) |
 | **Knowledge** | [Settings: Knowledge](/docs/hive/dashboard/dashboard-settings-explained#knowledge) |
 | **Inbox** | [Settings: Inbox](/docs/hive/dashboard/dashboard-settings-explained#inbox) |
 | **Project Observability** | [Settings: Project Observability](/docs/hive/dashboard/dashboard-settings-explained#project-observability) |
 | **Meetings** | [Settings: Meetings](/docs/hive/dashboard/dashboard-settings-explained#meetings) |
 | **Meeting attendee** | [Settings: Meeting attendee](/docs/hive/dashboard/dashboard-settings-explained#meeting-attendee) |
 | **Advisory** | [Settings: Advisory](/docs/hive/dashboard/dashboard-settings-explained#advisory) |
+| **Smart classifier** | [Dashboard settings explained](/docs/hive/dashboard/dashboard-settings-explained) |
 | **Work Source** | [Settings: Work Source](/docs/hive/dashboard/dashboard-settings-explained#work-source) |
 | **Hub** | [Settings: Hub](/docs/hive/dashboard/dashboard-settings-explained#hub) |
 | **Forge App** | [Settings: Forge App](/docs/hive/dashboard/dashboard-settings-explained#forge-app) |

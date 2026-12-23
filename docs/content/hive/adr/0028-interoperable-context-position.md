@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/adr/0028-interoperable-context-position.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/adr/0028-interoperable-context-position.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # ADR-0028: Position on interoperable context
 
@@ -27,7 +27,7 @@ Hive operators will increasingly be asked "is your hive interoperable?" The
 question deserves a written answer that says what Hive already does, what it
 deliberately does not do, and what would have to change for the answer to
 change. This record is that answer, in the same register as
-[the Symphony alignment review](https://github.com/hivecommons/hive/blob/v5/docs/design/symphony-spec-alignment.md):
+[the Symphony alignment review](https://github.com/hivecommons/hive/blob/v6/docs/design/symphony-spec-alignment.md):
 map, don't chase, and never claim conformance that has not been earned.
 
 ## Decision
@@ -39,7 +39,7 @@ the working group and ships no new format in response to the letter.**
 Three concrete positions:
 
 1. **The letter's boundary already holds in the knowledge layer.**
-   [`LayerType`](https://github.com/hivecommons/hive/blob/v5/src/pkg/knowledge/types.go) is personal/project/org/community
+   [`LayerType`](https://github.com/hivecommons/hive/blob/v6/src/pkg/knowledge/types.go) is personal/project/org/community
    with a `Precedence()` order and a per-layer `Shared` flag and `URL`. Personal
    is the "memories and personalization stay private" bucket. A shared
    project/org/community layer that carries a `URL` is a portable,
@@ -48,7 +48,7 @@ Three concrete positions:
 
 2. **The `cli-memory` draft gate is Hive's precondition for any inbound
    context.** Interoperable context means ingesting other agents' output.
-   [`IsAutoMemoryDraft`](https://github.com/hivecommons/hive/blob/v5/src/pkg/knowledge/auto_memory.go) already hard-excludes
+   [`IsAutoMemoryDraft`](https://github.com/hivecommons/hive/blob/v6/src/pkg/knowledge/auto_memory.go) already hard-excludes
    unreviewed agent-written facts from the kick primer, the advisor and
    agent-identified reads until an operator approves them. Any future import of
    a foreign context bundle must pass the same gate; Hive does not accept
@@ -57,7 +57,7 @@ Three concrete positions:
 
 3. **The missing artifact is a portable context and spec bundle — build it
    only when a real schema lands.** Knowledge today exports only as a
-   full-graph dump ([`GraphStore.ExportJSON`](https://github.com/hivecommons/hive/blob/v5/src/pkg/knowledge/graphstore.go)).
+   full-graph dump ([`GraphStore.ExportJSON`](https://github.com/hivecommons/hive/blob/v6/src/pkg/knowledge/graphstore.go)).
    There is no per-layer or per-fact bundle in an open format, no import of a
    foreign bundle, and no portable spec artifact from Inception (spek)
    sessions. These are real gaps against the letter's direction, but writing a
@@ -71,18 +71,18 @@ work is scheduled against it.
 
 ## What Hive already implements, for the record
 
-- **AGENTS.md** — parsed in [`src/crux/agentsmd`](https://github.com/hivecommons/hive/blob/v5/src/crux/agentsmd/agentsmd.go)
+- **AGENTS.md** — parsed in [`src/crux/agentsmd`](https://github.com/hivecommons/hive/blob/v6/src/crux/agentsmd/agentsmd.go)
   with two extensions the bare convention lacks: YAML front-matter with a
   `skills:` list, and `## Skill: <name>` inline sections plus
   `skills/<name>.md` files, with nested closest-wins resolution, a byte-capped
   injection and operator-visible truncation status
-  ([`InjectionStatus`](https://github.com/hivecommons/hive/blob/v5/src/crux/agentsmd/status.go)).
+  ([`InjectionStatus`](https://github.com/hivecommons/hive/blob/v6/src/crux/agentsmd/status.go)).
 - **Agent Skills / Agent Plugins analogue** — the skill registry
-  ([`src/crux/skillreg`](https://github.com/hivecommons/hive/blob/v5/src/crux/skillreg/skillreg.go)) is a named,
+  ([`src/crux/skillreg`](https://github.com/hivecommons/hive/blob/v6/src/crux/skillreg/skillreg.go)) is a named,
   versioned, shareable skill registry with an explicit bring-your-own-agent
   contract (ADR-0012).
 - **MCP, both directions** — Hive consumes Context7 documentation through an
-  MCP docs server ([`context7.go`](https://github.com/hivecommons/hive/blob/v5/src/pkg/knowledge/context7.go)) and
+  MCP docs server ([`context7.go`](https://github.com/hivecommons/hive/blob/v6/src/pkg/knowledge/context7.go)) and
   exposes its own admin MCP server (`src/cmd/hive/hive-admin-mcp`).
 
 ## Non-goals

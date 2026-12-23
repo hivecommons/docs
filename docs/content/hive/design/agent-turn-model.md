@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/design/agent-turn-model.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/design/agent-turn-model.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # The agent turn model and where in-process state lives (#4002)
 
@@ -55,9 +55,9 @@ turns. `launchInTmux` creates a detached shell session
 invocation into that shell*:
 
 ```go
-m.tmuxSendLiteralForAgent(agent, fullCmd)   // src/pkg/agent/manager_tmux.go:553
+m.tmuxSendLiteralForAgent(agent, fullCmd)   // src/crux/agent/manager_tmux.go:553
 time.Sleep(textToEnterDelay)
-m.tmuxSendEntersForAgent(agent)             // src/pkg/agent/manager_tmux.go:558
+m.tmuxSendEntersForAgent(agent)             // src/crux/agent/manager_tmux.go:558
 ```
 
 The composed command line is per-backend and is built as a string —
@@ -107,7 +107,7 @@ stops hive typing a new prompt on top of an in-flight response.
 
 The gate is bounded by `inputPromptTimeout` (120s), which is why operator kicks
 from the dashboard do **not** use `SendKick` directly. `SendKickAsync`
-(`src/pkg/agent/kick_async.go`) keeps the fast, deterministic preconditions
+(`src/crux/agent/kick_async.go`) keeps the fast, deterministic preconditions
 synchronous and runs this gate plus the typing on a background goroutine, so the
 HTTP handler cannot outlive an ingress idle timeout and report a succeeding kick
 as a 504 failure (hivecommons/hive#5325). Delivery is deduplicated per agent, so
@@ -129,7 +129,7 @@ token-counter marker.
 
 ### 1.4 Scheduling: one shared ticker, not a per-turn continuation
 
-**Correction to the task framing: `src/pkg/agent/scheduler.go` does not exist.**
+**Correction to the task framing: `src/crux/agent/scheduler.go` does not exist.**
 Kick *timing* lives in `pkg/governor`; kick *text* is built in `pkg/scheduler`.
 
 - `Governor.agentsDueForKick` (`src/pkg/governor/governor.go:887`) compares
@@ -141,9 +141,9 @@ Kick *timing* lives in `pkg/governor`; kick *text* is built in `pkg/scheduler`.
   `deps.newTicker(initialEvalInterval)` at `src/cmd/hive/main.go:5772`, loop at
   `src/cmd/hive/main.go:6112`, evaluation via `deps.runEval` at
   `src/cmd/hive/main.go:5956` (`runEvalCycle`, `src/cmd/hive/main_eval_cycle.go:471`),
-  message assembly via `sched.BuildKickMessagesWithSkips` at `src/cmd/hive/main_eval_cycle.go:964`
+  message assembly via `sched.BuildKickMessagesWithSkips` at `src/cmd/hive/main_eval_cycle.go:1107`
   (`src/pkg/scheduler/kickmessage.go:261`), and delivery via
-  `agentMgr.SendKick` wired into `dispatchAgentKicks` at `src/cmd/hive/main_eval_cycle.go:1127`.
+  `agentMgr.SendKick` wired into `dispatchAgentKicks` at `src/cmd/hive/main_eval_cycle.go:1593`.
 
 This matters for the RFC: the scheduler is already **stateless with respect to
 turns**. It does not hold a continuation, does not await turn *N* before
@@ -160,7 +160,7 @@ CLI subprocess.
 
 | State | Where | Citation |
 |---|---|---|
-| Pause flag (one bool per agent) | `/data/hive.yaml` via `AgentConfig.Paused` | `src/crux/config/agent_config.go:219`; writer `SetAgentPausedAndSave` `src/pkg/config/config.go:6524` |
+| Pause flag (one bool per agent) | `/data/hive.yaml` via `AgentConfig.Paused` | `src/crux/config/agent_config.go:219`; writer `SetAgentPausedAndSave` `src/pkg/config/save.go:72`, which also mirrors the bool into the agent's overlay file when it has one |
 | Pause provenance (`PausedAt`, `PausedReason`, `PausedTrigger`, `PausedBy`), CLI/model pins, model/backend overrides, restart count, `LastKick`, truncated kick history | `/data/hive-state.json` via `snapshot.AgentState` | `src/pkg/snapshot/state.go:82-117`; path `src/cmd/hive/spokewire.go:3` |
 | Watchdog failure count, crash-loop latch, backoff deadline, healthy-since, conditions | same file, `snapshot.PersistedState.Watchdog` | `src/pkg/snapshot/state.go:48`; `watchdog.PersistedAgent` `src/crux/watchdog/reconciler.go:216` |
 | Fleet-breaker engagement + held set | same file, `BreakerState` | `src/pkg/snapshot/state.go:56` |
@@ -169,7 +169,7 @@ CLI subprocess.
 | **Rendered terminal scrollback, per kick** | `/data/logs/kicks/<agent>/<ts>-<reason>.log` | `src/crux/agent/kick_logs.go:22` (`defaultKickLogDir`); writer `archiveKickLogLocked` `src/crux/agent/kick_logs.go:178` |
 | Token-usage summary | `/data/token-summary.json` | `src/pkg/tokens/collector.go:202`, `:608-611` |
 | Structured audit trail | `/data/audit.jsonl`, reloaded into a ring at boot | `src/pkg/dashboard/audit.go:23`, `loadFromDisk` `:189` |
-| Agent-name → UID allocation | durable source `/data/.hive/uid-map.json`, runtime copy `/var/run/hive/uid-map.json` | `PersistedUIDMapPath` / `UIDMapPath` `src/pkg/agent/uidmap.go`; load `src/pkg/agent/manager.go` |
+| Agent-name → UID allocation | durable source `/data/.hive/uid-map.json`, runtime copy `/var/run/hive/uid-map.json` | `PersistedUIDMapPath` / `UIDMapPath` `src/crux/agent/uidmap.go`; load `src/crux/agent/manager.go` |
 | Backend CLI's own session/credential files | the CLI's own `HOME` / `CODEX_HOME`, rooted at `/data/home` | per-agent `CODEX_HOME` `src/crux/agent/manager_env.go:510`, helper `src/crux/agent/manager_homes.go:56`; per-agent HOME `src/crux/agent/interactive_home.go:29`; shared `.claude` bridged by symlink `interactive_home.go:67` |
 
 Two caveats on that table:
@@ -191,7 +191,7 @@ written anywhere.
 
 | State | Field / mechanism | Citation |
 |---|---|---|
-| Live output ring buffer | `OutputBuffer *RingBuffer` — pure in-memory circular slice, no persistence path | `src/crux/agent/manager.go:252`; `src/pkg/agent/ringbuffer.go` |
+| Live output ring buffer | `OutputBuffer *RingBuffer` — pure in-memory circular slice, no persistence path | `src/crux/agent/manager.go:252`; `src/crux/agent/ringbuffer.go` |
 | Last captured pane content | `lastPaneCapture []string`, guarded by `paneMu` | `src/crux/agent/manager.go:253` |
 | Activity clock | `LastPaneChange` (guarded by `paneMu`) | `src/crux/agent/manager.go:366` |
 | Most recent kick text | `LastKickMessage` — replaced on every kick; the durable copy is truncated (`KickRecord.Snippet`) or lives in prompt-history | `src/crux/agent/manager.go:259`; the prompt-history store is contrasted with the 120-character snippet at `src/pkg/dashboard/prompt_history.go:186-188` |
@@ -246,8 +246,8 @@ Three things about this are worth stating precisely:
   `if m.tmuxSessionExistsForAgent(agent) { return nil }`
   (`src/crux/agent/manager_tmux.go:286-288`) — a surviving session is reused, not
   recreated. Boot reaches both: `main` unconditionally calls
-  `agentMgr.Start(ctx, name)` (via `deps.startAgent`) for every enabled agent
-  (`src/cmd/hive/main.go:4514`) and the reuse-vs-relaunch decision is taken
+  `agentMgr.Start(ctx, name)` for every enabled agent
+  (`src/cmd/hive/main.go:3674`) and the reuse-vs-relaunch decision is taken
   inside. There is no `Adopt`, `Reattach`, or `RecoverAgents` function;
   searching for one finds only `RestoreBreaker`
   (`src/crux/agent/manager_pause.go:382`), which restores control metadata and is
@@ -369,7 +369,7 @@ Hive sets `HOME` and a per-agent `CODEX_HOME`
 (`src/crux/agent/manager_env.go:510`, helper at `src/crux/agent/manager_homes.go:56`) so
 that each agent's CLI writes its session files somewhere hive controls the
 *location* of. That is location control, not format control: nothing in
-`src/pkg/agent/` parses, writes, or migrates a backend session file.
+`src/crux/agent/` parses, writes, or migrates a backend session file.
 
 Notably, **no launch path passes a resume/continue/session-id flag** to any
 backend. The composed command lines carry model and permission flags only. There
@@ -441,7 +441,7 @@ the backend that hive does not currently have.
 
 ## 6. Step 2 prototype: a re-entrant contribute turn
 
-The additive prototype in [`pkg/turn`](https://github.com/hivecommons/hive/blob/v5/src/pkg/turn/) takes the smallest
+The additive prototype in [`pkg/turn`](https://github.com/hivecommons/hive/blob/v6/src/pkg/turn/) takes the smallest
 headless slice that exercises the RFC's state claim without pretending the tmux
 path can provide a structured conversation. Its public transition is:
 
@@ -562,7 +562,7 @@ Things this spike did not establish, and what would settle each.
 3. **What is the actual observed restart rate, and how much work is lost per
    restart?** ~~The RFC's motivation is "frequent spoke rolls", but this spike
    found no metric that quantifies work discarded by a restart.~~ **An
-   instrument now exists** (`src/pkg/agent/turn_loss.go`); the question is
+   instrument now exists** (`src/crux/agent/turn_loss.go`); the question is
    awaiting fleet data rather than awaiting a way to collect it. See
    [Measuring the motivation](#measuring-the-motivation-open-question-3) below.
 4. **Is `buildBootstrapPrompt`'s path-building dead code, or a staging post?**
@@ -572,7 +572,7 @@ Things this spike did not establish, and what would settle each.
    `return ""` stub (`src/crux/agent/manager_env.go:19-27`, `return ""` at
    `src/crux/agent/manager_env.go:27`), with the removal recorded in its comment.
 5. **Are there non-tmux agent execution paths with different properties?**
-   `src/pkg/agent/sandbox_executor.go` runs a different shape of execution
+   `src/crux/agent/sandbox_executor.go` runs a different shape of execution
    (`src/crux/agent/sandbox_executor.go:405` composes its own command line) and
    inference backends are handled separately
    (`IsInferenceBackend`, `src/crux/agent/manager_routing.go:23`). This spike scoped
@@ -588,7 +588,7 @@ The RFC argues from "frequent spoke rolls discard agent work". That premise was
 unsized: `RestartCount` (`src/pkg/snapshot/state.go`) counts restarts and says
 nothing about what any of them cost. Step 4's feasibility call depends on the
 difference, and the measurement is cheap next to a prototype — so it is now
-instrumented, in `src/pkg/agent/turn_loss.go`.
+instrumented, in `src/crux/agent/turn_loss.go`.
 
 **What is counted.** A turn is interrupted when hive tears down an agent's CLI
 and tmux session while a delivered kick's output has not yet been rotated

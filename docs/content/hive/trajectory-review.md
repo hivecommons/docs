@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/trajectory-review.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/trajectory-review.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Trajectory-Review Lane
 
@@ -40,12 +40,26 @@ A reviewer outage (endpoint down, timeout, unparsable reply) yields a
 non-divergent verdict: a broken reviewer must never pause a working fleet. Each
 review has its own 30-second timeout so the lane cannot stall the governor.
 
+Failing open on most reviews would look the same as a working check, so every
+review that ran without producing a verdict is counted by reason: `cut-off`
+(the reply hit the token cap), `unparsable` (a complete reply with no verdict
+JSON) or `error` (endpoint failure or timeout). The Trajectory Review panel
+shows the counts and `/metrics` exports them as
+`hive_trajectory_no_verdict_total{reason}`. When more than 25% of the last 20
+reviews gave no verdict (and at least 5 have run), the panel's status chip turns
+amber and reads *On — degraded*. The counts reset when hive restarts.
+
 ### Cost control
 
 Only a bounded transcript tail is sent (default 120 lines, hard-capped at
-24 000 chars), at `temperature=0` with a 200-token cap, on a cadence you set
+24 000 chars), at `temperature=0` with a capped reply, on a cadence you set
 (default every 600 s, floored by the governor eval interval). A cheap reviewer
 model is appropriate — this is a divergence classifier, not a coding model.
+
+Reasoning tokens count against the reply cap, so the cap defaults to 200 tokens
+when `reasoning_effort` is `none` and 1024 otherwise; `max_tokens` overrides
+both. A model that reasons by default does not need to here: set
+`reasoning_effort: none` if its endpoint accepts that value.
 
 A review is **skipped** only when the agent manager's own state proves the
 agent idle (its last kicked turn has ended, or it is parked at the prompt
@@ -62,11 +76,12 @@ Trajectory Review panel, and exported on `/metrics` as
 
 **Dashboard:** Governor Config → **Features** tab has a full **Trajectory Review**
 panel: an on/off toggle (on by default), a status chip that distinguishes
-*On — active* from *On — no reviewer endpoint (not running)* so the control is
-never silently inert, an explanation of why it exists and what it requires, and
-inline fields for the reviewer model, review interval, reviewer endpoint, and
-the pause/alert-only choice. Changes persist immediately and take effect on the
-next restart. Exemptions remain in `hive.yaml`.
+*On — active (HTTP endpoint)* from *On — no reviewer endpoint (not running; …)*
+so the control is never silently inert, an explanation of why it exists and
+what it requires, and
+inline fields for the reviewer model, review interval, reasoning effort, max
+tokens, reviewer endpoint, and the pause/alert-only choice. Changes persist
+immediately and take effect on the next restart. Exemptions remain in `hive.yaml`.
 
 **hive.yaml** — under `governor.trajectory`:
 
@@ -83,6 +98,8 @@ governor:
     interval_s: 600               # review cadence (floored by eval_interval_s)
     model: claude-haiku-4-5       # reviewer model; empty → litellm.default_model
     transcript_lines: 120         # trailing lines sent per agent
+    reasoning_effort: ""          # sent as reasoning_effort (e.g. "none"); empty → omitted
+    max_tokens: 0                 # reply cap; 0 → 200 with reasoning_effort none, else 1024
     on_divergence: pause          # "pause" (default) or "alert"
     exempt_agents:                # never reviewed
       - quality                   # advisory-only agent that opens no PRs
@@ -94,6 +111,8 @@ governor:
 | `interval_s` | `600` | Seconds between reviews; the governor eval interval is the floor. |
 | `model` | `litellm.default_model` | Reviewer model id sent to LiteLLM. |
 | `transcript_lines` | `120` | Trailing transcript lines sent per agent. |
+| `reasoning_effort` | empty | Sent as `reasoning_effort` on every review: `none`, `minimal`, `low`, `medium`, `high`, `xhigh` or `max`. Empty omits the field. |
+| `max_tokens` | `0` | Reply cap, reasoning included. `0` uses 200 with `reasoning_effort: none` and 1024 otherwise. |
 | `on_divergence` | `pause` | `pause` stops the agent + alerts; `alert` only notifies. |
 | `exempt_agents` | `[]` | Agents never reviewed. |
 
@@ -106,6 +125,11 @@ endpoint needs a key; a bare vLLM server needs none). When left empty, the
 reviewer inherits the `governor.litellm` endpoint and key, so no new secret is
 introduced for hives that already run LiteLLM. Pointing the reviewer at a cheap
 local vLLM model is a good way to run oversight without spending gateway tokens.
+
+This lane needs that endpoint. `governor.reviewer_backend`'s Claude CLI path
+serves only the one-shot turns (Let hive decide's model step and grounded chat
+answers), so a hive with no endpoint shows this lane as not running even when
+those turns run on the Claude CLI.
 
 Protocol compatibility is all that's required — but model *capability* still
 matters: a tiny local model emits weaker verdicts. Because the lane fails open,

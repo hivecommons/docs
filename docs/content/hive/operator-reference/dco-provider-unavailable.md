@@ -1,8 +1,8 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/operator-reference/dco-provider-unavailable.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/operator-reference/dco-provider-unavailable.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # DCO provider unavailable on large forward merges
 
-[Contents](https://github.com/hivecommons/hive/blob/v5/src/docs/operator-reference.md)
+[Contents](https://github.com/hivecommons/hive/blob/v6/src/docs/operator-reference.md)
 
 `native-queue-policy` requires the latest completed **DCO** check from App
 **1861** to succeed on the exact current PR head. When that provider reports

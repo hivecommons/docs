@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/settings.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/settings.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Dashboard settings explained
 
@@ -30,11 +30,11 @@ This check has no dashboard control yet; it is set in `hive.yaml` only. Many RFC
 
 ## General
 
-**Settings → General** holds the hive-wide basics: the hive ID, the ACMM maturity level, how often the governor evaluates the hive, the fleet-wide default for explain mode, whether agent-created PRs and issues carry an attribution trailer, and whether agent footers are written as plain text without the emoji (`project.plain_text_agent_footer`; new agent sessions pick it up at launch, no restart). The **Eval loop pacing** block sets the eval-interval cap, the webhook-healthy interval, the conserve-mode multiplier, how often optional sweeps run and the provider spend-limit probe interval; a saved change applies from the next eval cycle. It also shows, read-only, whether the mode thresholds are pack-seeded or operator-owned.
+Hive-wide basics: the hive ID, the ACMM maturity level, how often the governor evaluates the hive, the fleet-wide default for explain mode, whether agent-created PRs and issues carry an attribution trailer, and whether agent footers are written as plain text without the emoji (`project.plain_text_agent_footer`; new agent sessions pick it up at launch, no restart). **Write contributor issues for the weakest model contributors use** turns on [`issues.write_for_floor_tier`](/docs/hive/agent-configuration#writing-issues-for-the-weakest-model-contributors-use-issueswrite_for_floor_tier) (default off): the agents that file work items for contributors are shown the models contributors ran in the last 30 days, with run counts and rates, and asked to write each issue so the weakest of them can finish it on the first try, and the issue relay adds a marker naming those models to each new work item and a short note when it lacks file references, tests or an out-of-scope section. The relay always files the issue. It changes how issues are written, never who may take one. Under the switch, whether it is on or off, a reminder says the resident agents that write issues should run stronger models than your contributors and lists those agents with the backend and model each runs now. The **Eval loop pacing** block sets the eval-interval cap, the webhook-healthy interval, the conserve-mode multiplier, how often optional sweeps run and the provider spend-limit probe interval; a saved change applies from the next eval cycle. It also shows, read-only, whether the mode thresholds are pack-seeded or operator-owned.
 
 - ACMM levels and the agents each level runs: [ACMM levels](/docs/hive/agent-configuration#acmm-levels-agent-rosters-as-packs).
 - Explain mode: [Explain mode](/docs/hive/agent-configuration#explain-mode-debugging-agent-behaviour).
-- Every configuration block and notable field: [Hive operator reference](https://github.com/hivecommons/hive/blob/v5/src/docs/operator-reference.md#configuration-blocks).
+- Every configuration block and notable field: [Hive operator reference](https://github.com/hivecommons/hive/blob/v6/src/docs/operator-reference.md#configuration-blocks).
 
 ## Thresholds
 
@@ -42,20 +42,15 @@ This check has no dashboard control yet; it is set in `hive.yaml` only. Many RFC
 
 ## Labels
 
-**Settings → Labels** controls which labels hold, require, or route work:
-
-- **Exempt labels (deny-list)** (`governor.labels.exempt`): an issue or PR carrying one of these is never agent work. To make issues human-only, add `human-only` (or `needs-human`) here, then apply that label to the issues. Permanent `do-not-merge` and hold labels also apply and cannot be removed from the list.
-- **Required labels (allow-list)** (`project.issue_filter.require_labels`): when this list is non-empty, agents may only work issues carrying at least one of these labels. Empty means every issue is eligible.
-- **Auto-merge queue label** (`governor.labels.automerge`): the label a merger or owner applies to queue a PR for auto-merge. A change applies after a restart.
-- **Reporter trust** (`project.issue_filter.reporter_trust`): whether issues from reporters the hive does not trust wait for a maintainer triage label, plus the related PR hold set per repo on **Settings → Repos**.
-
-The keys named in parentheses are the file-level equivalents in `hive.yaml`. See [Labels and control signals](/docs/hive/labels-and-control-signals) and [Label policy](/docs/hive/agent-configuration#label-policy-which-issues-agents-may-work).
+Which labels hold, require, or route work, the label the merger queue applies to queue a PR for auto-merge (applies after a restart), the reporter-trust rules for outside PRs, and when a contributor PR stuck at 071 or an adoption-stalled 085 counts as abandoned (`governor.labels.stage.abandon_after`, and `abandon_after_trusted`, a longer threshold for trusted contributors) and in which repositories the hive may close it (`abandon_close_repos`, ACMM L6 only; see [Abandoned contributor PRs](/docs/hive/labels-and-control-signals/stage-labels#abandoned-contributor-prs-the-idle-clock)), and the opt-in timer that lets the hive take over a person's idle, sent-back PR in the repositories you list (`governor.labels.stage.adoption.person_after`, `person_grace`, `person_repos`, `person_human_repos`, ACMM L6 only; see [A person's idle PR](/docs/hive/labels-and-control-signals/stage-labels#a-persons-idle-pr-the-opt-in-takeover-timer)). See [Labels and control signals](/docs/hive/labels-and-control-signals) and [Label policy](/docs/hive/agent-configuration#label-policy-which-issues-agents-may-work).
 
 ## Repos
 
-**Settings → Repos** lists the repos the hive manages. **Kick prompt list caps** on the same tab sets how many issues and PRs are listed in one kick (`governor.kick_limits`); see the `governor.kick_limits` row of the [notable fields](https://github.com/hivecommons/hive/blob/v5/src/docs/operator-reference.md#notable-fields).
+Each repository row shows **Depends-on after merge**: the base-branch workflows that must succeed before a dependent PR is released. Set `repos.<key>.dependencies.wait_for_base_checks` in `hive.yaml`; the default is an empty list. See the [Depends-on hold and configuration example](/docs/hive/labels-and-control-signals/reference#blocked).
 
-To quiet one repository without stopping the hive, open **Projects** and use the repository card's **⏸ pause** button (owner role only); **▶ resume** on the same card brings it back. A pause writes `project.paused_repos` and records who paused the repo, when and why. The file-level equivalent is the `project.paused_repos` list in `hive.yaml`; see [Per-repo agent pause](https://github.com/hivecommons/hive/blob/v5/src/docs/repo-pause.md).
+**Settings → Repos** lists the repos the hive manages. **Kick prompt list caps** on the same tab sets how many issues and PRs are listed in one kick (`governor.kick_limits`); see the `governor.kick_limits` row of the [notable fields](https://github.com/hivecommons/hive/blob/v6/src/docs/operator-reference.md#notable-fields).
+
+To quiet one repository without stopping the hive, open **Projects** and use the repository card's **⏸ pause** button (owner role only); **▶ resume** on the same card brings it back. A pause writes `project.paused_repos` and records who paused the repo, when and why. The file-level equivalent is the `project.paused_repos` list in `hive.yaml`; see [Per-repo agent pause](https://github.com/hivecommons/hive/blob/v6/src/docs/repo-pause.md).
 
 To add a repository to an existing hive, open its dashboard and choose
 **Settings → Repos**, or use the gear on **Projects**. Enter `org/repo` or the
@@ -98,13 +93,88 @@ project:
 - Narrowing the mode needs repo write or the owner role. Widening it needs a verified owner, as for switching auto-merge back on. Switching back to **On** is stored as `open_prs: on`, so it also outranks a seed `hive.yaml` that says otherwise.
 - Pushing more commits to a PR that is already open is not opening a PR, and the mode does not stop it.
 
+### Ignore paths per repo
+
+Each repo row also has an **Ignore paths** box (`project.repo_policies[].ignore_paths`, [#21574](https://github.com/hivecommons/hive/issues/21574)). It lists, one gitignore-style pattern per line, paths the hive treats as out of scope in that repository even though the repository is watched. The default is empty, and an empty box means every path is in scope; nothing changes for a repo that does not set it. Out of scope means lanes skip working on those paths; it never hides a file from review. A PR that also touches an in-scope path is reviewed in full, with its ignored-path files marked `path_ignored` in the reviewer's snapshot so the reviewer knows the lanes skipped them ([#22244](https://github.com/hivecommons/hive/issues/22244)).
+
+```yaml
+project:
+  repo_policies:
+    - repo: org/flux
+      ignore_paths:
+        - clusters/*/apps/personal-*/**   # operator's side projects
+        - apps/sandbox/**
+```
+
+What the list does:
+
+- **Listing and context.** Ignored paths are dropped from the review-preflight rule-document tree, the prior-art code index, and the kick's per-repo out-of-scope block, so a lane does not read or cite them.
+- **Issues.** A finding whose *only* cited paths are ignored is not filed. A finding citing no files, or any single in-scope file, is filed as before.
+- **PRs.** `hive-open-pr` refuses a request whose entire diff is ignored, naming the paths. A PR that also touches an in-scope path opens normally, so the list never changes an agent's claim or merge eligibility for real work. An unreadable diff is not a refusal.
+- **Review.** The list never narrows review ([#22244](https://github.com/hivecommons/hive/issues/22244)): a mixed PR's reviewer snapshot lists every changed file, with ignored ones marked `path_ignored`, and the dependency preflight checks the whole diff, so a file under an ignored glob cannot reach merge unseen.
+- **Agents** are told in their kick that the paths are out of scope: do not scan, refactor, or file issues or PRs about them. The one exception is reviewing a pull request: a changed file under these paths is still part of the PR and must be reviewed.
+
+Syntax and safeguards:
+
+| Pattern | Matches |
+|---|---|
+| `personal-*` | that name at any depth, and everything below a directory match |
+| `apps/sandbox/**` | the path relative to the repo root; `**` crosses directories |
+| `/vendor` | only the root `vendor` (a leading `/` anchors) |
+| `generated/` | a directory and everything below it |
+| `src/file?.go` | `?` is one character; `*` and `?` never cross `/` |
+
+- `.github/**` and root metadata (`README*`, `LICENSE*`, `SECURITY*`, `CODEOWNERS`, `CONTRIBUTING*`, `GOVERNANCE*`, `OWNERS`, `.gitignore`, `.gitattributes`, …) are **never** ignored, whatever the pattern says.
+- Overbroad patterns (`**`, `*`, `/`, `**/*`, …) and negation (`!pattern`) are refused at load and at save, with an error naming the entry.
+- The first time a pattern skips a path in a repo, the hive logs one line (`repo path ignore list: pattern is skipping out-of-scope paths`) naming the repo, the pattern and that first path. Later hits on the same pattern are not logged, so the line does not repeat per file or per kick; it appears again only after a restart.
+
+Sparse checkout (opt-in, [#22190](https://github.com/hivecommons/hive/issues/22190)): the `sparse_checkout_ignore_paths` key on a repo policy row makes agent checkouts of that repo leave the ignored paths out of the working tree, so agents spend no tokens reading them. The default is off (unset or `false`).
+
+```yaml
+project:
+  repo_policies:
+    - repo: org/flux
+      ignore_paths:
+        - apps/sandbox/**
+      sparse_checkout_ignore_paths: true
+```
+
+With the key on:
+
+- The checkout uses non-cone sparse-checkout patterns: everything, minus one exclusion per ignore path, plus re-includes for `.github/` and the root metadata above, so the checkout and the ignore list agree on what is in scope. The ignore paths are the full list every other consumer uses: `ignore_paths` plus the repo's committed `.hiveignore` (below), so a repo with only a `.hiveignore` gets a sparse checkout too. The key itself must still be set on the repo row; a `.hiveignore` alone does not turn sparse checkout on.
+- `ci-maintainer` and any test lane (a lane whose name or role contains the word `test`, `tests` or `tester`) always keep a full checkout, because CI and test runs may need the whole tree. A checkout made for no named agent stays full too.
+- Review checkouts always stay full ([#22388](https://github.com/hivecommons/hive/issues/22388)): a kick that checks out a pull request head to review it gets the whole tree, because a changed file under an ignored path is still part of the PR and must be reviewed.
+- A repo with no ignore paths, or with a list that fails validation, keeps a full checkout whatever the key says.
+
+A change saves at once and applies on the next listing or kick, without a restart.
+
+A repository can also commit a `.hiveignore` file at its root ([#22189](https://github.com/hivecommons/hive/issues/22189)). The hive reads it from the default branch, using the same syntax as above: one gitignore-style pattern per line, with blank lines and `#` comments skipped. Its patterns are added to `ignore_paths` as a union, so neither source can remove the other's entries. Each line goes through the same validation as the config list; an invalid line is logged and skipped, and the rest of the file still applies. The read is cached for 10 minutes, so a commit to the file takes effect within that window. A missing or empty file, or one that cannot be read, adds nothing, and only `ignore_paths` applies. The repo row lists the file's patterns under the **Ignore paths** box as read-only; change them by committing to the file.
+
 ## Budget
 
-**Settings → Budget** sets the token budget and its rolling period, optional dollar and coin caps, the percentage at which the governor enters budget-critical mode, per-agent exemptions, and the model lock that stops automatic model downgrades. See [Governor cadence and budget](https://github.com/hivecommons/hive/blob/v5/src/docs/operator-reference.md#governor-cadence-and-budget) and [Token collection and usage tracking](https://github.com/hivecommons/hive/blob/v5/src/docs/token-tracking.md).
+**Settings → Budget** sets the token budget and its rolling period, optional dollar and coin caps, the percentage at which the governor enters budget-critical mode, per-agent exemptions, and the model lock that stops automatic model downgrades. See [Governor cadence and budget](https://github.com/hivecommons/hive/blob/v6/src/docs/operator-reference.md#governor-cadence-and-budget) and [Token collection and usage tracking](https://github.com/hivecommons/hive/blob/v6/src/docs/token-tracking.md).
 
 ## Notifications
 
-**Settings → Notifications** sets the ntfy, Discord, and Slack destinations and which hive events are sent to them. See [Notifications](/docs/hive/dashboard/notifications#configuration).
+The one-way ntfy, Discord, and Slack webhook destinations, which hive events are sent to them, the Discord hub webhooks, and the GitHub activity feed. See [Notifications](/docs/hive/dashboard/notifications#configuration). Two-way chat bots live on the Channels tab.
+
+The tab also carries **Operator PR notices** (`notifications.pr_events`, off by default), the settings panel for operator notices about pull request progress (see [PR events](/docs/hive/dashboard/notifications#pr-events)). It has four parts:
+
+- **Hive-wide settings (owner only).** The on/off switch for the whole hive, the settle window in seconds (a stage must hold that long before its notice goes out; `-1` sends immediately), the burst threshold and burst period (how many notices one channel may receive in the window before the rest are summarised; `-1` disables coalescing), and the allowed channels. Operators may only choose from the allowed channels, and none checked means every configured channel is allowed. Saving writes `notifications.pr_events` and re-syncs the managed `dashboard-notify-pr-*` hooks. Everyone else sees a note that the owner controls these values.
+- **My PR notifications (read-write and above).** One row per event — PR merged, PR closed without merging, PR sent back, PR stalled, PR needs a decision, PR ready for a human merge — with its own channel checkboxes, an email-digest opt-in, and comma-separated repo (`owner/repo`), stage, and author-login filters plus author-kind checkboxes (person, clanker, hive). **Copy to all events** copies one row's channels, filters and digest choice to every other row without changing which events are enabled. The list reads **no filters = only PRs I watch**: a PR you watch always notifies you for the events you enable, while an unwatched PR notifies you only when it matches a filter. Saving is per-operator (`PUT /api/notifications/pr-prefs`); the record is always the caller's own, and saving the settings the API just returned sends back the same values.
+- **Watched PRs.** The PRs you follow, as `owner/repo#number`, each with **Unwatch** (read-write and above). Watching and unwatching use `/api/pr-follow`.
+- **Recent PR notices.** The newest `notify_pr_sent` and `notify_pr_suppressed` rows from the audit log (last seven days), showing the PR, event, channel, and whether the notice was sent or suppressed and with which reason (`settle`, `dedupe`, `rate_limit`, `scope`, `channel_disabled`, `delivery_unknown`, `send_failed`). The list needs the read-write role because the audit API does.
+
+## Channels
+
+Every inbound surface that can start or steer agent work from outside the dashboard, grouped by surface. Saves go through the owner-only `PUT /api/config/channels` endpoint, which validates the whole body against a copy of the live config and applies nothing on a 400. Secrets are write-only: a configured field shows a masked value, leaving it untouched keeps the stored secret, and saving an empty value clears it.
+
+- **GitHub @-mentions** — `github.mentions.*`: enable, poll interval (Go duration or seconds, at most 24h), default agent, summoner logins (validated as GitHub logins), minimum dashboard role, ack reaction, per-user/per-repo/per-thread limits, and optional webhook acceleration. Below the fields the tab lists which agents are currently mention-eligible (enabled, converse on, a `mention` channel, governor-kicked) and deep-links every agent name to its own Channels tab, where the per-agent `channels` list is edited. Saving hot-reloads the mention poller.
+- **GitHub Actions trigger** — `github.actions.*`: enable, allowed commands (a closed vocabulary: `status`, `review`, `kick`), allow-apply, source label, trusted comment authors, the author→login identity map, and OIDC dispatch (audience, JWKS URL, max skew). See [GitHub Actions trigger](/docs/hive/github-actions-trigger#hive-configuration). Hot-reloads with the mention runtime.
+- **Chat surfaces** — the two-way Discord bot (`notifications.discord.bot_token`, `channel_id`, `allowed_users`) and the Slack, Matrix, Telegram and Microsoft Teams bots (`notifications.<surface>.*`). An enabled bot must carry its credentials or the save is rejected. Bots connect at startup, so these apply after a restart.
+- **Dashboard chat** — read-only status. The chat panel has no server-side settings of their own; who may post comes from `dashboard.authorized_users` on the Security tab and each agent's converse flag. See [Dashboard chat](/docs/hive/dashboard-chat).
+- **Escalation & on-call** — `escalation.email.*` (SMTP host/port/credentials, from, recipients, digest recipients and time) and `escalation.push.*` (minimum severity, ntfy, Pushover, PagerDuty). Saving rebuilds the escalation dispatcher's sinks. The breaker thresholds stay on the Health tab.
+- **Admin MCP** — status of the `/api/admin/mcp` endpoint, which is always registered, and the owner's **Allow admin MCP writes** switch (`admin_mcp.writes_enabled`). The switch turns the endpoint's write tools on or off with no restart, and turning it off refuses pending confirmations. Once used it overrides `HIVE_ADMIN_MCP_ENABLE_WRITES` in both directions; until then that variable on the hive process decides, and the tab says which one is in effect. **Use environment default** (shown while the switch is in effect) clears the key so the variable, or the default (off), decides again. Each change is audited as `config_admin_mcp_writes`. The stdio `hive-admin-mcp` binary is not affected; it keeps its own variable. See [Admin MCP](/docs/hive/admin-mcp#writes).
 
 ## Health
 
@@ -120,9 +190,9 @@ project:
 
 ## Security and Access
 
-**Settings → Security** holds input/output scanning, the agent sandbox runner, and suspicious-activity alerts. See [ioscan](/docs/hive/security/ioscan), [Credential-free sandbox isolation](/docs/hive/security/sandbox-isolation), [Suspicious-activity alerts](https://github.com/hivecommons/hive/blob/v5/src/docs/operator-reference.md#suspicious-activity-alerts-sentinel), and the [Security Model](/docs/hive/security-model).
+**Settings → Security** holds input/output scanning, the agent sandbox runner, and suspicious-activity alerts. See [ioscan](/docs/hive/security/ioscan), [Credential-free sandbox isolation](/docs/hive/security/sandbox-isolation), [Suspicious-activity alerts](https://github.com/hivecommons/hive/blob/v6/src/docs/operator-reference.md#suspicious-activity-alerts-sentinel), and the [Security Model](/docs/hive/security-model).
 
-On the same tab, "Advanced sandbox: default image and Job settings", then "Job scheduling, resources, preflight, setup and GitHub read relay", holds the hive-wide Kubernetes Job defaults: node selector, resource limits and requests (including device resources such as `ibm.com/spyre_pf`), tolerations, image pull secret names, schedule timeout, the node preflight commands and timeouts (`agent_sandbox.preflight`), the workspace setup step (`agent_sandbox.setup`: setup commands and health checks run in the checked-out workspace after the preflight and before the agent, and their two timeouts), and the opt-in GitHub read relay (`agent_sandbox.job.github_read_proxy`, applied when hive restarts). Maps take one `key=value` per line and tolerations one taint per line. See [Setting up a sandbox from the dashboard](/docs/hive/security/sandbox-isolation#setting-up-a-sandbox-from-the-dashboard).
+On the same tab, "Advanced sandbox: default image and Job settings", then "Job scheduling, resources, preflight, setup and GitHub read relay", holds the hive-wide Kubernetes Job defaults: node selector, resource limits and requests (including device resources such as `ibm.com/spyre_pf`), tolerations, image pull secret names, schedule timeout, the node preflight commands and timeouts (`agent_sandbox.preflight`), the workspace setup step (`agent_sandbox.setup`: setup commands and health checks run in the checked-out workspace after the preflight and before the agent, and their two timeouts), and the GitHub read relay (`agent_sandbox.job.github_read_proxy`, on by default once a listen address and endpoint are set; uncheck it to opt out; applied when hive restarts). Maps take one `key=value` per line and tolerations one taint per line. See [Setting up a sandbox from the dashboard](/docs/hive/security/sandbox-isolation#setting-up-a-sandbox-from-the-dashboard).
 
 ## Features
 
@@ -133,20 +203,20 @@ On the same tab, "Advanced sandbox: default image and Job settings", then "Job s
 - Audit publication: [Audit campaign](/docs/hive/operations/automation-and-review/audit-campaign#publication).
 - Token mint: [Token mint](/docs/hive/security/token-mint).
 - Spek stage runner: [Spektacular](/docs/hive/operations/automation-and-review/spektacular-stage-runner).
-- Auto-merge: [App self-merge sweep](https://github.com/hivecommons/hive/blob/v5/src/docs/operator-reference.md#app-self-merge-sweep-auto_merge), [Trusted bot authors](/docs/hive/operations/automation-and-review/hive-merge#trusted-bot-authors), and [Trusted-author auto-merge](/docs/hive/operations/automation-and-review/hive-merge#trusted-author-auto-merge).
+- Auto-merge: [App self-merge sweep](https://github.com/hivecommons/hive/blob/v6/src/docs/operator-reference.md#app-self-merge-sweep-auto_merge), [Trusted bot authors](/docs/hive/operations/automation-and-review/hive-merge#trusted-bot-authors), [Trusted-author auto-merge](/docs/hive/operations/automation-and-review/hive-merge#trusted-author-auto-merge), and the per-repository merge policy (`auto_merge.require_current_base`, `auto_merge.squash_only`, `auto_merge.human_merge_paths`, `auto_merge.human_merge_pin_only`, `auto_merge.human_merge_owner_approval`), and [branch promotions](/docs/hive/operations/automation-and-review/hive-merge#branch-promotion-pull-requests) (`auto_merge.promotions`; the target inherits the source's review guarantee, and admins or bypass actors who can push to the source without a pull request reach the target too).
 - Review gate: [Review swarm](/docs/hive/operations/automation-and-review/review-swarm#configuration), [Blocking line and backlog](/docs/hive/operations/automation-and-review/review-swarm#blocking-line-reviewseverity-reviewbacklog), [external review bot threads](/docs/hive/operations/automation-and-review/review-bot-threads), [reviewer autoscale](/docs/hive/operations/automation-and-review/review-swarm#reviewer-autoscale-reviewreviewersautoscale), and [scanner autoscale](/docs/hive/operations/automation-and-review/review-swarm#scanner-autoscale-scannerautoscale) (Review Gate → Reviewers *Scale reviewers with the backlog*, and Review Gate → Scanner lane *Scale scanners with the backlog*; owner only).
 - Trajectory review: [Trajectory-Review Lane](/docs/hive/operations/automation-and-review/trajectory-review#configuration).
 - Reviewer-stated rules: [Reviewer-stated rules from review feedback](/docs/hive/review-feedback-rules#settings). A card under Review (owner only, `review_feedback.rules.*`) turns capture on or off, picks whose rules are recorded at once, adds phrases that count, and switches built-in signals off; each control shows its default and where the current value comes from.
 - Linear agent: [Linear agent integration](/docs/hive/integrating-with-hive/linear-agent-integration).
 - Upstream watch: [Upstream watch](/docs/hive/operations/automation-and-review/upstream-watch#configuration).
 - Chat config assist: [Hive Chat](/docs/hive/dashboard/dashboard-page-reference#hive-chat). A card under Chat (owner only, `chat.config_assist.*`) turns on model-proposed, owner-confirmed config changes in Hive Chat (off by default) and picks the model for the proposal turn; an empty model falls back to `chat.grounded_answers.model`, then the reviewer model. Other roles see an owner-only note instead of the controls.
-- Ask Hive: [Ask AI help](/docs/hive/ask-ai-help). On by default on a hosted hive (hub mode), off by default on a self-hosted hive; switching it off saves `ask.enabled: false`. The section also sets the mode (`hub` is recommended when the hive has a hub link; no key is kept on the hive) and shows the effective state and why Ask is off. Direct mode with your own Kapa.ai key is configured in `hive.yaml` or env only. A self-hosted hive with no hub link still shows **Ask Hive** in the Help menus, opening a note on registering with the hub.
+- Ask Hive: [Ask AI help](/docs/hive/ask-ai-help). On by default on a hosted hive (hub mode), off by default on a self-hosted hive; switching it off saves `ask.enabled: false`.
 
-The other features on this tab (OpenTelemetry export, external execution, auto-plan, issue claims, PR follow-up, long-running runs, provider rotation, merge recommendations, convergence rollout, stall replan, and question auto-close) are explained by their **?** tooltips, and their configuration keys are listed in the [Hive operator reference](https://github.com/hivecommons/hive/blob/v5/src/docs/operator-reference.md#configuration-blocks).
+The other features on this tab (OpenTelemetry export, external execution, auto-plan, issue claims, PR follow-up, long-running runs, provider rotation, merge recommendations, convergence rollout, stall replan, and question auto-close) are explained by their **?** tooltips, and their configuration keys are listed in the [Hive operator reference](https://github.com/hivecommons/hive/blob/v6/src/docs/operator-reference.md#configuration-blocks).
 
 ## Knowledge
 
-**Settings → Knowledge** sets whether the public read-only knowledge MCP endpoint is on, the knowledge pipeline, and the external knowledge connectors. The **Knowledge pipeline** block opens with the **Mid-task advisor for sidecar runtimes** switch (`knowledge.sidecar_advise`, off by default, applies at once, needs `knowledge.advisor` set in `hive.yaml`; see [Sidecar runtimes](/docs/hive/agent-knowledge-and-memory#sidecar-runtimes-knowledgesidecar_advise)), then sets the bead synthesizer (schedule, target layer, minimum confidence, per-cycle fact and GitHub API caps, bead retention), scheduled curator promotion (schedule, threshold, source and target layers), repository code maps (schedule, layer, size cap) and the kick primer's fact and byte caps. Turning the bead synthesizer on or off applies at once; the other pipeline settings apply after a restart, and 0 or empty restores the default. The engine, the vault paths and the primer merge strategy are shown read-only because they are set in `hive.yaml`. The repositories to map (`knowledge.code_maps.repos`) and the primer priority list (`knowledge.primer.priority`) have no dashboard control; set them in `hive.yaml`. See [Knowledge curator](https://github.com/hivecommons/hive/blob/v5/src/docs/knowledge-curator.md) and [Knowledge connectors](https://github.com/hivecommons/hive/blob/v5/src/docs/knowledge-connectors.md).
+**Settings → Knowledge** sets whether the public read-only knowledge MCP endpoint is on, the knowledge pipeline, and the external knowledge connectors. The **Knowledge pipeline** block opens with the **Mid-task advisor for sidecar runtimes** switch (`knowledge.sidecar_advise`, off by default, applies at once, needs `knowledge.advisor` set in `hive.yaml`; see [Sidecar runtimes](/docs/hive/agent-knowledge-and-memory#sidecar-runtimes-knowledgesidecar_advise)), then sets the bead synthesizer (schedule, target layer, minimum confidence, per-cycle fact and GitHub API caps, bead retention), scheduled curator promotion (schedule, threshold, source and target layers), repository code maps (schedule, layer, size cap) and the kick primer's fact and byte caps. Turning the bead synthesizer on or off applies at once; the other pipeline settings apply after a restart, and 0 or empty restores the default. The engine, the vault paths and the primer merge strategy are shown read-only because they are set in `hive.yaml`. The repositories to map (`knowledge.code_maps.repos`) and the primer priority list (`knowledge.primer.priority`) have no dashboard control; set them in `hive.yaml`. See [Knowledge curator](https://github.com/hivecommons/hive/blob/v6/src/docs/knowledge-curator.md) and [Knowledge connectors](https://github.com/hivecommons/hive/blob/v6/src/docs/knowledge-connectors.md).
 
 ## Meeting attendee
 
@@ -154,7 +224,7 @@ The other features on this tab (OpenTelemetry export, external execution, auto-p
 
 ## Advisory
 
-**Settings → Advisory** sets how many advisory findings are shown, how often they refresh, and when a finding counts as stale. See [Advisory](/docs/hive/operations/automation-and-review/advisory-digest) and [Advisory staleness](https://github.com/hivecommons/hive/blob/v5/src/docs/advisory-staleness.md).
+**Settings → Advisory** sets how many advisory findings are shown, how often they refresh, and when a finding counts as stale. See [Advisory](/docs/hive/operations/automation-and-review/advisory-digest) and [Advisory staleness](https://github.com/hivecommons/hive/blob/v6/src/docs/advisory-staleness.md).
 
 ## Work Source
 
@@ -178,6 +248,19 @@ The **Hub settings** block at the bottom of the tab sets explicit task acceptanc
 ## Appearance
 
 **Settings → Appearance** sets the dashboard's look, stored under `dashboard.theme_overrides`: a background image (URL, opacity, position, size, attachment), the UI and monospace fonts, CSS token overrides, light-mode token overrides and custom CSS. See [Appearance themes](/docs/hive/dashboard/dashboard-page-reference#appearance-themes).
+
+## Skins
+
+**Settings → Skins** (RFC #22969, moved from Appearance) is the look layer's
+tab: the **Gallery** (every built-in, installed and saved skin, with hover
+preview and one-click apply), per-device **Layouts**, the owner-only **Policy**
+(`viewer_choice`, `allowed_sources`, `min_tier`, `channel`, `auto_update`) and
+**Advanced** (library import, export, saved document management, the authoring
+contract) sections. Non-owners see the Gallery alone. A `?skin=<ref>` URL
+parameter tries a skin on for one tab; the try-on bar's **Copy skin link**
+shares that URL, and the topbar palette button stays the one-click switcher.
+
+The same tab carries **Skin Studio** (RFC #22969): a no-code editor for a whole skin document. It edits colours, fonts, density, corners, shadows, motion, text scale, section order and hidden sections per device, widget choices and chart style, with live phone and desktop previews. Save, duplicate, reset and export produce a validated `.hiveskin.json`; every change is checked server side and any problem is shown as a stable code with one plain sentence and a suggested fix. **Author with your own agent** hands a bounded prompt contract to Bob, Claude, Copilot or Antigravity and accepts the JSON back by paste or file; Hive validates it, shows a diff against the saved skin and applies it only on confirmation. No network service is contacted. The topbar palette button is the one-click switcher; a choice follows the person across devices, and a per-device choice is available from Studio.
 
 ## Agents
 
@@ -219,6 +302,8 @@ The **Hub settings** block at the bottom of the tab sets explicit task acceptanc
 
 **Inception (spek) sessions** (`dashboard.sessions.enabled`, on by default) turns on the [Inception (spek)](/docs/hive/dashboard-sections#inception-spek) section, named shared CLI-agent terminals inside the dashboard that open in the hive's shared spek workspace, which replaced the removed Inception wizard. Set it to false to hide the section. The `HIVE_SESSIONS_ENABLED` environment variable, when set, overrides the switch, and the dialog says so. Beside it are the three limits, `dashboard.sessions.max_sessions`, `dashboard.sessions.max_per_user` and `dashboard.sessions.idle_ttl_hours`; 0 keeps the built-in default (12, 4 and 72), and `HIVE_SESSIONS_MAX`, `HIVE_SESSIONS_MAX_PER_USER` and `HIVE_SESSIONS_IDLE_TTL_HOURS` override them. **Answer the CLI startup screens** (`dashboard.sessions.autostart`, on by default) lets the hive take a starting session's CLI through its startup screens (first-run notice, trust for the session's folder, onboarding) to its input prompt, so the first request runs without a person; it never answers a permission prompt and never signs in, and `HIVE_SESSIONS_AUTOSTART` overrides the switch. **Session publish** (`dashboard.sessions.publish`, off by default, set in hive.yaml) opts the hive in to publishing a session's work on its behalf: only the session's own `hive-session/<id>` branch, never forced, and only issues in the session's own workspace repository, for the session's owner or a read-write user who may use it; the session itself still holds no hive credential, and `HIVE_SESSIONS_PUBLISH` overrides the switch. The dashboard publish action is narrower: only the session's creator may use it (see [Publishing from a session](/docs/hive/api-reference/sessions#publishing-from-a-session)). See the [Sessions API](/docs/hive/api-reference/sessions).
 
+**Publish specs from sessions** (`dashboard.sessions.publish`, off by default) is the owner's opt-in for the Inception (spek) **Publish spec…** action. On, the creator of a session can ask the hive to file that session's RFC and child issues in the session's own workspace repository, and push only the session's own `hive-session/<id>` branch (never forced), with the hive's GitHub credential. The session itself never receives a credential, and who may publish and where is unchanged (see [Publishing from a session](/docs/hive/api-reference/sessions#publishing-from-a-session)). Only an owner can change it; the change is audited as `config_dashboard_settings` with `sessions.publish` and applies to the next publish without a restart. The switch shows the saved value and the note beside it the effective value and its source. When `HIVE_SESSIONS_PUBLISH` is set it decides, the note says so, and a saved value takes effect only once the variable is unset. The admin MCP changes it with `sessions.publish`.
+
 **Model effectiveness rank** sets the minimum sample before Governor > PRs by model and Operations > Most effective models rank a model, or a model at one reasoning effort: `dashboard.effective_models.min_merged_prs` (default 5) and `dashboard.effective_models.min_runs` (default 0, no minimum). A row under either minimum is listed under "Not enough data yet". 0 keeps the default, and `HIVE_CONTRIBUTE_EFFECTIVE_MODELS_MIN_PRS` and `HIVE_CONTRIBUTE_EFFECTIVE_MODELS_MIN_RUNS` set the default when no value is saved. Hive-agent pull requests never have contributor runs, so a minimum number of runs leaves their rows unranked.
 
 **Also show the usage gauge in the header** (`dashboard.subscription_gauge_header`, off by default) adds a small fuel-dial chip to the header on every page, showing how much is left in the limit closest to running out across the plans the hive's agents spend (Claude, Copilot and others). The full gauge, with a row per provider, is on the Overview by default for write-tier viewers (the owner, merger and read-write) and can be hidden there from the Overview settings. Both show the measurements hive already makes; only write-tier viewers see them; and they show the providers' plans, not the hive's token budget. See [Usage gauge](/docs/hive/dashboard/dashboard-page-reference#usage-gauge).
@@ -239,4 +324,4 @@ Open **Settings → Agents**, click the agent's name, then choose **Pipeline** t
 
 ## Agent: Hooks
 
-Open **Settings → Agents**, click the agent's name, then choose **Hooks** to set the shell scripts the agent runs before each governor kick (pre-kick) and after it finishes and returns to idle (post-idle). Pre-kick scripts run in order. These per-agent scripts are separate from the hive-wide [state-triggered hooks](https://github.com/hivecommons/hive/blob/v5/src/docs/hooks.md).
+Open **Settings → Agents**, click the agent's name, then choose **Hooks** to set the shell scripts the agent runs before each governor kick (pre-kick) and after it finishes and returns to idle (post-idle). Pre-kick scripts run in order. These per-agent scripts are separate from the hive-wide [state-triggered hooks](https://github.com/hivecommons/hive/blob/v6/src/docs/hooks.md).

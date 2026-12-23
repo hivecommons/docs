@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/hub-deployment.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/hub-deployment.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Self-hosted hub deployment
 
@@ -9,6 +9,8 @@ Use a self-hosted hub when you need a private registry, private SaaS provisionin
 ## What `Dockerfile.hub` builds
 
 `src/Dockerfile.hub` builds only `./cmd/hive`, installs `kubectl`, creates `/data` and `/etc/hive`, sets `HIVE_MODE=hub`, and runs:
+
+It does **not** install the Spektacular binary (unlike `src/Dockerfile` and `src/Dockerfile.contributor`): `HIVE_MODE=hub` returns from `boot()` before `bootDashboardAPIWith` runs, and that's the only place the Spektacular runner is wired up, so the hub never invokes the CLI (#10097).
 
 ```sh
 hive --config /etc/hive/hive.yaml
@@ -305,8 +307,8 @@ on the JSON. Check the first boot's `hub customer store: boot sync` line for
   its PVC. When another process holds the lock at boot, the hub retries the
   open with doubling backoff for up to `HIVE_HUB_CUSTOMER_STORE_LOCK_WAIT`
   (default `2m`; `0` means one attempt), logging
-  `hub customer store: colony.db locked by another process; retrying` on each
-  try, and stays in `json` only if the lock is still held after that
+  `hub customer store: colony.db locked by another process; retrying` at Warn
+  on the first try and at Debug on repeats, and stays in `json` only if the lock is still held after that
   ([#20103](https://github.com/hivecommons/hive/issues/20103)). A boot can
   wait up to the setting plus one 5-second attempt. The open runs before the
   hub serves HTTP, so the pod is not Ready while it waits: give the hub a
@@ -422,7 +424,7 @@ export`.
 ### Ask AI help
 
 Ask AI help is an optional docs-help backend for the hub dashboard (design:
-[Dashboard Ask AI help](https://github.com/hivecommons/hive/blob/v5/src/docs/design/dashboard-ask-ai-help.md)). On the hub it is
+[Dashboard Ask AI help](https://github.com/hivecommons/hive/blob/v6/src/docs/design/dashboard-ask-ai-help.md)). On the hub it is
 off by default. Hosted hives default to Ask on in hub mode (**Ask Hive** in
 their Settings and Help menu), so turning it on here serves every hosted hive
 whose owner has not switched it off; `HIVE_ASK_RELAY_DISABLED_HIVES` refuses
@@ -495,7 +497,7 @@ counters at `GET /api/ask/stats`.
 ### Ask AI help
 
 Ask AI help is an optional docs-help backend for the hub dashboard (design:
-[Dashboard Ask AI help](https://github.com/hivecommons/hive/blob/v5/src/docs/design/dashboard-ask-ai-help.md)). On the hub it is
+[Dashboard Ask AI help](https://github.com/hivecommons/hive/blob/v6/src/docs/design/dashboard-ask-ai-help.md)). On the hub it is
 off by default. Hosted hives default to Ask on in hub mode (**Ask Hive** in
 their Settings and Help menu), so turning it on here serves every hosted hive
 whose owner has not switched it off; `HIVE_ASK_RELAY_DISABLED_HIVES` refuses
@@ -589,7 +591,7 @@ counters at `GET /api/ask/stats`.
 
 ### Reserved `byo-` hive IDs (credential fence)
 
-Hive IDs that start with `byo-` are reserved for hives that their owners run and register themselves ([#18060](https://github.com/hivecommons/hive/issues/18060)). A hub lists such a hive as directory metadata only, so its heartbeat response never carries hub-held credentials or management actions, whatever key the spoke authenticated with. The hub withholds these fields: the GitHub App config (including cluster, secondary and webhook relay keys), the pending gateway, the claimed project config, the cluster ID, the authorized-user list, visibility, upgrade and branch-switch instructions, the upgrade announcement and policy, spoke restarts, agent-restart resets, fleet-breaker instructions, and self-experiment flags. Display-only data such as admin banners still flows. When the fence withholds a field, the hub logs `heartbeat: credential fence withheld fields from self-service hive` with the field names, never the values. Do not give an operator-provisioned hive a `byo-` ID.
+Hive IDs that start with `byo-` are reserved for hives that their owners run and register themselves ([#18060](https://github.com/hivecommons/hive/issues/18060)). A hub lists such a hive as directory metadata only, so its heartbeat response never carries hub-held credentials or management actions, whatever key the spoke authenticated with. The hub withholds these fields: the GitHub App config (including cluster, secondary and webhook relay keys), the pending gateway, the claimed project config, the cluster ID, the authorized-user list, upgrade and branch-switch instructions, the upgrade announcement and policy, spoke restarts, agent-restart resets, fleet-breaker instructions, and self-experiment flags. Display-only data such as admin banners still flows, and so does the public-directory flag (`IsPublic`): its value comes from the owner's own choice on the hub record, not from hub policy. When the fence withholds a field, the hub logs `heartbeat: credential fence withheld fields from self-service hive` with the field names, never the values. Do not give an operator-provisioned hive a `byo-` ID.
 
 ### Self-service registration
 
@@ -663,6 +665,23 @@ A spoke may send `protocol: {"version": 1, "features": [...]}` in its heartbeat 
 - **Unknown version** (below `1`): the beat is still accepted, every requested feature is listed under `ignored`, and `unsupported_version` echoes what the spoke sent. A version above the hub's is answered with the hub's version, so a newer spoke can fall back to it.
 - **Bounds:** at most 32 features are evaluated per beat. Names must be lowercase letters, digits, `_`, `-` or `.`, start with a letter and be at most 64 bytes; anything else is not echoed back.
 
+#### Desired-permissions manifest
+
+The hub can publish the GitHub App's desired permission set as a versioned manifest ([#22483](https://github.com/hivecommons/hive/issues/22483), part of [#22480](https://github.com/hivecommons/hive/issues/22480)), so a new requirement reaches the fleet without waiting for every hive to upgrade. The hub reads it from `/data/saas/app-permissions-manifest.json`, or from the path in `HIVE_HUB_PERMISSIONS_MANIFEST` (for example a mounted ConfigMap), at startup and every minute after:
+
+```json
+{"app_slug": "my-hive-app", "version": 3, "permissions": [
+  {"name": "workflows", "level": "write", "feature": "merging workflow edits",
+   "min_hive_version": "v6.1.0", "rationale": "the contributor lane merges .github/workflows changes", "since": "2026-12-08"}
+]}
+```
+
+- **Served:** every heartbeat response carries `permissions_manifest_version`. A hive fetches the full manifest from `GET /api/hub/permissions-manifest` with its heartbeat bearer and `X-Hive-ID`. The response has an `ETag` of the version, and the endpoint answers `404` when no manifest is configured.
+- **Recheck signal:** when the hub has recorded the hive's installation grant from the App's installation webhooks ([#22482](https://github.com/hivecommons/hive/issues/22482)) and that grant is below the manifest, the heartbeat response also carries `permission_recheck: {manifest_version, installation_id, missing: [{name, required, granted}]}`. It is sent only when the hive reports the manifest's App slug and that installation, the grant belongs to the hive's org and is not suspended, and at least one permission is short.
+- **Refusals keep the last good manifest:** the hub keeps serving the manifest already in force when a reload finds a file that is unreadable, larger than 256 KiB, not JSON, or invalid. Invalid means: an `app_slug` that is not a GitHub App slug, a `version` below 1, no permissions, more than 100 permissions, a duplicate or malformed name, or a `level` other than `read`, `write` or `admin`. A lower `version` than the one in force is also refused, and so is changed content without a version bump. It logs each distinct refusal reason once. A missing file means no manifest until one has loaded; after that, a missing file is a refusal too.
+- **Fleet report:** when a heartbeat's recorded grant is below the manifest, the hub also files one GitHub issue per App slug, permission and manifest version ([#22485](https://github.com/hivecommons/hive/issues/22485)), so the App owner sees a single report instead of one banner per hive. It is filed in `hivecommons/hive`, or in the `owner/repo` named by `HIVE_HUB_PERMISSIONS_REPORT_REPO`, with the hub's existing issue-filing path: the self-report relay's fingerprint search and issue create, and an App token minted for a registered hive of the report repo's org (falling back to the hive that found the gap). No new credential is needed. The issue lists the installations short when it is filed (account, installation ID, granted level); an installation found later is added to the hub's single seen-log comment on that issue. Queued gaps are published once a minute.
+  - **Dedupe:** the hub searches the issue's fingerprint marker before it creates anything, so another hive, a repeat heartbeat or a hub restart never files a second issue for the same key. A closed report is final for its manifest version, including one a maintainer closes while the hub is running (the hub reads a known report's state before each write); publishing a new manifest `version` that is still short files a new report. A failed search files nothing and is retried after 10 minutes.
+
 #### Rotation
 
 The owner can rotate from the **Self-hosted hives** list or with `POST /api/hub/selfservice/hives/{id}/rotate`. The hub mints a new key and keeps the previous hash live for a 10 minute overlap so a running spoke can pick up the new value without a gap. After the overlap only the new key is accepted. Only the owner can rotate; a hub admin who does not own the hive gets `404`, the same answer as for a missing hive.
@@ -679,7 +698,7 @@ A hub admin removes any self-service hive with `DELETE /api/hub/selfservice/hive
 
 #### Audit events
 
-Every decision writes one structured log line, documented in [audit-log.md](https://github.com/hivecommons/hive/blob/v5/src/docs/audit-log.md):
+Every decision writes one structured log line, documented in [audit-log.md](https://github.com/hivecommons/hive/blob/v6/src/docs/audit-log.md):
 
 | Event | When |
 |---|---|
@@ -706,7 +725,7 @@ For push-reported clusters where the hub cannot run `kubectl`, follow the manife
 
 ### Push-reported cluster entries
 
-`/data/saas/clusters.json` also accepts per-cluster network overrides for hives it provisions: `upstream_proxy` (`{url, hosts[], no_proxy[]}`, a CONNECT forward proxy, injected as `HIVE_UPSTREAM_PROXY_*` env) and `host_aliases` (`[{ip, hostnames[]}]`, rendered as Pod `hostAliases` for a GHE reachable only via a TLS reverse proxy on a fixed IP; existing hives are converged by a rate-limited reconcile sweep and, on every cluster including push-reported ones, by each spoke from its heartbeat response). See [network-requirements.md](https://github.com/hivecommons/hive/blob/v5/src/docs/network-requirements.md).
+`/data/saas/clusters.json` also accepts per-cluster network overrides for hives it provisions: `upstream_proxy` (`{url, hosts[], no_proxy[]}`, a CONNECT forward proxy, injected as `HIVE_UPSTREAM_PROXY_*` env) and `host_aliases` (`[{ip, hostnames[]}]`, rendered as Pod `hostAliases` for a GHE reachable only via a TLS reverse proxy on a fixed IP; existing hives are converged by a rate-limited reconcile sweep and, on every cluster including push-reported ones, by each spoke from its heartbeat response). See [network-requirements.md](https://github.com/hivecommons/hive/blob/v6/src/docs/network-requirements.md).
 
 `/data/saas/clusters.json` keeps the historical compatibility key `pull_only`. Set `pull_only: true` when the hub cannot reach that cluster's Kubernetes API and the spokes must dial out to the hub instead. Operator-facing surfaces call these clusters **push-reported** because their node stats, dashboard token proofs, and liveness arrive in spoke heartbeats pushed from the cluster.
 

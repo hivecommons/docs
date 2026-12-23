@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/token-mint.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/token-mint.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Token mint (`mint:` config block)
 
@@ -14,7 +14,7 @@ operator must get right for the trust boundary to hold.**
 
 **Disabled by default.** An absent `mint:` block, or `enabled: false`, is
 byte-identical to a hive with no mint — the config comment says so
-explicitly (`pkg/config/config.go:222-226`), and this document exists
+explicitly (`pkg/config/mint_config.go:3-7`), and this document exists
 because the feature had zero operator docs before this page.
 
 ## What it issues, and to whom
@@ -64,7 +64,7 @@ mint:
   max_ttl_seconds: 900                # optional — default 900 (15m), hard-capped at 3600 (1h)
 ```
 
-Fields (`MintConfig`, `pkg/config/config.go:227-239`):
+Fields (`MintConfig`, `pkg/config/mint_config.go:8-20`):
 
 | YAML key | Go field | Required (when `enabled: true`) | Default | Notes |
 |---|---|---|---|---|
@@ -158,7 +158,7 @@ turning `mint.enabled: true` on:
    agent's sandbox cannot read. Never commit it, never log it, never put it
    in a ConfigMap — this repo's own dashboard code deliberately omits
    `KeyPath` from every operator-facing status payload for exactly this
-   reason (`status_builder.go:438-447`, `api_governor_features.go:27-29`
+   reason (`status_builder.go:810-815`, `api_governor_features.go:27-29`
    comment: "the dashboard overlay is deliberately secret-free").
 4. **What "leaked" costs you**: bounded blast radius by design (ADR-0007
    Consequences) — a leaked minted token expires within the hour at the
@@ -179,7 +179,7 @@ An owner can toggle `mint.enabled` and `mint.issuer` from the Governor
 config dialog (`POST` handled by `handleGovernorFeatures`,
 `api_governor_features.go:136-139`) — but **not** `key_path`, by design; the
 signing key never appears in any dashboard payload. Status reporting
-(`status_builder.go:505-514`) exposes only `enabled`, `issuer`, and a
+(`status_builder.go:847-856`) exposes only `enabled`, `issuer`, and a
 boolean `keyPresent` (whether the file at `key_path` currently exists) —
 never the key material or the path itself in a form that leaks key location
 semantics beyond presence.

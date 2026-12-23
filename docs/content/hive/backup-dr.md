@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/backup-restore.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/backup-restore.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Hive backup and restore
 
@@ -28,7 +28,7 @@ persistent volume claim. **UID mapping** translates container user IDs to host
 IDs. **SELinux** is a host access-control system whose file labels affect
 container access; a correct Unix owner alone may not be enough.
 
-> **See also:** [Hub disaster recovery](https://github.com/hivecommons/hive/blob/v5/docs/HUB_DISASTER_RECOVERY.md) — the full hub-level runbook (key escrow, spoke fleet recovery, Slack blast, rebuild from zero) that the `hive-backup` archives described here feed into. For moving a live hive to a **different** host or cluster (as opposed to backing it up in place), see [Moving a Hive between hosts, same runtime](https://github.com/hivecommons/hive/blob/v5/src/docs/move-host.md), [Self-hosted Kubernetes cluster move](https://github.com/hivecommons/hive/blob/v5/src/docs/move-kubernetes.md) and [Hub-registered hive cutover](https://github.com/hivecommons/hive/blob/v5/src/docs/move-hub-registered-cutover.md); [Cross-runtime moves](https://github.com/hivecommons/hive/blob/v5/src/docs/move-cross-runtime.md) covers Podman ↔ Docker cross-host and Compose/Quadlet ↔ Kubernetes, using the same-host Docker → Podman migration below as its reference case.
+> **See also:** [Hub disaster recovery](https://github.com/hivecommons/hive/blob/v5/docs/HUB_DISASTER_RECOVERY.md) — the full hub-level runbook (key escrow, spoke fleet recovery, Slack blast, rebuild from zero) that the `hive-backup` archives described here feed into. For moving a live hive to a **different** host or cluster (as opposed to backing it up in place), see [Moving a Hive between hosts, same runtime](https://github.com/hivecommons/hive/blob/v6/src/docs/move-host.md), [Self-hosted Kubernetes cluster move](https://github.com/hivecommons/hive/blob/v6/src/docs/move-kubernetes.md) and [Hub-registered hive cutover](https://github.com/hivecommons/hive/blob/v6/src/docs/move-hub-registered-cutover.md); [Cross-runtime moves](https://github.com/hivecommons/hive/blob/v6/src/docs/move-cross-runtime.md) covers Podman ↔ Docker cross-host and Compose/Quadlet ↔ Kubernetes, using the same-host Docker → Podman migration below as its reference case.
 
 ## Config export is not a backup
 
@@ -113,7 +113,7 @@ Before applying it, create Secret `hive-hub-backup-key` with key `backup-key`, e
 
 ## Owner-triggered spoke backup
 
-`pkg/spokebackup` is complementary: it backs up one spoke on demand for its owner and includes the spoke's bead ledger. It uses the same AES-256-GCM sealing as the hub path and is sized for browser download, not nightly fleet DR. It includes `hive.yaml.dashboard`, runtime config files, `hive-id`, `hive-state.json`, GitHub App keys, and `/data/beads/*`, plus the reserved `/data/vaults/bead-synth-wiki/*.md` facts even when repository publishing is disabled. Other vaults, nested files, attachments, and symlinks remain excluded, as do bulk/derived data and live dashboard sessions. This captures the default vault location only; a custom `knowledge.bead_synthesizer.vault_path` is not backed up (see `vault_path` in [knowledge-curator.md](https://github.com/hivecommons/hive/blob/v5/src/docs/knowledge-curator.md)).
+`pkg/spokebackup` is complementary: it backs up one spoke on demand for its owner and includes the spoke's bead ledger. It uses the same AES-256-GCM sealing as the hub path and is sized for browser download, not nightly fleet DR. It includes `hive.yaml.dashboard`, runtime config files, `hive-id`, `hive-state.json`, GitHub App keys, and `/data/beads/*`, plus the reserved `/data/vaults/bead-synth-wiki/*.md` facts even when repository publishing is disabled. Other vaults, nested files, attachments, and symlinks remain excluded, as do bulk/derived data and live dashboard sessions. This captures the default vault location only; a custom `knowledge.bead_synthesizer.vault_path` is not backed up (see `vault_path` in [knowledge-curator.md](https://github.com/hivecommons/hive/blob/v6/src/docs/knowledge-curator.md)).
 
 ### Setting the backup encryption key (hosted flow)
 
@@ -165,8 +165,8 @@ There are two verbs, and the difference matters:
 
 | | `hive-backup extract` | `hive-backup restore` |
 | --- | --- | --- |
-| Output | a plain directory still carrying the archive's `spoke/`, `beads/` and `bead-synth-wiki/` prefixes | a populated spoke data directory |
-| Path mapping | none — prefixes preserved | `spoke/` → data-dir root, `beads/<agent>/` → `<data-dir>/beads/<agent>/`, `bead-synth-wiki/<slug>.md` → `<data-dir>/vaults/bead-synth-wiki/<slug>.md` |
+| Output | a plain directory still carrying the archive's `spoke/`, `beads/`, `nous/` and `bead-synth-wiki/` prefixes | a populated spoke data directory |
+| Path mapping | none — prefixes preserved | `spoke/` → data-dir root, `beads/<agent>/` → `<data-dir>/beads/<agent>/`, `nous/` → `<data-dir>/nous/`, `bead-synth-wiki/<slug>.md` → `<data-dir>/vaults/bead-synth-wiki/<slug>.md` |
 | Identity guard | none | refuses a destination that belongs to a different hive |
 | Use it for | inspecting an archive; a **hub** disaster-recovery archive, whose Secret/PVC reassembly is manual | putting a **spoke** archive back on a deployment |
 
@@ -181,7 +181,7 @@ History: [#6521](https://github.com/hivecommons/hive/issues/6521) item #16,
 
 ### What the archive contains, and where each path goes on restore
 
-The archive uses `spoke/` and `beads/` prefixes (`src/pkg/spokebackup/backup.go:111-116`), plus `bead-synth-wiki/` when synthesized facts exist:
+The archive has three top-level directories (`spoke/`, `beads/`, `nous/`; see `src/pkg/spokebackup/backup.go`), plus `bead-synth-wiki/` when synthesized facts exist:
 
 | Archive path | Container path (relative to `HIVE_SPOKE_BACKUP_DATA_DIR`, default `/data`) | Source |
 | --- | --- | --- |
@@ -192,10 +192,12 @@ The archive uses `spoke/` and `beads/` prefixes (`src/pkg/spokebackup/backup.go:
 | `spoke/hive-state.json` | `/data/hive-state.json` | `stateFile`, `backup.go:100` |
 | `spoke/gh-app-key*.pem` | `/data/gh-app-key*.pem` | `appKeyGlob`, `backup.go:105`, matched with `filepath.Glob` (`backup.go:256`) |
 | `beads/<agent>/**` | `/data/beads/<agent>/**` | `beadsSubdir`/`beadsPrefix`, `backup.go:58,114` — one subtree per agent, discovered from the archive rather than a fixed list |
-| `bead-synth-wiki/<slug>.md` | `/data/vaults/bead-synth-wiki/<slug>.md` | `beadSynthPrefix`, `backup.go:119`; `addBeadSynthVault` in `pkg/spokebackup/bead_synth.go`; flat markdown facts only, restored at the synthesizer's own `0644` (not hardened to `0600`, since nothing re-applies ownership under `vaults/` at boot) |
+| `nous/governor/ledger.json`, `nous/governor/principles.json`, `nous/panel-config.json` | `/data/nous/**` | `nousSubdir`/`nousPrefix` — the durable Nous (Experiment Lab) state from #11694. `nous/snapshots/` and `*.tmp` are skipped (`nousSkip`): snapshots are regenerable bulk data. A missing `nous/` dir is recorded in `Skipped`, not fatal. |
+| `bead-synth-wiki/<slug>.md` | `/data/vaults/bead-synth-wiki/<slug>.md` | `beadSynthPrefix`, `backup.go`; `addBeadSynthVault` in `pkg/spokebackup/bead_synth.go`; flat markdown facts only, restored at the synthesizer's own `0644` (not hardened to `0600`, since nothing re-applies ownership under `vaults/` at boot) |
 | `MANIFEST.json` | (not restored — it is metadata, verified by `Extract`, not spoke state) | `hubbackup` manifest format |
+| *(not archived)* `/data/webhook-relay.key` | — | Intentionally excluded: the hub re-delivers the webhook relay key on the next heartbeat when a spoke reports an empty key fingerprint (`src/pkg/github/webhook_relay_key.go`), so a restored spoke self-heals without it. |
 
-The mapping is a prefix rename (`spoke/` → data-dir root, `beads/` → data-dir `beads/`, `bead-synth-wiki/` → data-dir `vaults/bead-synth-wiki/`) — there is no repacking, renaming, or transformation needed. This is exactly the file set the entrypoint reads at boot: `HIVE_CONFIG_RUNTIME`/`HIVE_CONFIG_RUNTIME_LEGACY`/`hive.yaml.dashboard` (`src/deploy/entrypoint.sh:69-70,586,879`), the beads directory it symlinks into `/home/dev/<agent>-beads` and chowns per-agent (`entrypoint.sh:1239-1248,1847-1853`), and `gh-app-key*.pem`, read directly from `/data` (`src/pkg/dashboard/api_config.go:186`, `src/pkg/hub/cluster_app_key.go:393`).
+The mapping is a flat rename of the archive prefixes (`spoke/` → data-dir root, `beads/` → data-dir `beads/`, `nous/` → data-dir `nous/`, `bead-synth-wiki/` → data-dir `vaults/bead-synth-wiki/`) — there is no repacking, renaming, or transformation needed. This is exactly the file set the entrypoint reads at boot: `HIVE_CONFIG_RUNTIME`/`HIVE_CONFIG_RUNTIME_LEGACY`/`hive.yaml.dashboard` (`src/deploy/entrypoint.sh:69-70,586,879`), the beads directory it symlinks into `/home/dev/<agent>-beads` and chowns per-agent (`entrypoint.sh:1239-1248,1847-1853`), and `gh-app-key*.pem`, read directly from `/data` (`src/pkg/dashboard/api_config.go:186`, `src/pkg/hub/cluster_app_key.go:393`).
 
 ### Decrypting the archive — executed
 
@@ -339,6 +341,7 @@ On Docker and LXC the entrypoint treats `/data` as the boot-time source of truth
 - `hive-state.json`;
 - `gh-app-key*.pem`, the GitHub App private keys;
 - `beads/`, the agent work ledger;
+- `nous/`, durable Nous (Experiment Lab) state — governor ledger, principles and panel config (snapshots excluded from the spoke backup).
 - `customers/`, the Customers people store: `people.json`, `enrichment.json`
   and `colony.db` (the only Customers store since #20150) with its
   `colony-sync.json` marker and the `*.pre-colony` copies taken before the
@@ -351,7 +354,7 @@ On Docker and LXC the entrypoint treats `/data` as the boot-time source of truth
 
 Hub deployments also keep `hub-registry.json` and `clusters.json` in `/data`. A standalone Compose spoke has neither.
 
-Regenerable bulk state such as `nous/`, `home/`, and `logs/` can be excluded from a backup. `docker compose down -v` deletes the named volume.
+Regenerable bulk state such as `nous/snapshots/`, `home/`, and `logs/` can be excluded from a backup. `docker compose down -v` deletes the named volume.
 
 ### `hive-backup run` does not apply
 
@@ -372,7 +375,7 @@ Managing the key from the dashboard is also owner-only:
 - `PUT /api/config/governor/backup` — `{"encryptionKey":"<64 hex>","keyName":"escrowed in 1Password"}`.
 - `DELETE /api/config/governor/backup` — removes the stored key; backups are refused again.
 
-The archive contains the spoke config files (`hive.yaml.dashboard`, `hive.yaml.runtime` or the legacy `hive.yaml.bak`), `hive-id`, `hive-state.json`, the GitHub App private keys, `beads/`, and the synthesized facts in `vaults/bead-synth-wiki/*.md`. It is encrypted and sized for browser download, not nightly fleet DR.
+The archive contains the spoke config files (`hive.yaml.dashboard`, `hive.yaml.runtime` or the legacy `hive.yaml.bak`), `hive-id`, `hive-state.json`, the GitHub App private keys, `beads/`, `nous/` (minus snapshots), and the synthesized facts in `vaults/bead-synth-wiki/*.md`. It is encrypted and sized for browser download, not nightly fleet DR.
 
 ### Host-level backup pattern
 
@@ -408,7 +411,7 @@ The entrypoint restores the runtime config at boot. Escrow the backup encryption
 
 ## Podman (Quadlet)
 
-`src/deploy/quadlet/*` is the same standalone deployment on Podman, driven by systemd. [ADR-0017](/docs/hive/adr/0017-podman-quadlet-lifecycle) chose Quadlet; [podman-standalone-quadlet.md](https://github.com/hivecommons/hive/blob/v5/src/docs/podman-standalone-quadlet.md) is the install, [podman-volume-persistence.md](https://github.com/hivecommons/hive/blob/v5/src/docs/podman-volume-persistence.md) characterises what `hive-data` guarantees, and [podman-quadlet-lifecycle.md](https://github.com/hivecommons/hive/blob/v5/src/docs/podman-quadlet-lifecycle.md) proves it survives a recreate. This section is how to get the data **out** and back **in** (#4406).
+`src/deploy/quadlet/*` is the same standalone deployment on Podman, driven by systemd. [ADR-0017](/docs/hive/adr/0017-podman-quadlet-lifecycle) chose Quadlet; [podman-standalone-quadlet.md](https://github.com/hivecommons/hive/blob/v6/src/docs/podman-standalone-quadlet.md) is the install, [podman-volume-persistence.md](https://github.com/hivecommons/hive/blob/v6/src/docs/podman-volume-persistence.md) characterises what `hive-data` guarantees, and [podman-quadlet-lifecycle.md](https://github.com/hivecommons/hive/blob/v6/src/docs/podman-quadlet-lifecycle.md) proves it survives a recreate. This section is how to get the data **out** and back **in** (#4406).
 
 Observed values below are marked as such. Everything under [Podman: what was observed](#podman-what-was-observed) was executed on the host described there; anything not executed says so.
 
@@ -427,7 +430,7 @@ What is different is everything at the *host* level, and it is not a search-and-
 
 Docker Compose prefixes named volumes with the project name, which is why the Docker section says `src_hive-data`. Quadlet does not: `hive-data.volume` sets `VolumeName=hive-data` explicitly, so the volume is `hive-data` in both root modes.
 
-**Following the Docker commands under Podman restores into a volume nothing mounts.** `podman volume create src_hive-data` succeeds, the extract succeeds, and `hive.service` then starts on the empty `hive-data` — which, per [podman-quadlet-lifecycle.md](https://github.com/hivecommons/hive/blob/v5/src/docs/podman-quadlet-lifecycle.md), starts *cleanly* and healthy. There is no error to notice.
+**Following the Docker commands under Podman restores into a volume nothing mounts.** `podman volume create src_hive-data` succeeds, the extract succeeds, and `hive.service` then starts on the empty `hive-data` — which, per [podman-quadlet-lifecycle.md](https://github.com/hivecommons/hive/blob/v6/src/docs/podman-quadlet-lifecycle.md), starts *cleanly* and healthy. There is no error to notice.
 
 | | Docker Compose | Podman Quadlet (rootless) | Podman Quadlet (rootful) |
 | --- | --- | --- | --- |
@@ -497,9 +500,9 @@ bin/hive-podman-teardown.sh plan            # prints what it would remove; remov
 bin/hive-podman-teardown.sh run --yes       # DESTRUCTIVE: deletes the hive-data volume
 ```
 
-It selects on the [#4210 ownership labels](https://github.com/hivecommons/hive/blob/v5/src/docs/podman-ownership-cleanup.md) and nothing else, and unlike `docker compose down -v` it has a `plan` mode. Add `--rootful` context by running it under `sudo`.
+It selects on the [#4210 ownership labels](https://github.com/hivecommons/hive/blob/v6/src/docs/podman-ownership-cleanup.md) and nothing else, and unlike `docker compose down -v` it has a `plan` mode. Add `--rootful` context by running it under `sudo`.
 
-Stopping the service is **not** destructive and never has been: `systemctl stop hive.service` leaves the volume in place, measured in [podman-quadlet-lifecycle.md](https://github.com/hivecommons/hive/blob/v5/src/docs/podman-quadlet-lifecycle.md). The minimal destructive form, if you want to do it by hand:
+Stopping the service is **not** destructive and never has been: `systemctl stop hive.service` leaves the volume in place, measured in [podman-quadlet-lifecycle.md](https://github.com/hivecommons/hive/blob/v6/src/docs/podman-quadlet-lifecycle.md). The minimal destructive form, if you want to do it by hand:
 
 ```sh
 systemctl --user stop hive.service              # not destructive
@@ -625,7 +628,7 @@ Doing it the other way round — `docker run --user "$(id -u):$(id -g)"` in step
 
 **The ordering of steps 4 and 5 is the safety property, not a formality.** A `hive-data` that stayed empty because the extract was denied still starts *cleanly*: `systemctl --user start hive.service` returns rc 0, the container reports `healthy`, and the dashboard answers on the published port — with a freshly minted identity. That is indistinguishable from a successful migration unless the `hive-id` check in step 4 is actually run. An operator who reads "healthy" and skips ahead to `down -v` destroys the source data they were still holding.
 
-Also copy the Docker deployment's `src/hive.yaml` to `%E/hive/hive.yaml` and `src/secrets/` to `%E/hive/secrets/`, then re-apply the secrets ownership as described above. Two settings do **not** carry over and have to be moved by hand: the Compose `environment:` block becomes `%E/hive/hive.env`, and `dashboard.port` must be `3002` to match the unit's `HealthCmd` ([#4367](https://github.com/hivecommons/hive/blob/v5/src/docs/podman-standalone-quadlet.md)).
+Also copy the Docker deployment's `src/hive.yaml` to `%E/hive/hive.yaml` and `src/secrets/` to `%E/hive/secrets/`, then re-apply the secrets ownership as described above. Two settings do **not** carry over and have to be moved by hand: the Compose `environment:` block becomes `%E/hive/hive.env`, and `dashboard.port` must be `3002` to match the unit's `HealthCmd` ([#4367](https://github.com/hivecommons/hive/blob/v6/src/docs/podman-standalone-quadlet.md)).
 
 ## Podman: what was observed
 
@@ -667,7 +670,7 @@ Rootful, `/var/lib/containers/storage/volumes/hive-data/_data`: the same, with `
 
 Two readings of that table are worth having.
 
-The SELinux **type** is `container_file_t` and there is **no MCS category** in every row — which is exactly the property [podman-volume-persistence.md](https://github.com/hivecommons/hive/blob/v5/src/docs/podman-volume-persistence.md) says a recreated container depends on. Only the SELinux *user* field differs after a restore (`unconfined_u` where it had been `system_u`), because the restore was driven from a host process rather than from a container; extracting through a container instead left it at `system_u`. Neither affects the access decision. **Do not "fix" this with `chcon`, and above all do not add `:Z` to the volume line** — that stamps a private category and the next mount is denied with no AVC to explain it.
+The SELinux **type** is `container_file_t` and there is **no MCS category** in every row — which is exactly the property [podman-volume-persistence.md](https://github.com/hivecommons/hive/blob/v6/src/docs/podman-volume-persistence.md) says a recreated container depends on. Only the SELinux *user* field differs after a restore (`unconfined_u` where it had been `system_u`), because the restore was driven from a host process rather than from a container; extracting through a container instead left it at `system_u`. Neither affects the access decision. **Do not "fix" this with `chcon`, and above all do not add `:Z` to the volume line** — that stamps a private category and the next mount is denied with no AVC to explain it.
 
 The volume-root ownership landing on `0:0` (rootful) or container-root (rootless) after `podman volume import` is real, and it is repaired by the entrypoint on the next start rather than by the operator. Both modes came back healthy from that state.
 

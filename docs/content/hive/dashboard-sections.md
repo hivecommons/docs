@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/dashboard-sections.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/dashboard-sections.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Dashboard sections explained
 
@@ -26,7 +26,7 @@ For short definitions of the names the dashboard uses, see the [dashboard glossa
 
 The Hive activity monitor, Contributors and Knowledge navigation pills briefly show an upward or downward arrow and the actual signed count change. The number remains readable and the link works as before. Reduced-motion preferences keep the feedback static; there is no extra polling or repeated announcement on unchanged refreshes.
 
-The tracker’s gold pill counts default-view **rows** (issues, except folded review notes, plus PRs not drawn under an issue); its orange pill counts **waiting-on-you items**. These are not separate issue and PR totals. Contributors animates only **online** in online/registered, using the existing registered-profile heartbeat window, not connected sockets or changes in registered totals. Knowledge counts **facts**, the sum of layer `total_pages` values, when enabled; its disabled zero does not mean stored facts were deleted. If a remote layer is unhealthy, Knowledge still loads its available facts, marks the count as partial in its accessible label and tooltip, and suppresses delta feedback until a complete count is known again.
+The tracker’s gold pill counts default-view **rows** (issues, except folded review notes and standing meta issues, plus PRs not drawn under an issue); its orange pill counts **waiting-on-you items**. These are not separate issue and PR totals. Contributors animates only **online** in online/registered, using the existing registered-profile heartbeat window, not connected sockets or changes in registered totals. Knowledge counts **facts**, the sum of layer `total_pages` values, when enabled; its disabled zero does not mean stored facts were deleted. If a remote layer is unhealthy, Knowledge still loads its available facts, marks the count as partial in its accessible label and tooltip, and suppresses delta feedback until a complete count is known again.
 
 Initial or unknown counts and route/filter redraws do not animate. After reconnection, feedback describes only the observed net numeric change, not whether an item was merged, closed or otherwise removed.
 
@@ -42,7 +42,7 @@ These words have a special meaning in Hive. Each entry explains them again the f
 - **Outside:** an open item that Hive's filters kept off its work list, for example because of a label.
 - **Band:** a group the dashboard puts an issue or pull request in, named after what it needs next. Bands are for display only.
 - **Needs-human:** waiting on a person, for example for a decision or a review. It is also the name of a label.
-- **Merge-eligible:** a pull request that passed every check Hive uses before it may merge it.
+- **Merge-eligible:** a pull request that passed every check Hive uses before it may merge it, and that Hive will merge: never one whose verdict is blocked or outstanding, or whose repo has auto-merge off. The auto-merge label counts only before the sweep has a verdict, and only when nothing blocks the pull request.
 
 **Who is who in the activity monitor** ([#15394](https://github.com/hivecommons/hive/issues/15394)). Every hover, menu and caption uses these five nouns and no others:
 
@@ -52,9 +52,9 @@ These words have a special meaning in Hive. Each entry explains them again the f
 - **Reviewer:** a person or agent that reviews a pull request; Hive's own review swarm is *the reviewer*.
 - **Merge:** the one word for landing a pull request. *Let hive merge* (the lead) is you approving so Hive merges through its own App on the next tick once CI is green; *Merge now* is you merging at once as maintainer.
 
-Hover text follows one budget: one sentence of state in plain words, at most 40 visible words, one recommended action, and everything technical (config keys, stage numbers, how to change a setting) behind a single collapsed **Details**. The same sentence is never shown twice on one surface. The per-builder word counts live in [dashboard-copy-inventory.md](https://github.com/hivecommons/hive/blob/v5/src/docs/dashboard-copy-inventory.md).
+Hover text follows one budget: one sentence of state in plain words, at most 40 visible words, one recommended action, and everything technical (config keys, stage numbers, how to change a setting) behind a single collapsed **Details**. The same sentence is never shown twice on one surface. The per-builder word counts live in [dashboard-copy-inventory.md](https://github.com/hivecommons/hive/blob/v6/src/docs/dashboard-copy-inventory.md).
 
-**Dialogs on a phone.** Any dialog with a long body — the **What changed** release notes after an upgrade, alerts, the export viewer, the Level 6 auto-merge notice, settings bodies — fills the whole screen on a phone: title and a ✕ at the top, the text scrolls in the middle, and the buttons stay fixed at the bottom. A soft fade at the bottom edge means there is more to read; it disappears when you reach the end. Esc, the ✕, the buttons and tapping the backdrop close it. On a desktop the same dialogs keep their usual size and only gain the fade and a thin scrollbar. See [Long-content modals](https://github.com/hivecommons/hive/blob/v5/src/docs/dashboard-design-system.md#long-content-modals-modal-scroll-and-the-mobile-sheet) for the convention.
+**Dialogs on a phone.** Any dialog with a long body — the **What changed** release notes after an upgrade, alerts, the export viewer, the Level 6 auto-merge notice, settings bodies — fills the whole screen on a phone: title and a ✕ at the top, the text scrolls in the middle, and the buttons stay fixed at the bottom. A soft fade at the bottom edge means there is more to read; it disappears when you reach the end. Esc, the ✕, the buttons and tapping the backdrop close it. On a desktop the same dialogs keep their usual size and only gain the fade and a thin scrollbar. See [Long-content modals](https://github.com/hivecommons/hive/blob/v6/src/docs/dashboard-design-system.md#long-content-modals-modal-scroll-and-the-mobile-sheet) for the convention.
 
 ## Overview
 
@@ -192,11 +192,16 @@ The facts Hive has learned about your projects, where they came from, and how mu
 
 Full entry: [Knowledge](/docs/hive/dashboard-sections/workflow-and-agents#knowledge).
 
+## Search
+
+Find past pull requests, issues, review records and findings across your projects by keyword, with a link to each one.
+
+Full entry: [Search](/docs/hive/dashboard-sections/workflow-and-agents#search).
 ## Inbox
 
 Voice recordings and dictations waiting for you to file them as an RFC or keep as knowledge.
 
-The top of the section shows the address to send things to, `hive@<dashboard host>`, with a Copy button; every item can be deleted with **🗑 Delete**, or several at once from **Hive (n) ▾ → Delete…**. Under the source chips, a quieter row lists input methods: **Works today** (dictation, gaze typing and switch access, through **＋ Add → Quick note**) and **Neural input (coming soon)**; those chips only explain and connect nothing ([Input methods and the Inbox](/docs/hive/inbox-input-methods)). Full entry: [Inbox](/docs/hive/dashboard-sections/workflow-and-agents#inbox).
+The top of the section shows the address to send things to, `hive@<dashboard host>`, with a Copy button; every item can be deleted with **🗑 Delete**, or several at once from **Hive (n) ▾ → Delete…**. Only the owner, mergers and read-write users see the Inbox at all. The list is a three-pane mail client: your folders on the left (drag an item onto one to file it, or use its **Move to folder** action), the message list with date groups in the middle (newest first, sortable, searchable), and a reading pane for the opened item on the right, with flags, archive and trash, and Apple Mail's keyboard shortcuts (? shows them). Under the source chips, a quieter row lists input methods: **Works today** (dictation, gaze typing and switch access, through **＋ Add → Quick note**) and **Neural input (coming soon)**; those chips only explain and connect nothing ([Input methods and the Inbox](/docs/hive/inbox-input-methods)). Full entry: [Inbox](/docs/hive/dashboard-sections/workflow-and-agents#inbox).
 
 ## Calendar
 
@@ -256,7 +261,7 @@ Full entry: [Agent Logs](/docs/hive/dashboard-sections/workflow-and-agents#agent
 
 One card per worker with its status and buttons to pause, restart or configure it.
 
-First entry in the Agents group of the left menu (earlier versions called it Agents and listed it under Admin). Below it sit Activity and the collapsible **All agents (n)** list, one row per agent with **＋ Add agent** and **＋ Group**; collapsing that list keeps Control panel and Activity visible.
+First entry in the Agents group of the left menu (earlier versions called it Agents and listed it under Admin). Below it sit Activity and the collapsible **All agents (n)** list, one row per agent with **＋ Add agent** and **＋ Group**. A ClankeR agent is one expandable row per person and role (×N): clicking it toggles a disclosure listing each live instance, the items that instance is working on right now (repo#number, title and a state word, linked to the item on its own forge) and an "idle" marker when it holds none. A runner the hub would refuse today (revoked grant, missing allow-list entry, trust floor) carries a red **🔒 not authorized** pill naming the missing gate, with **Authorize**/**Block** actions under the row for the owner. Granted roles with no live relay show as quiet "unregistered" rows — only when the role has runnable lane work, a configured replica floor or a `max_runners`-capped grant, so a role deliberately kept at zero runners stays silent — and are not counted as live agents; collapsing that list keeps Control panel and Activity visible.
 
 The pause/resume control is owner-only but never absent: below the owner role, or while the role is still being checked, it renders disabled with the tooltip "Needs the owner role" or "Checking your access...". Cards and the detail panel repaint when the role settles. A paused sandboxed agent offers plain `resume` (no session to start). The cadence table shows a single `paused` chip (with its reason on hover) beside the agent name; the mode columns show plain `paused` text.
 

@@ -694,5 +694,170 @@
     "source": "working-alongside-hive.md",
     "ref": "v5",
     "comment": "Landed on v5 after the v6 cut (hivecommons/hive#23139) and has not reached v6 yet (hivecommons/hive#26042); drop the pin when the page lands on v6."
+  },
+  {
+    "source": "admin-mcp.md"
+  },
+  {
+    "source": "adr/0020-external-work-source-boundary.md"
+  },
+  {
+    "source": "adr/0021-planning-engine-boundary.md"
+  },
+  {
+    "source": "adr/0029-enforcing-review-requires-fanout.md"
+  },
+  {
+    "source": "adr/0101-post-quantum-migration.md"
+  },
+  {
+    "source": "agent-first-gui.md"
+  },
+  {
+    "source": "appconnect-pilot.md"
+  },
+  {
+    "source": "bob-agent-restrictions.md"
+  },
+  {
+    "source": "bob-guard-validation.md"
+  },
+  {
+    "source": "branch-protection-runbook.md"
+  },
+  {
+    "source": "buzzsaw-panel.md"
+  },
+  {
+    "source": "clanker-autoscaler.md"
+  },
+  {
+    "source": "clanker-hive-agent-roles.md"
+  },
+  {
+    "source": "code-scanning.md"
+  },
+  {
+    "source": "contributor-console-diagnostics.md"
+  },
+  {
+    "source": "contributor-mcp-join.md"
+  },
+  {
+    "source": "contributor-mcp-trust.md"
+  },
+  {
+    "source": "contributor-mcp.md"
+  },
+  {
+    "source": "dashboard-chat.md"
+  },
+  {
+    "source": "dashboard-history-api.md"
+  },
+  {
+    "source": "dco-multi-author-signoff.md"
+  },
+  {
+    "source": "design/admin-mcp.md"
+  },
+  {
+    "source": "design/advisor-lane.md"
+  },
+  {
+    "source": "design/rossoctl-backends.md"
+  },
+  {
+    "source": "design/standby-contributors.md"
+  },
+  {
+    "source": "design/task-mcp.md"
+  },
+  {
+    "source": "experiment-lab.md"
+  },
+  {
+    "source": "fakehub-fixture.md"
+  },
+  {
+    "source": "github-actions-trigger.md"
+  },
+  {
+    "source": "hub-login-token.md"
+  },
+  {
+    "source": "hub-mcp.md"
+  },
+  {
+    "source": "integration-orchestration.md"
+  },
+  {
+    "source": "issue-intake.md"
+  },
+  {
+    "source": "jev-smart-classifier.md"
+  },
+  {
+    "source": "knowledge-deprecations.md"
+  },
+  {
+    "source": "knowledge/dashboard-feature-flags.md"
+  },
+  {
+    "source": "knowledge/forager-hivectl-real-interface.md"
+  },
+  {
+    "source": "knowledge/retired-entries.md"
+  },
+  {
+    "source": "knowledge/what-a-hive-deployment-looks-like.md"
+  },
+  {
+    "source": "linux-desktop-widgets.md"
+  },
+  {
+    "source": "model-rankings.md"
+  },
+  {
+    "source": "operator-reference/v6-controls.md"
+  },
+  {
+    "source": "search.md"
+  },
+  {
+    "source": "skins-agents.md"
+  },
+  {
+    "source": "skins-first-skin.md"
+  },
+  {
+    "source": "skins-format.md"
+  },
+  {
+    "source": "skins-layers.md"
+  },
+  {
+    "source": "skins-review-policy.md"
+  },
+  {
+    "source": "stacked-prs.md"
+  },
+  {
+    "source": "task-park-smoke.md"
+  },
+  {
+    "source": "task-workflows-openshift.md"
+  },
+  {
+    "source": "try-hive-on-kind.md"
+  },
+  {
+    "source": "v6-readiness-runbook.md"
+  },
+  {
+    "source": "v6-readiness.md"
+  },
+  {
+    "source": "workflow-secrets.md"
   }
 ]

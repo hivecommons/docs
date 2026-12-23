@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/ask-ai-help.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/ask-ai-help.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Ask AI help
 
@@ -10,7 +10,7 @@ hive** (hub mode, through the hub relay, no key on the hive) and **off by
 default on a self-hosted hive**, which needs its own key. Either way each person
 confirms a notice before their first question. The design, threat model and
 isolation argument are in
-[Dashboard Ask AI help](https://github.com/hivecommons/hive/blob/v5/src/docs/design/dashboard-ask-ai-help.md) (#19177).
+[Dashboard Ask AI help](https://github.com/hivecommons/hive/blob/v6/src/docs/design/dashboard-ask-ai-help.md) (#19177).
 
 The browser only ever talks to its own dashboard. The dashboard's backend
 calls the Kapa.ai Chat API server side: there is no third-party script on the

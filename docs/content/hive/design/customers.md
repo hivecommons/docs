@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/design/customers.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/design/customers.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Customers: a profile per person and a customer graph
 
@@ -35,7 +35,7 @@ Non-goals (this series):
 
 - Any outbound path. Nothing is published, written to GitHub, sent to a hub or
   added to a heartbeat. The one later exception is the opt-in, consent-first
-  hub import in [customers-hub-consent.md](https://github.com/hivecommons/hive/blob/v5/src/docs/design/customers-hub-consent.md), off by
+  hub import in [customers-hub-consent.md](https://github.com/hivecommons/hive/blob/v6/src/docs/design/customers-hub-consent.md), off by
   default.
 - An agent-callable query tool. Agents cannot query Hive's stores
   ([security-model.md](/docs/hive/security-model) section 4,
@@ -96,7 +96,7 @@ contributor is one of several sources of identity for a person.
 | `goals` | See section 8. |
 | `satisfaction` | See section 8. |
 | `notes` | Free text, written by people only. |
-| `profile` | Optional `real_name`, `organization`, `location` and `country`, each `{value, source, rule, at, by, login}`. `source` is `auto` (the person's own public forge profile name, company and location, read by the profile fill, `rule` naming the source and `login` the login it was read for; the country derived offline from the location, rule `location`) or `manual` (a person typed it or cleared it; neither the fetch nor the location changes it; `auto` hands it back). `country` is an ISO 3166 alpha-2 code. Also `fetched` (the last profile-fill lookup: `at`, `outcome`, `sources`) and `dismissed_affiliations`, the suggested organizations a person refused (at most 20). Nothing here comes from the hub, except a `real_name`, `organization` or `country` the person entered on the hub and consented to share with this hive, when `customers.hub_import.enabled` is on ([customers-hub-consent.md](https://github.com/hivecommons/hive/blob/v5/src/docs/design/customers-hub-consent.md)). |
+| `profile` | Optional `real_name`, `organization`, `location` and `country`, each `{value, source, rule, at, by, login}`. `source` is `auto` (the person's own public forge profile name, company and location, read by the profile fill, `rule` naming the source and `login` the login it was read for; the country derived offline from the location, rule `location`) or `manual` (a person typed it or cleared it; neither the fetch nor the location changes it; `auto` hands it back). `country` is an ISO 3166 alpha-2 code. Also `fetched` (the last profile-fill lookup: `at`, `outcome`, `sources`) and `dismissed_affiliations`, the suggested organizations a person refused (at most 20). Nothing here comes from the hub, except a `real_name`, `organization` or `country` the person entered on the hub and consented to share with this hive, when `customers.hub_import.enabled` is on ([customers-hub-consent.md](https://github.com/hivecommons/hive/blob/v6/src/docs/design/customers-hub-consent.md)). |
 
 | `merged_from` | Merge history, so a merge can be undone. |
 
@@ -212,8 +212,8 @@ Rules that hold for both:
    satisfaction do not appear in GitHub comments, PR bodies, hub payloads,
    exports to third parties or the agent prompt block unless a person has
    confirmed them.
-6. **A read-only user can edit their own goals** and confirm or reject
-   suggestions about themselves. They cannot see anyone else's.
+6. **A person can edit their own goals** and confirm or reject suggestions
+   about themselves, through the "me" profile an allowed role opens.
 
 ### Inference
 
@@ -331,7 +331,7 @@ and export includes them. The hub's own records of the same people
 (name, company, country, notes, inferred affiliation) are not read or copied,
 except, when the hub import is on, the name, organization and country a person
 entered on the hub and consented to share with this hive. Notes and affiliation
-never cross. See [customers-hub-consent.md](https://github.com/hivecommons/hive/blob/v5/src/docs/design/customers-hub-consent.md).
+never cross. See [customers-hub-consent.md](https://github.com/hivecommons/hive/blob/v6/src/docs/design/customers-hub-consent.md).
 
 Country and likely affiliation add no request of their own. The country is derived
 from the location text by a bundled table (country names and aliases, ISO codes, US
@@ -349,9 +349,8 @@ free-mail or code-host domain, and the address itself is not shown). It carries 
 evidence ("from GitHub company field"), Accept writes it as a by-hand organization,
 Dismiss remembers the refusal on the profile. Public GitHub organization membership
 is deliberately not used: it is not fetched, and fetching it would be a new request.
-Notes are free text up to 4000 bytes, written by the owner and read-write users, never
-shown to a read-only user (not even on their own profile), part of the owner's export
-and deleted with the person on Forget.
+Notes are free text up to 4000 bytes, written by the owner and read-write users,
+part of the owner's export and deleted with the person on Forget.
 
 Step E, the budgeted GitHub search on accept, is built and opt-in.
 `customers.mention_search.enabled` defaults to **off** (env
@@ -465,36 +464,30 @@ forget, the role checks and retention pruning are merged and tested.
 | Viewer | Can see | Can edit |
 |---|---|---|
 | Owner | Everyone; suggested people; export; forget | Everyone |
-| Read-write | Everyone; suggested people | Everyone, except forget and export |
-| Read-only | Only their own "me" | Only their own name, identities (as unconfirmed claims), tags and goals |
+| Merger, read-write | Everyone; suggested people | Everyone, except forget and export |
+| Read-only (and any unknown or view-only role) | Nothing: every route answers the same bare 403 | Nothing |
 
-- The owner and read-write admission is the one used for playing an Inbox
-  recording.
-- The read-only rule holds on every path: the list route returns only "me",
-  a person route for any other id answers as if the id did not exist, and
-  every GraphQL resolver that returns a person checks the viewer. A test walks
-  the role matrix over every route and over each GraphQL path.
-- An identity a read-only user adds to their own profile is an **unconfirmed
-  claim**. It is shown on their profile and does nothing else: it is not a
-  key, resolves nobody and attracts no edges, whether or not the identity
-  belongs to someone else, so the answer tells the claimant nothing about
-  other profiles. An owner or read-write user confirms it; if it belongs to
-  another person, confirming raises a "Same person?" hint instead of linking.
-  A trusted source (section 5) proving the same identity also upgrades it.
-- A read-only user's view of their own profile leaves out the maintainers'
-  working material: notes, the satisfaction assessment, merge history, edge
-  counts and hints (a hint names another profile).
-- A read-only user must be a named, signed-in user. An anonymous viewer has
-  no profile.
-- Writes go through one route for the read-only role,
-  `POST /api/customers/me/edit`, which the dashboard's read-only write gate
-  lets through by exact method and path. The handlers apply the rules and the
-  store's service applies them again on the viewer it is handed, so the two
-  cannot drift apart silently.
+- Customer information is owner, merger and read-write only. The one shared
+  gate (`requireCustomersAccess`) sits in front of every route, the
+  enrichment endpoints, the GraphQL endpoint and the widget panel, and a
+  client-supplied `X-Hive-Role` of `owner` counts only when the server
+  verified it. The 403 bodies are identical across the surface, so a refused
+  role learns nothing about who is stored.
+- The admission is the one used for playing an Inbox recording.
+- The read-only role previously saw and edited its own "me" profile through
+  `POST /api/customers/me/edit`; that path is gone, and the dashboard's
+  read-only write gate no longer exempts it or the graph endpoint.
+- The aggregate customers widget panel is served to the same roles for
+  interactive sessions; the read-only widget token and the Linux widget keys
+  get the derived aggregate (no names or domains), and a plain read-role
+  session gets the empty fallback.
+- The handlers apply the rules and the store's service applies them again on
+  the viewer it is handed, so the two cannot drift apart silently. A test
+  walks the role matrix over every route.
 
 ## 11. GraphQL
 
-`POST /api/graph`, read-only.
+`POST /api/graph`, read-only, behind the customers role gate.
 
 - Schema: `me`, `person(id)`, `people(filter, first, after)`, `artefact(ref)`;
   `Person.edges(predicate, first, after)`; `Artefact.people`.
@@ -599,8 +592,9 @@ position:
 **Avatars.** The one exception to "nothing leaves the hive" is not data the hive
 sends. The Customers list shows a GitHub picture next to a person who has a
 confirmed GitHub login, so the viewer's browser requests
-`https://github.com/<login>.png` (GitHub redirects to its own image host) for
-each such person on screen, lazily, with `referrerpolicy="no-referrer"`. GitHub
+`https://avatars.githubusercontent.com/<login>` (GitHub's image host, which
+serves the picture directly) for each such person on screen, lazily, with
+`referrerpolicy="no-referrer"`. GitHub
 sees the viewer's IP address and which logins were requested, so it can tell
 that someone looking at this dashboard has those GitHub users in their customer
 list. It is not sent the hive's address, the page, a token, a name, a tag or
@@ -669,26 +663,27 @@ Automated:
 - the identity resolution table; names never link;
 - merge and split round trip; pins block an automatic link;
 - a tombstone blocks rediscovery;
-- the role matrix on every route (read-only reaches only itself and edits only
-  itself);
+- the role matrix on every route (owner, merger and read-write reach the
+  full view; the read role and unknown roles get the same bare 403
+  everywhere);
 - zero GitHub calls on a normal sweep;
 - a purged artefact removes its edges;
-- GraphQL: read-only cannot reach another person by any path; the limits
-  reject over-deep and over-size queries;
+- GraphQL: the role gate refuses below read-write; the limits reject
+  over-deep and over-size queries;
 - goals and satisfaction: inference never overwrites a confirmed or manual
   value; a rejected suggestion is not offered again;
 - the prompt block honours its cap and carries no email or id.
 
 On a live hive:
 
-- sign in as owner, read-write and read-only; each sees their own "me"; the
-  read-only user sees and edits nothing else, in the UI and by calling routes
-  directly;
+- sign in as owner, read-write and read-only; the read-only user sees the
+  section hidden, gets the "not available for your role" panel on a deep
+  link, and 403s on every route called directly;
 - add a customer, tag them, set a goal, forget them; check the audit log;
 - confirm an issue author and a calendar attendee appear under Suggested;
   accept one and watch the profile fill;
-- run a `me` query and a two-hop traversal against `POST /api/graph`; repeat
-  as the read-only user;
+- run a `me` query and a two-hop traversal against `POST /api/graph`; a
+  read-only session is refused;
 - let a meeting purge and confirm its edges go;
 - kick an issue from a tagged customer and read the prompt; ask the meeting
   persona about a customer by name.
@@ -697,7 +692,7 @@ On a live hive:
 
 - Should a hub send a spoke the email and linked GitHub login it already holds
   for its users? It fills most blanks at once, but it is a hub change and a
-  consent question. Decided in [customers-hub-consent.md](https://github.com/hivecommons/hive/blob/v5/src/docs/design/customers-hub-consent.md):
+  consent question. Decided in [customers-hub-consent.md](https://github.com/hivecommons/hive/blob/v6/src/docs/design/customers-hub-consent.md):
   only on the person's per-hive consent, only values they entered, off by default.
 - Does `/data/customers` belong in backups? That moves personal data off the
   hive's volume.

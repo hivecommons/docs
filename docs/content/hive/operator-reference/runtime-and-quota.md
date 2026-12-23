@@ -1,8 +1,8 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/operator-reference/runtime-and-quota.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/operator-reference/runtime-and-quota.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Hive operator reference
 
-[Contents](https://github.com/hivecommons/hive/blob/v5/src/docs/operator-reference.md)
+[Contents](https://github.com/hivecommons/hive/blob/v6/src/docs/operator-reference.md)
 
 ## Fleet breaker
 
@@ -54,7 +54,7 @@ condition stops. Hub-managed hives that cannot write to the report repo relay
 through the hub (`POST /api/selfreport/ingest`, heartbeat bearer). The
 dashboard shows "Self-reports: N open (last: <class> → #NNN)" in the Fleet
 Report panel and the toggle/repo/cap under Settings → Governor →
-"Self-Reported Issues". Full details: [fleet-report.md](https://github.com/hivecommons/hive/blob/v5/src/docs/fleet-report.md).
+"Self-Reported Issues". Full details: [fleet-report.md](https://github.com/hivecommons/hive/blob/v6/src/docs/fleet-report.md).
 
 ## Agent CLI session recycling
 
@@ -143,7 +143,7 @@ and effective read skip it, and the curator's auto-promotion never selects
 it. Review it under **🧠 Auto-memory drafts** in the dashboard's knowledge
 view, where an owner can **Approve** (primed from the next kick) or
 **Discard** (deprecated, never re-drafted); see
-[Auto-memory drafts](https://github.com/hivecommons/hive/blob/v5/src/docs/knowledge-lifecycle.md#auto-memory-drafts).
+[Auto-memory drafts](https://github.com/hivecommons/hive/blob/v6/src/docs/knowledge-lifecycle.md#auto-memory-drafts).
 
 The shared `/data/home/.claude/projects/*/memory` store that predates
 per-agent CLI homes is not drained at kick time. Drain it once with
@@ -167,22 +167,41 @@ loops, so the proxy enforces two safeguards:
   minting is not agent-attributed and is not counted. Set the value to `0` to
   disable the fleet default, or set `agents.<name>.github_api_hourly_cap` to
   override one agent (`0` disables that agent's cap).
+  The override applies whether or not the fleet key is set. A replica
+  (`reviewer-2`, …) or review head takes its base agent's override unless it
+  has one of its own. The order is the agent's own value, then the base
+  agent's, then `agents.github_api_hourly_cap`, then the default of 300. A
+  config reload reaches the proxy without a restart. Both can also be set
+  from the dashboard and the admin MCP; see
+  [Changing the agent caps](#changing-the-agent-caps).
 - **Replicas share their base lane's budget.** The budget bucket is the base
   agent name, not the replica name: `scanner`, `scanner-2` and `scanner-3`
   spend one `agents.scanner` allowance between them, and the same holds for
-  reviewer replicas. Autoscaling a lane therefore raises its concurrency
-  without multiplying the GitHub API allowance ([#21236](https://github.com/hivecommons/hive/issues/21236)).
+  reviewer replicas ([#21236](https://github.com/hivecommons/hive/issues/21236)).
+  That bucket's cap is the per-agent cap times the number of agents in the
+  lane (base, replicas and review heads), so each autoscaled replica brings
+  its own allowance: three reviewers at 300/h share a 900/h bucket
+  ([#23205](https://github.com/hivecommons/hive/issues/23205)). The
+  `agent_caps` rows show it as `budget_cap`.
   A `429` names the replica that hit the cap and the budget key it was charged
   to, so an operator can still see which pane spent it.
 - `github.agent_reserve_floor` (default `400`) protects the shared core bucket.
   When the latest rate-limit reading shows `core.remaining` below the floor,
-  agent read requests receive the same proxy `429` even if the agent has not
-  reached its personal cap. This keeps daemon merge/scan work from being
+  agent read requests receive a proxy `429` even if the agent has not
+  reached its personal cap, with its own wording (below). This keeps daemon merge/scan work from being
   starved by agent polling. Only readings from the hive's own bucket update
   that snapshot: responses whose `X-RateLimit-Limit` is 60 (GitHub's per-IP
   unauthenticated bucket, e.g. an agent's `gh` call without a token) or whose
   limit differs from the daemon's are ignored, so they cannot trip the floor
-  or the API budget mode.
+  or the API budget mode. App-JWT responses (installation-token mints and
+  installation discovery) are ignored too, because they describe the App's
+  own bucket. Readings are kept per rate-limit window, the
+  `X-RateLimit-Reset` they carry. When the daemon's responses report two
+  windows at once, the snapshot takes the lower `remaining` of the windows
+  reported in the last five minutes. The dashboard's GitHub API card
+  (`ghRateLimits.core`, including its `observed_at`) and the API budget
+  mode follow that window, not the process's first `GET /rate_limit`
+  reading after a restart.
 
 - `github.etag_cache_max_mb` (default `128`, env `HIVE_GITHUB_ETAG_CACHE_MAX_MB`)
   and `github.etag_cache_max_entries` (default `8192`) bound the shared
@@ -190,9 +209,23 @@ loops, so the proxy enforces two safeguards:
   is full, every new store evicts a body some poller is about to revalidate,
   and that poll is charged again. The **ETag cache** row under Debug → GitHub
   API budget (and `etag_cache.bytes` / `max_bytes` in `/api/gh-rate-limits`)
-  shows the fill level; raising the cap from Settings → Forge App applies at
-  once. Bodies are stored gzip-compressed, so the cap is several times its
-  size in raw JSON.
+  shows the fill level; raising the cap from Settings → Forge App, or with the
+  admin MCP operation `github.settings`, applies at once. Bodies are stored
+  gzip-compressed, so the cap is several times its size in raw JSON.
+
+The reserve floors and the ETag cache bounds are on Settings → Forge App. The
+admin MCP operation `github.settings` changes the same fields (`api_reserve`,
+`api_critical`, `agent_reserve_floor`, `pr_detail_ttl_s`,
+`graphql_pr_batch_page_size`, `etag_cache_max_mb`, `etag_cache_max_entries`)
+through `write_preview` and `write_confirm`. Its preview shows each field
+before and after, names a lower floor as widening, and says how much more
+memory a bigger ETag cache may use. `agent_reserve_floor`, `pr_detail_ttl_s`,
+`graphql_pr_batch_page_size` and the ETag cache bounds apply without a
+restart, whichever way they are saved. `api_reserve` and `api_critical` apply
+when the hive rebuilds its GitHub client: a hive running as a GitHub App does
+that on the save (`reinit: ok` in the answer), and any other hive applies
+them at the next restart. See
+[the admin MCP guide](/docs/hive/admin-mcp#registered-operations).
 
 ### Hub bearer validation and exhausted user tokens
 
@@ -248,15 +281,33 @@ identity it ended up with. Audit the rest of the fleet the same way:
    (`gh auth refresh` mints a new `gho_`), so stale copies fail closed rather
    than silently sharing the bucket again.
 
-The proxy returns JSON shaped for the GitHub CLI:
+The proxy returns JSON shaped for the GitHub CLI. For the agent's own hourly
+cap:
 
 ```json
 {"message":"hive: agent GitHub API hourly cap reached (N/cap); stop polling and continue with local work","documentation_url":"…docs/operator-reference.md#github-api-quota"}
 ```
 
+For the reserve floor, the message says the shared budget is low rather than
+that the agent hit its cap, and gives the time the shared bucket resets:
+
+```json
+{"message":"hive: the hive's shared GitHub API budget is low (N left, reserve floor F); this is not this agent's own cap. GitHub API reads are paused until <reset, RFC 3339 UTC> (Retry-After Ss), and git fetch or clone may be too; try again then and continue with local work meanwhile","documentation_url":"…docs/operator-reference.md#github-api-quota"}
+```
+
+Git fetch and clone travel over `github.com`, which the proxy tunnels without
+looking inside by default, so the floor does not reach them. When it
+intercepts `github.com` (`HIVE_PROXY_INJECT_GH_AUTH=true`, or a lane under
+`write_surface.enforce`), it counts `info/refs` and `git-upload-pack` as reads
+and refuses them below the floor too; hence "may be".
+
 It also sets `Retry-After` to when the one-hour window (or observed reset) can
-make progress, logs once at 80% of each agent window, and sends one
-stop-polling nudge per agent window. Hive-authored write relays are not
+make progress, logs once at 80% of each agent window, and sends one nudge per
+agent window. The cap nudge tells the agent to stop GitHub reads for the
+session. The reserve nudge tells it to pause GitHub reads until the reset time,
+carry on with local work, and not end the task over it. Both refusals log
+`agent GitHub API hourly cap reached`, told apart by the `reason` field
+(`cap` or `reserve`). Hive-authored write relays are not
 agent-attributed and are not capped by this path.
 
 Open-PR scans use `github.graphql_pr_batch` by default to move mergeability,
@@ -266,6 +317,276 @@ GraphQL bucket. `/api/gh-rate-limits` reports these calls as caller
 for repositories, PRs, pages, REST fallbacks, errors, and the last GraphQL
 query cost. Per-PR REST reads still happen when the batch is disabled, a repo's
 GraphQL query fails, or GitHub returns `mergeable: UNKNOWN` for that PR.
+
+### API budget pacing
+
+`governor.api_budget_pacing` (default `false`) makes the hive spread its own
+GitHub calls over the rate-limit window. Without it the loops run at their
+configured speed until the budget is nearly gone. A polling hive with many
+repositories can spend an hour's calls in the first half of the hour and then
+make no GitHub calls at all until the reset, which stops reviews, merges,
+hand-offs and fix dispatches for that time. The
+[API budget modes](/docs/hive/operator-reference/sweeps-and-operations#github-api-budget-governor)
+only react once few calls are left (800 by default), which is too late to
+help.
+
+**The rule.** Each time the governor loop recomputes its interval it reads
+three things: the hive's own charged core calls per minute over the last 10
+minutes (the burn rate), the calls left in the core bucket, and the time until
+the window resets.
+
+- If, at that rate, the calls left above the reserve (`github.api_reserve`,
+  default `800`) would last until the reset, nothing changes.
+- If they would run out first, the loop interval is multiplied by
+  `rate × minutes to the reset ÷ (calls left − reserve)`. A hive using 200
+  calls a minute with 7,000 calls and 60 minutes left gets
+  `200 × 60 ÷ 6,200 = 1.94`: a 120-second loop runs every 233 seconds and the
+  budget lasts the hour.
+- The interval never goes past `governor.eval_interval_max_s` (default
+  `1800`), and never past the reset itself: a stretched loop's next cycle
+  lands just after the reset, when the budget is full again.
+
+**It only ever slows the loop down.** The paced interval is compared with the
+interval the loop would use anyway (the API budget mode stretch and the
+webhook interval), and the longer one wins. With the setting off nothing is
+measured and the interval is exactly what it was before.
+
+**It does not flap.** A slowed loop spends less, so the measured rate falls as
+soon as pacing works. The rule therefore works on the rate the loop would have
+at its usual speed: the measured rate multiplied by the stretch in effect
+while it was measured. For 10 minutes after the factor changes the measurement
+still mixes two speeds, so the earlier estimate is kept. A held factor is then
+kept until one of these happens:
+
+- the factor the rule asks for differs from it by more than 25% (it is
+  re-sized);
+- the factor the rule asks for is 0.8 or lower, which means the usual speed
+  would fit with a 20% margin (the stretch is released);
+- a new rate-limit window starts (the factor is sized again for it).
+
+Each change is logged once at INFO as `github api budget pacing changed`, with
+`remaining`, `reset_in_s`, `burn_per_min`, `factor`, `unpaced_interval_s`,
+`effective_interval_s` and `reason`. It is not logged every cycle.
+
+**When there is nothing to go on, it does not pace.** That is: no rate-limit
+reading from the hive's own responses yet, less than 5 minutes of recorded
+calls (a fresh start), or a reset time that has already passed.
+
+**Early wakes still run at once.** A verified webhook delivery, a review
+verdict or a continuous re-kick wakes an eval cycle as before; pacing does not
+delay or drop it. The paced interval only sets when the next *scheduled* cycle
+runs. On a hive whose work is mostly webhook-driven, pacing therefore has
+little to slow down.
+
+**What is paced.**
+
+| Loop                                    | Usual cadence              | Paced                   |
+| --------------------------------------- | -------------------------- | ----------------------- |
+| Governor eval loop and every step in it | `governor.eval_interval_s` | Yes                     |
+| Steps a status publish starts           | once per eval cycle        | Yes, with the eval loop |
+| Periodic sweep workers                  | each sweep's own interval  | Yes, by the same ratio  |
+
+The steps a status publish starts are the closed-item sweep and the
+review-question auto-decide; each also keeps its own minimum gap.
+
+The sweep workers are `automerge`, `supersession`, `duplicate_fix`,
+`shared_ci_rerun`, `red_main`, `shared_ci_issues`, `blocked_issues`,
+`task_list`, `duplicate`, `issue_unpark`, `closed_issue_stage`,
+`clarity_resume`, `prior_art_resume`, `sentinel`, `legacy_fleet_report`,
+`good_first_issue`, `first_timer`, `rfc_existing`, `rfc_notify` and
+`code_scanning`. Each sweep's interval (30 seconds to 1 hour) is multiplied by
+the same ratio as the eval loop, up to `governor.eval_interval_max_s`; a sweep
+that is already slower than that keeps its interval. Their stretch ends the
+moment the window resets, without waiting for the next eval cycle.
+
+**What is not paced.** These run on their own timers and are left alone. Most
+already follow the API budget mode, the reserve floor or the rate-limit pacing
+priority. Their calls still count: they lower the calls left, so the paced
+loops slow down further to make room for them.
+
+| Not paced                                                    | Usual cadence                                         |
+| ------------------------------------------------------------ | ----------------------------------------------------- |
+| ForgeState reconcile                                         | `forgestate.reconcile_interval_s`, default 15 minutes |
+| Automerge lanes (self-authored, trusted author, contributor) | every 5 minutes, plus webhook-triggered passes        |
+| Metrics collector, fleet-stats collector                     | 5 minutes, 30 minutes                                 |
+| Matrix ingest, mention poller, question auto-close           | 2, 5 and 5 minutes, when enabled                      |
+| Rebase-then-merge follow-through                             | 2 minutes                                             |
+| Contribute hub claim loops                                   | 30 seconds and 5 minutes                              |
+| Compliance posture, bead synthesizer                         | 1 hour each, when enabled                             |
+| Nous artifact mirror                                         | 5 minutes, when enabled                               |
+| Finished-PR accounting, request watchers                     | only when work is queued                              |
+| Webhook-driven re-reads and early eval cycles                | per delivery                                          |
+| Agents' own calls through the proxy                          | the per-agent cap and the reserve floor               |
+| Calls a browser causes                                       | per request                                           |
+
+Pacing changes how often a cycle runs, never what a cycle does. It does not
+change the conserve and critical thresholds or the per-agent caps.
+
+**Turning it on.** Settings → General → *Pace GitHub API calls over the
+rate-limit window*, `governor.api_budget_pacing: true` in `hive.yaml`, or the
+admin MCP's [`governor.general_settings`](/docs/hive/admin-mcp#registered-operations)
+operation with `{"api_budget_pacing": true}`. Owner only. The loop reads the
+setting every cycle, so it applies from the next eval cycle without a restart.
+
+**Reading the state.** `/api/status` carries an `api_budget_pacing` block next
+to `evalMode` and `evalIntervalS` (which is already the paced interval), and
+`GET /api/config/governor/general-advanced` carries the same block as
+`api_budget_pacing_state` beside the `api_budget_pacing` setting. The General
+tab shows it under the toggle.
+
+| Field                  | Meaning                                         |
+| ---------------------- | ----------------------------------------------- |
+| `enabled`              | The setting, as the loop last read it.          |
+| `active`               | `true` while a stretch is held.                 |
+| `factor`               | The held stretch; `1` when not pacing.          |
+| `effective_interval_s` | The loop interval after pacing, in seconds.     |
+| `burn_per_min`         | The measured burn rate (see below).             |
+| `reason`               | Why it is or is not stretching, in plain words. |
+
+`burn_per_min` is the hive's own charged core calls per minute over the last
+10 minutes, as measured. Agent calls, `304` answers, and search and GraphQL
+calls are not counted, because pacing can only slow the hive's own loop. The
+[projection](#burn-rate-and-projected-run-out) uses a wider rate that also
+counts agent calls. Right after the setting is saved, and until the loop
+next looks, the general-advanced block shows the saved value with the reason
+`saved; applies from the next eval cycle`.
+
+**Finding out who spends the quota.** The dashboard shows it on the GitHub API
+card and under Debug → GitHub API budget. The admin MCP's `github_api_usage`
+tool returns the same reading in one call: the core bucket, the budget mode,
+the calls that cost the most, the last hour summed per caller, and each
+agent's cap and calls. Reading it spends no core API call. See
+[GitHub API usage](/docs/hive/admin-mcp#github-api-usage).
+
+`GET /api/gh-rate-limits` takes two optional parameters for this. `?top=N`
+sets how many `top_consumers` rows come back (default 10, at most 50).
+`?usage=1` adds `by_caller`, `window_totals`, `window_seconds`,
+`top_consumers_total`, `core_reset_in_seconds`, `api_budget_thresholds` and
+`agent_caps`. Without them the payload is what it always was.
+
+### Burn rate and projected run-out
+
+The core bucket's `remaining` says how many calls are left now. It does not say
+whether they last until the reset. `GET /api/gh-rate-limits`, `/api/status`
+(`ghRateLimits`) and the admin MCP's `github_api_usage` therefore carry a
+`projection` ([#23151](https://github.com/hivecommons/hive/issues/23151)): the
+current pace, carried forward from `core.remaining` to the API reserve
+(conserve mode), the critical floor and zero.
+
+**What it counts.** Charged core calls per minute over the last 10 minutes,
+from every caller that spends the hive's own bucket: the hive's sweeps and
+steps, and agents' calls through the GitHub proxy. It leaves out calls billed
+to a different bucket: the reviewer App's, the unauthenticated per-IP bucket,
+an App-JWT call, search and GraphQL. A `304` is free and is not counted. The
+projection reads the hive's in-memory count, so it spends no API call, and it
+is there whether or not [API budget pacing](#api-budget-pacing) is on.
+
+| Field                                        | Meaning                                                                                                                  |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `burn_per_min`                               | The charged core calls per minute.                                                                                       |
+| `burn_span_s`                                | The span the rate covers: 600 seconds, or less while the history is shorter.                                             |
+| `basis`                                      | Which calls the rate counts, in words.                                                                                   |
+| `calls_to_conserve`, `calls_to_critical`     | Calls left before `remaining` falls below `github.api_reserve` and `github.api_critical`; `0` once it has.               |
+| `conserve_at`, `critical_at`, `exhausted_at` | When the burn reaches the reserve, the critical floor and zero. `null` when it is already past, or not before the reset. |
+| `lasts_until_reset`                          | `true` when calls are left and the burn reaches no further threshold before `core.reset`.                                |
+| `top_burners`                                | Up to five callers spending the most over the span, each with `caller` and `per_min`.                                    |
+
+A 7,200-call hive with 5,589 left, burning 130 calls a minute, reaches the
+800-call reserve in about 37 minutes. If the window resets in 25 minutes,
+`conserve_at` is `null` and `lasts_until_reset` is `true`. If it resets in 45
+minutes, `conserve_at` is set, and the hive will be in conserve mode for the
+last eight minutes of the hour unless the pace drops.
+
+`projection` is `null`, with `projection_reason` saying why, until there is
+something to project from: no rate-limit reading yet, a window that has
+already reset, or less than 5 minutes of recorded calls (right after a
+restart).
+
+**Recent modes.** `api_budget.recent` lists the conserve and critical
+stretches of the last 24 hours, newest first, at most 50: `mode`, `entered`,
+`left` (`null` while it is still the mode), `duration_s` and `remaining`
+(calls left when it began). It is kept in memory, so it starts empty after a
+restart. `api_budget.since` only covers the current mode.
+
+**On the dashboard.** A ⏳ **GitHub API** chip in the top bar shows the calls
+left, the reset countdown and the burn on every page. It turns amber when the
+projection reaches conserve before the reset, and red when it reaches the
+critical floor or zero, so the warning comes before the 10%-free banner. It
+also follows the current mode and the share left: amber at conserve or 25% free,
+red at critical or 10% free. Its tooltip holds the whole projection, the top
+burners and the last day's stretches. Clicking it opens Debug → GitHub API
+budget, which shows the same reading in the **Burn rate**, **At this pace**,
+**Top burners** and **Ran low (24h)** rows. The chip shows at every
+experience tier; Diagnostics only shows in the Advanced view, so below it the
+click says where the card is instead. On a narrow bar the chip shows only its
+icon and keeps its colour.
+
+The projection assumes the pace holds. It cannot see calls another
+application makes against the same App installation.
+
+### Changing the agent caps
+
+Both caps can be changed without editing `hive.yaml`, which matters on a
+hub-managed spoke where the hub owns that file:
+
+- **Fleet default:** Settings → Forge App → *Agent GitHub API hourly cap*,
+  next to the agent reserve floor. A number sets
+  `agents.github_api_hourly_cap`, `0` removes the cap, and a blank field
+  removes the key so the default (`300`) applies again.
+- **One agent:** the agent's Settings → General tab → *GitHub API hourly cap*.
+  A number sets `agents.<name>.github_api_hourly_cap`, `0` removes the cap for
+  that agent, and a blank field goes back to the fleet default.
+- **Admin MCP:** `agent.github_api_hourly_cap` (`agent`, and `cap` as a number
+  or `inherit`) and `github.agent_api_hourly_cap` (`cap` as a number or
+  `default`), through `write_preview` and `write_confirm`. A preview that
+  raises a cap, removes one, or makes an agent inherit a higher fleet value
+  says so in its `widening_disclosure`. Lowering a cap is not widening.
+
+For example, a reviewer that runs out of calls overnight while the rest of the
+fleet stays at the default:
+
+```yaml
+agents:
+  github_api_hourly_cap: 300
+  reviewer:
+    github_api_hourly_cap: 600
+```
+
+**Which cap applies.** The first of these that is set wins, and `0` at any
+step means no cap:
+
+1. the agent's own `agents.<name>.github_api_hourly_cap`;
+2. for a replica or review head, its base agent's value;
+3. `agents.github_api_hourly_cap`;
+4. the default, `300`.
+
+**Replicas and review heads.** `reviewer-2` and a review head are copies of
+their base agent, rebuilt from it whenever the configuration loads. Set the cap
+on the base agent; the save rebuilds the copies at once, so they follow it
+straight away. Their own General tab shows the cap they inherit, read-only,
+and the endpoint refuses an override on them.
+
+**When it applies.** A save changes the running configuration the proxy reads,
+so the agent's next GitHub API request uses the new cap, with no restart or
+reload. Calls already counted in the current hour still count against it. The
+proxy only counts an agent's calls while it has a cap, so a cap switched on
+starts from an empty window.
+
+**Saving and audit.** The value is saved like any dashboard setting: to
+`hive.yaml`, the dashboard overlay and the runtime copy on the PVC, so it
+survives a restart. The audit log records `config_github` for the fleet value
+and `config_agent_general` for one agent, each with the old and new value.
+
+**The reserve floor still applies.** Every agent spends from the one hourly
+bucket of the App installation, which the daemon's scan, merge and review loops
+share. Raising or removing a cap does not lift `github.agent_reserve_floor`:
+once the bucket drops below the floor, agent reads are refused whatever their
+cap.
+
+**Seeing it.** Debug → GitHub API budget lists each agent's cap, where it comes
+from, and its calls in the current hour (`ghRateLimits.agent_caps` in
+`/api/status`). The admin MCP's `config_effective_read` shows both keys' values
+and each agent's effective cap under `agent_github_api_hourly_caps`.
 
 ### Webhook-driven PR cache invalidation
 
@@ -412,14 +733,21 @@ v5 and v6 spokes) tracking one repo all stay on webhook mode.
   until `ci-failing.json` catches up, so nothing is lost if the kick is
   gated. A **contributor** PR nudges the automerge lanes for a targeted pass
   over that PR now (the contributor lane / `stage/072` path), with or
-  without the ForgeState cache. Guards, in this order: `governor.ci_failure_webhook_kick`
+  without the ForgeState cache. A PR **another bot** opened (a dependency
+  bot such as Renovate, Dependabot or mergeraptor, or a login
+  `review.bot_authors` names exactly; its `*[bot]` pattern is left out, so
+  a contributor agent posting as an App stays a contributor) gets the same
+  targeted pass, with reaction route `bot` and outcome and activity wording
+  `bot-authored: re-swept, no contributor fix`: no contributor can push to
+  that bot's branch and the hive does not fix it. Guards, in this order: `governor.ci_failure_webhook_kick`
   (default `true`; `false` records signals only), the repo pause
   (`project.paused_repos`), the agent's config/runtime pause (the fleet
   breaker pauses every agent), governor kick eligibility, and one
   webhook-triggered kick or nudge per PR head per
   `governor.ci_failure_kick_cooldown_s` (default `600`). The activity log
   records `ci_failure_kick` — "CI failed on #N (check) — kicked agent X" /
-  "nudged contributor lane". **Agents never watch or poll CI themselves**:
+  "nudged contributor lane" / "bot-authored: re-swept, no contributor fix".
+  **Agents never watch or poll CI themselves**:
   detection is out-of-band via this webhook path, or the sweep as fallback.
 - **Upstream releases kick subscribed agents.** `governor.release_feeds`
   lists, per agent, GitHub release/tag, PyPI or generic index feeds. The
@@ -433,9 +761,12 @@ v5 and v6 spokes) tracking one repo all stay on webhook mode.
 - **Gated workflow runs are approved for trusted heads.** GitHub holds
   workflow runs for dependabot and first-time/fork contributors behind
   "Approve and run workflows" (`action_required`); such runs create no check
-  runs, so CI never reports. `EnrichCIStatus` detects them on pending heads
-  and the CI caption reads `CI waiting · N workflow runs need approval on
-  GitHub`. Right after it, the eval cycle runs the workflow-approval sweep,
+  runs, so CI never reports. `EnrichCIStatus` detects them on pending heads,
+  and on green heads where a required check never reported at all (a fork
+  head whose `pull_request_target` workflow, such as Prow, passed while its
+  `pull_request` runs are held reads green otherwise,
+  projectbluefin/server#686), and the CI caption reads `CI waiting · N
+  workflow runs need approval on GitHub`. Right after it, the eval cycle runs the workflow-approval sweep,
   which approves a head's gated `pull_request` runs **at most once per PR
   head** ([#16603](https://github.com/hivecommons/hive/issues/16603)) when
   the head is trusted: a person admitted **this head** (a verified owner's
@@ -449,6 +780,11 @@ v5 and v6 spokes) tracking one repo all stay on webhook mode.
   gated run on the head regardless of who pushed it — including commits a
   fork collaborator pushed to the author's branch — so keep the actor list
   to bot logins unless that is acceptable for a human login you add.
+  Both keys are on Settings → Features → Auto-merge → **Workflow approval**
+  (the actor list as comma-separated logins; blank restores the default,
+  `none` stores `[]`), and the admin MCP `governor.feature_settings`
+  operation writes them as `ciAutoApproveWorkflows` and
+  `ciAutoApproveWorkflowActors`; the sweep reads them every cycle.
   Trusting the App as triggering actor
   covers heads the App pushed itself (its own PRs, rebases, review-fix
   commits), and only when the run's head repository is the PR's base
@@ -489,7 +825,13 @@ v5 and v6 spokes) tracking one repo all stay on webhook mode.
   older `/ok-to-test` path, in which the contributor lane posts a comment
   and the repository's own `hive-ok-to-test` workflow approves with its
   `GITHUB_TOKEN` — operators who want to stay on Actions: Read and that
-  path alone set `governor.ci.auto_approve_workflows: false`. Each approved
+  path alone set `governor.ci.auto_approve_workflows: false`. A head the
+  sweep will not approve (no run its policy trusts, or auto-approval off) is
+  recorded per head like a permission refusal, and the stage engine parks
+  the PR at `085-needs-decision` with reason
+  `workflow-approval-required:held-runs:<run ids>` instead of the lane's
+  next reason (author association, no linked issue, waiting for a
+  verdict), so the activity monitor names the real blocker. Each approved
   run logs one `approved gated workflow run` INFO line; counts since boot
   are at `/api/status` `workflow_approvals` (`approved`, `denied`,
   `permission_errors`, `last`). Approved runs execute the head's workflow
@@ -583,8 +925,8 @@ delivery trigger a full re-list:
 | Path | Trigger | GitHub cost | What it does |
 | --- | --- | --- | --- |
 | **Reconcile** | cadence tick — `governor.eval_interval_webhook_s` (default `900`) while webhooks are healthy, `governor.eval_interval_s` otherwise | full: lists issues and PRs for every tracked repo | Authoritative. Rebuilds the actionable snapshot from scratch and **overwrites** every webhook patch. If the pass fails outright (every repo refused: rate limit, 429, 5xx) the previous snapshot — patches included — stays published, marked stale for every repo (`stale_repos`, repo card `countsStale`), and the next tick retries; a repo refused on its own is served from its last-good enumeration the same way. |
-| **Webhook patch** | one delivery naming an issue/PR | one `GET` per item, debounced and coalesced | Upserts, moves or removes that single item in both the activity-monitor row and the governor's cached snapshot. Counted in `/api/status.webhookPatches`. |
-| **Cached cycle** | webhook wake, review wake, continuous-agent wake | dirty-PR detail refreshes only | Runs the governor's decision pass (kicks, automerge, stage moves) from the patched snapshot without listing. `source=cached` in the wake log; counted in `/api/status.cachedCycles`. Before the first reconcile has produced a snapshot a wake enumerates instead. |
+| **Webhook patch** | one delivery naming an issue/PR | one `GET` per item, debounced and coalesced | Upserts, moves or removes that single item in both the activity-monitor row and the governor's cached snapshot, and writes the patched snapshot back to `last-actionable.json` within 15 s (one write per window), so a restart restores what was being served rather than the last reconcile's listing ([#26000](https://github.com/hivecommons/hive/issues/26000)). Counted in `/api/status.webhookPatches`. |
+| **Cached cycle** | webhook wake, review wake, continuous-agent wake | dirty-PR detail refreshes only | Runs the governor's decision pass (kicks, automerge, stage moves) from the patched snapshot without listing. `source=cached` in the wake log; counted in `/api/status.cachedCycles`. Before the first reconcile has produced a snapshot, or while the held snapshot is stale for every repo (the last reconcile failed outright), a wake enumerates instead. If that enumeration also fails, the cycle plans from the last-good snapshot, filtered only by the recorded claims (open-PR ledger and live issue claims; nothing is written to GitHub from it). |
 
 Cadence ticks reconcile; webhooks keep the picture current in between. The
 priority order is accuracy of issue/PR state, then latency, then API thrift,
@@ -639,7 +981,18 @@ them exactly as before. What changes:
   the bound is kicked as-is, an older one is confirmed with one targeted
   `GET` (dropped from the kick if it closed or merged meanwhile), and a ref
   in a stale repo is withheld (`kick ref withheld: snapshot not fresh enough
-  to act on`). A kick whose refs all fail is not sent.
+  to act on`), except when the whole snapshot is stale (a hive-wide
+  enumeration refusal, not evidence the item closed): those last-good refs are
+  dispatched so the agent re-checks them (`kick ref allowed from last-good
+  snapshot`). A kick whose refs all fail is not sent; two consecutive cycles in
+  which every kick is withheld, or in which enumeration failed with no
+  last-good snapshot to plan from (no kick was ever assembled; the alert then
+  reads `stale repositories: 0`, `last good enumeration: unknown`), raise the
+  `kick-freshness-blackout` dashboard alert. A confirming read that
+  errors is retried once; if it still fails the ref is kept with its
+  freshness recorded as unknown (`kick ref unreadable: freshness unknown,
+  kick allowed`) rather than treated as failed, since an unanswered read is
+  not a stale item.
 - **Single-item reads feed the cache.** The webhook patch `GET` and the
   freshness confirmation `GET` are observed into the cache (as a webhook
   patch carrying the `X-GitHub-Delivery` id, or as a read-through), and the
@@ -674,8 +1027,16 @@ calls so a pod start with many watched repos does not burst.
 
 After a GitHub rate-limit refusal (a secondary-limit 403 or a primary-limit
 reset) the shared transport enters a slow-start caution window and paces
-requests about 2s apart. Pacing is prioritised so periodic housekeeping cannot
-starve the governor:
+requests about 2s apart. The window lasts the limit's back-off plus 10
+minutes. A primary refusal backs off until its `X-RateLimit-Reset`. A
+secondary 403 backs off for its `Retry-After` (seconds or an HTTP date), or
+until `X-RateLimit-Reset` when `X-RateLimit-Remaining` is `0`. Otherwise it
+follows GitHub's rule for secondary limits: wait one minute, doubling on each
+repeat within 30 minutes of the last back-off (1m, 2m, 4m, 8m, capped at
+15m). The rest of the burst refused by the same block does not count as a
+repeat. Before this, a header-less secondary 403 assumed a full hour, so one
+search refusal kept the hive pacing for 70 minutes. Pacing is prioritised so
+periodic housekeeping cannot starve the governor:
 
 - the reconcile pass (`EnumerateActionable`) runs **high** priority and is
   bounded only by its own deadline;
@@ -693,6 +1054,12 @@ starve the governor:
   the Activity Monitor keeps its data through a caution window;
 - the self-authored automerge sweep backs its tick off to at least 60s while
   the window is engaged and resumes its adaptive interval when it ends;
+- once an automerge lane (queued, self-authored, trusted-author, contributor)
+  reaches a candidate PR, that PR's evaluation and merge (the PR read, its
+  status and check-run reads, the merge call) run at **normal** priority, so
+  a green, approved PR is never skipped with `status-check` because its
+  status read was shed. The lanes evaluate one request at a time, so this adds
+  at most one slot to the queue;
 - GitHub App installation-token mints (and the other App-JWT endpoints) do
   not go through the pacer at all: they are a separate rate-limit bucket, and
   a mint that queued behind paced traffic failed every request that needed
@@ -724,13 +1091,17 @@ starve the governor:
 
 `/api/status` and `/api/gh-rate-limits` expose
 `webhooks: {healthy, last_event_at, events_1h, invalidations_1h,
-targeted_refreshes_1h, tracker_invalidations_1h, mode, since, mode_reason,
+targeted_refreshes_1h, tracker_invalidations_1h, rejected_1h,
+last_rejected_at, mode, since, mode_reason, mode_reason_code,
 healthy_windows, verification}` (the middle two count the single-item re-reads and the
-tracker cache drops webhooks caused; `mode` is `webhook` | `polling` and
-`since` when it began — see [webhooks.md](/docs/hive/webhooks); `verification` is
-`github-signed`, `relay (hub-signed)` or `none`);
+tracker cache drops webhooks caused; `rejected_1h` and `last_rejected_at`
+count deliveries the receiver turned away; `mode` is `webhook` | `polling`
+and `since` when it began; `mode_reason_code` says why it is polling — see
+[webhooks.md](/docs/hive/webhooks); `verification` is `github-signed`,
+`relay (hub-signed)` or `none`);
 `/api/status` adds `evalMode` (`webhook` | `poll`), `evalIntervalS`,
-`lastWakeReason`, `lastWakeAt` and `webhookWakes`;
+`lastWakeReason`, `lastWakeAt`, `webhookWakes` and the `api_budget_pacing`
+block ([API budget pacing](#api-budget-pacing));
 `graphql_pr_batch.webhook_skips` counts batch queries skipped because nothing
 changed.
 
@@ -805,8 +1176,8 @@ owner to accept the new permission request in the App settings page the
 dashboard links to (`githubAppInstallURL`). The hive re-checks on its own on
 the next stage pass; *Re-check permissions* on a blocked row
 (`POST /api/repos/{owner}/{repo}/items/{number}/blocker/recheck`) probes the
-installation now and releases every item blocked on that permission when it is
-there. `GET /api/status` carries the same picture as
+installation now. A granted non-workflows permission releases its blocked items;
+workflows blockers require a separate hand-off to a capable lane. `GET /api/status` carries the same picture as
 `capabilities: {missing: ["workflows"], blocked_items: N, by_permission: {workflows: N}}`.
 
 #### Onboarding errors point to the Getting Started guide
@@ -887,17 +1258,17 @@ curl -s 'http://127.0.0.1:6060/debug/pprof/goroutine?debug=1' | head  # parked g
 
 ### Dashboard metrics
 
-See [Monitoring a hive with Prometheus and Grafana](https://github.com/hivecommons/hive/blob/v5/src/docs/monitoring.md) for setup, metric families and scraping.
+See [Monitoring a hive with Prometheus and Grafana](https://github.com/hivecommons/hive/blob/v6/src/docs/monitoring.md) for setup, metric families and scraping.
 
 | Name | Purpose |
 |---|---|
 | `HIVE_METRICS_ENABLED` | Registers Prometheus `/metrics` when set to `1`, `true`, `yes`, or `on`; off by default (route not registered — scrapes 404) because it exposes estimated cost data. |
-| `HIVE_METRICS_TOKEN` | **Required whenever metrics are enabled** ([#3804](https://github.com/hivecommons/hive/pull/3804)): scrapers must send `Authorization: Bearer <token>` (configure Prometheus `bearer_token`). Enabled-but-tokenless serves 403 with an error naming both variables, and the hive logs a startup warning; the cost/agent series are never served unauthenticated. See [ServiceMonitor setup](https://github.com/hivecommons/hive/blob/v5/src/docs/monitoring.md#adding-the-monitoring-component-to-an-overlay) and [alert runbooks](https://github.com/hivecommons/hive/blob/v5/src/docs/monitoring.md#alerts-and-runbooks) for configuring scraper access and on-call alerts. |
+| `HIVE_METRICS_TOKEN` | **Required whenever metrics are enabled** ([#3804](https://github.com/hivecommons/hive/pull/3804)): scrapers must send `Authorization: Bearer <token>` (configure Prometheus `bearer_token`). Enabled-but-tokenless serves 403 with an error naming both variables, and the hive logs a startup warning; the cost/agent series are never served unauthenticated. The Kubernetes manifests read it from the dedicated `hive-metrics-token` Secret, not from `hive-secrets` (see [monitoring.md](https://github.com/hivecommons/hive/blob/v6/src/docs/monitoring.md)). See [ServiceMonitor setup](https://github.com/hivecommons/hive/blob/v6/src/docs/monitoring.md#adding-the-monitoring-component-to-an-overlay) and [alert runbooks](https://github.com/hivecommons/hive/blob/v6/src/docs/monitoring.md#alerts-and-runbooks) for configuring scraper access and on-call alerts. |
 
 > **Note on `tokens_24h`:** despite its name, the per-spoke heartbeat field
 > `tokens_24h` (stored on the hub as `totalTokens24h`) is a **cumulative total**,
 > not a rolling 24-hour window. Read it as lifetime token consumption for the
-> spoke. See [token-tracking.md](https://github.com/hivecommons/hive/blob/v5/src/docs/token-tracking.md) for the full heartbeat and
+> spoke. See [token-tracking.md](https://github.com/hivecommons/hive/blob/v6/src/docs/token-tracking.md) for the full heartbeat and
 > `/api/saas/usage` rollup details.
 
 ### Knowledge: Context7 content caps
@@ -913,7 +1284,7 @@ stored content ends with a `… truncated: N snippets / M bytes omitted (size
 cap)` line, and the fetch logs the library. Unparseable or non-positive values
 fall back to the default. The kick primer's own byte cap is the yaml key
 `knowledge.primer.max_bytes` (default `4096`); see
-[knowledge-curator.md](https://github.com/hivecommons/hive/blob/v5/src/docs/knowledge-curator.md#kick-primer-size-cap-knowledgeprimermax_bytes).
+[knowledge-curator.md](https://github.com/hivecommons/hive/blob/v6/src/docs/knowledge-curator.md#kick-primer-size-cap-knowledgeprimermax_bytes).
 
 ### Wire usage ledger (ADR-0027 phase P1)
 

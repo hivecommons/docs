@@ -1,12 +1,12 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/crux-cli.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/crux-cli.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # `crux` CLI
 
 `crux` is the command line for the agent runtime
-([design record](https://github.com/hivecommons/hive/blob/v5/src/docs/design/crux.md), RFC
+([design record](https://github.com/hivecommons/hive/blob/v6/src/docs/design/crux.md), RFC
 [#13536](https://github.com/hivecommons/hive/issues/13536)). It runs an agent
 from a definition and observes and controls it through `crux.Runtime`
-(`src/pkg/crux/runtime.go`), with none of the governor, GitHub integration or
+(`src/crux/runtime.go`), with none of the governor, GitHub integration or
 dashboard around it. It is the Stage 1 proof that the runtime surface is
 enough to drive an agent; the Stage 2 binary ships the same commands from the
 nested module.
@@ -24,7 +24,7 @@ cd src/crux && GOWORK=off go build ./cmd/crux  # the same, proving the module bu
 
 The image ships the Hive-hosted one at `/usr/local/bin/crux`. The module's
 binary is what a downstream checkout of `github.com/hivecommons/hive/crux`
-builds; see [`src/crux/README.md`](https://github.com/hivecommons/hive/blob/v5/src/crux/README.md). `--version` prints the
+builds; see [`src/crux/README.md`](https://github.com/hivecommons/hive/blob/v6/src/crux/README.md). `--version` prints the
 version set with `-ldflags "-X main.version=…"` (`dev` otherwise).
 
 ## Commands
@@ -157,9 +157,10 @@ records two kick instruments through the OTel API
 | `crux.agent.kick.outcomes` | counter | `agent.role`, `outcome` |
 
 `agent.role` is the configured agent name (`unknown` when the kicked name is
-not a configured agent); `outcome` is `ok`, `cancelled` (the agent restarted
-mid-kick) or `error`. No issue or PR numbers, run ids or free text are ever
-attributes.
+not a configured agent); `outcome` is `ok`, `cancelled` (the kick was
+abandoned because the agent restarted, or because an operator paused or
+stopped it, mid-kick) or `error`. No issue or PR numbers, run ids or free
+text are ever attributes.
 
 Export is off by default. Both `crux` builds install an OTLP/HTTP trace and
 metric pipeline at startup only when the standard OpenTelemetry environment

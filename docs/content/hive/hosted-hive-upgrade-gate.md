@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/hosted-hive-upgrade-gate.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/hosted-hive-upgrade-gate.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Opening a hive that is down or upgrading
 
@@ -108,6 +108,11 @@ than the XHR 401 always pass through unchanged.
   `502,503,504` (see the comment in `error-pages.yaml`, #17431).
 
 ### Applying it to a cluster
+
+The hub's ingress sweep creates `hive-api-xhr` on older hosted hives it can
+reach over kubectl. It copies the page ingress's hostnames and TLS settings,
+including any vanity hostname. A signed-out `GET /api/status` should return
+`401` with `Content-Type: application/json` and no `Location` header.
 
 New hives get the annotations from the template. For a cluster that already
 runs hosted hives:

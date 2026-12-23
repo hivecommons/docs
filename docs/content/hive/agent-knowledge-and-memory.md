@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/agent-knowledge-and-memory.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/agent-knowledge-and-memory.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # How Hive injects knowledge and memory into agents
 
@@ -29,17 +29,24 @@ memory.
    registerKnowledgeStores (cmd/hive/boot_knowledge_primer.go)
                               ▼
  ┌───────────────── Scheduler.primeKnowledge (pkg/scheduler/kick_priming.go) ───┐
- │ 1. extractKeywords ← titles + labels of the agent's first                    │
- │    maxIssuesToPrime (=5) queued issues                                       │
+ │ 1. extractKeywordsFor ← titles + labels of the agent's first                 │
+ │    maxIssuesToPrime (=5) queued issues, minus what the hive put              │
+ │    there: routing labels (stage/, agent/, origin/, hive/, needs-,            │
+ │    never-claim, Prow's, …), the complexity tier, a filer tag                 │
+ │    naming a hive agent and the "Review backlog (<p>):" stem; when            │
+ │    that leaves nothing, or matches no entry in step 3, the search            │
+ │    uses the pre-filter query instead (legacyKeywords)                        │
  │ 2. scope ← knowledge.agent_scopes[<agent>] (or base agent for a replica)     │
  │ 3. Primer.PrimeScoped (pkg/knowledge/primer.go)                              │
  │      search every layer/store → merge by layer precedence →                  │
  │      FilterByLifecycle (approved only) → scope.Filter →                      │
- │      Fisher-Rao rerank → type priority → cap at max_facts (25) →             │
+ │      Fisher-Rao rerank → type priority → collapse near-duplicates →          │
+ │      MMR diversify → cap at max_facts (25) →                                 │
  │      expandWithGraph (never past the scope) → Context7 hints                 │
  │ 4. PrimedKnowledge.Render (primer_render.go): "# Relevant Knowledge",        │
  │    grouped by type, whole facts dropped past max_bytes (8192),               │
- │    "_… truncated: N facts / M bytes omitted (size cap)._" marker             │
+ │    "_… truncated: N facts / M bytes omitted (size cap); K near-duplicates    │
+ │    collapsed._" marker                                                       │
  └──────────────────────────────────────────────────────────────────────────────┘
                               │
    templates.go: skills section + AGENTS.md section + knowledge section
@@ -57,7 +64,7 @@ configured `knowledge.vaults` (personal layer), `knowledge.git_sources`
 organic source on a running hive), plus any HTTP wiki layers in
 `knowledge.layers`. The repo's own docs are *not* a source unless you index
 them through a git source, connector or code map
-([knowledge-curator.md](https://github.com/hivecommons/hive/blob/v5/src/docs/knowledge-curator.md)) — with one seeded default:
+([knowledge-curator.md](https://github.com/hivecommons/hive/blob/v6/src/docs/knowledge-curator.md)) — with one seeded default:
 a hive whose `knowledge.git_sources` list is absent or empty gets one entry for its
 primary repo's knowledge directory at boot
 (`seedKnowledgeGitSource`, `src/cmd/hive/boot_knowledge_seed.go`). The
@@ -87,7 +94,7 @@ A missing dir, non-GitHub forge or absent client skips with a DEBUG line.
   primer is built with no `IncludeStates` (`newKnowledgePrimer` in
   `src/cmd/hive/main.go`), so `deprecated` and `superseded` never reach a kick
   and `agent_scopes.include_states` only widens API/TOC reads that already
-  asked for those states ([knowledge-lifecycle.md](https://github.com/hivecommons/hive/blob/v5/src/docs/knowledge-lifecycle.md)).
+  asked for those states ([knowledge-lifecycle.md](https://github.com/hivecommons/hive/blob/v6/src/docs/knowledge-lifecycle.md)).
   The one kick-path exception is an agent's **own drafts** (#17076): when the
   agent's `agent_scopes` entry lists `draft` (or `all`) in `include_states`,
   drafts whose `author:` (or `owner:`) frontmatter is that agent, its base
@@ -96,11 +103,27 @@ A missing dir, non-GitHub forge or absent client skips with a DEBUG line.
   `TOCScope.DraftAuthors`). Drafts by anyone else, and drafts with no author,
   are still excluded.
 
+**Diversity, not five restatements (the local primer only).** Bead-synth
+facts, retro lessons and reviewer rules restate each other, and a pure
+confidence ranking spends the budget on those restatements. Before the cap,
+the primer folds a fact whose title+body is at or above 0.85 TF cosine
+similarity to an already-kept, higher-ranked fact into that representative
+(`primerDuplicateSimilarity`), reporting the folded count as
+`K near-duplicates collapsed` on the omission marker. The survivors are then
+ordered by maximal marginal relevance: each next fact maximizes
+`λ·rank relevance − (1−λ)·max similarity to the facts already picked`, so a
+lower-ranked but dissimilar source beats a restated higher-ranked one
+(`mmrSelect` in `primer.go`). λ is `knowledge.primer.mmr_lambda`, default
+**0.7** (`DefaultPrimerMMRLambda`): 1 is pure relevance, lower values favor
+diversity. Selection is deterministic — ties break toward the earlier
+candidate in rank order. This path is local primer only; the remote wiki
+(BM25) ranking is unchanged.
+
 **Size caps** (all drop whole units, never clip, and leave a visible marker):
 
 | Block | Cap | Config |
 |---|---|---|
-| `# Relevant Knowledge` | 25 facts, 8192 bytes (floor 512) | `knowledge.primer.max_facts`, `knowledge.primer.max_bytes` |
+| `# Relevant Knowledge` | 25 facts, 8192 bytes (floor 512) | `knowledge.primer.max_facts`, `knowledge.primer.max_bytes`, `knowledge.primer.mmr_lambda` (diversity weight, default 0.7) |
 | Repo `AGENTS.md` | 32768 bytes (floor 2048, ceiling 262144), whole sections | `repos.<repo>.agents_md_max_bytes`, `project.agents_md_max_bytes`, env `HIVE_AGENTS_MD_MAX_BYTES` (`agentsmd.DefaultMaxInjectionBytes`) |
 | Declared skills | 8192 bytes, whole skills | `maxSkillsInjectionBytes` in `kick_priming.go` (fixed) |
 
@@ -117,7 +140,7 @@ asked about at most twice per kick: on first sight, and on its first edit or
 next `gh` command. The adviser runs off the poll goroutine with one call in
 flight per agent. A result is held until a tick passes the delivery gates and
 dropped if the kick changed meanwhile. See
-[knowledge-curator.md](https://github.com/hivecommons/hive/blob/v5/src/docs/knowledge-curator.md#mid-task-knowledge-advisor-knowledgeadvisor).
+[knowledge-curator.md](https://github.com/hivecommons/hive/blob/v6/src/docs/knowledge-curator.md#mid-task-knowledge-advisor-knowledgeadvisor).
 
 ## 2. Knowledge: pull access
 
@@ -131,14 +154,14 @@ knowledge search|list`; `hivectl` is not installed in agent sandboxes, so
 agent-facing prompts do not name it. An agent records a reviewer-stated rule
 with the `hive:review-rules` reply block instead (see
 [review-feedback-rules.md](/docs/hive/review-feedback-rules#the-agents-structured-block)). See
-[knowledge-toc.md](https://github.com/hivecommons/hive/blob/v5/src/docs/knowledge-toc.md) and
+[knowledge-toc.md](https://github.com/hivecommons/hive/blob/v6/src/docs/knowledge-toc.md) and
 [public-knowledge-mcp.md](/docs/hive/public-knowledge-mcp).
 
 The mid-task advisor (`knowledge.advisor`) can rank its candidates with a
 model; its `knowledge.advisor_llm` block carries hard budget ceilings (6 calls
 per agent-hour, 300 per day) that only `budget_override: true` lifts. See
 [Model-ranked advisor](#model-ranked-advisor-knowledgeadvisor_llm) below and
-[knowledge-curator.md](https://github.com/hivecommons/hive/blob/v5/src/docs/knowledge-curator.md#model-ranked-advisor-knowledgeadvisor_llm).
+[knowledge-curator.md](https://github.com/hivecommons/hive/blob/v6/src/docs/knowledge-curator.md#model-ranked-advisor-knowledgeadvisor_llm).
 
 ### Model-ranked advisor (`knowledge.advisor_llm`)
 
@@ -334,9 +357,9 @@ instructions reach agents only through the scheduler: `primeAgentsMd` parses
 `<project.checkouts_dir>/<repo>/AGENTS.md` for the agent's *primary* repo and
 prepends the rendered block to the knowledge section (`templates.go`). Without
 `project.checkouts_dir` (or a matching `policies.local_dir`) the block is
-empty — see [agents-md.md](https://github.com/hivecommons/hive/blob/v5/src/docs/agents-md.md). Skills declared on the agent are
-prepended the same way ([skills.md](https://github.com/hivecommons/hive/blob/v5/src/docs/skills.md)); the hive-wide house style
-precedes both ([house-style.md](https://github.com/hivecommons/hive/blob/v5/src/docs/house-style.md)).
+empty — see [agents-md.md](https://github.com/hivecommons/hive/blob/v6/src/docs/agents-md.md). Skills declared on the agent are
+prepended the same way ([skills.md](https://github.com/hivecommons/hive/blob/v6/src/docs/skills.md)); the hive-wide house style
+precedes both ([house-style.md](https://github.com/hivecommons/hive/blob/v6/src/docs/house-style.md)).
 
 Two instruction files *are* read natively: a user-level
 `~/.claude/CLAUDE.md` / `~/.gemini/GEMINI.md` if one exists. Since
@@ -467,7 +490,7 @@ Do not treat the following as current behaviour; follow the links.
   still hold the old shared store under `/data/home/.claude/projects`; it is
   left in place and logged once. Drain it with
   `hivectl knowledge drain-memory --legacy` (see
-  [Auto-memory drafts](https://github.com/hivecommons/hive/blob/v5/src/docs/knowledge-lifecycle.md#auto-memory-drafts)) or remove
+  [Auto-memory drafts](https://github.com/hivecommons/hive/blob/v6/src/docs/knowledge-lifecycle.md#auto-memory-drafts)) or remove
   it by hand.
 - [#17032](https://github.com/hivecommons/hive/issues/17032) — done:
   `agents.cli_memory.auto_memory` (default off) and
@@ -480,7 +503,7 @@ Do not treat the following as current behaviour; follow the links.
   Claude Code `SessionEnd` hook that drains without waiting for the next kick
   ([#17057](https://github.com/hivecommons/hive/issues/17057)).
 - Repo `AGENTS.md` injection still requires `project.checkouts_dir`; nearest-
-  file (`ParseNearest`) targeting is deferred ([agents-md.md](https://github.com/hivecommons/hive/blob/v5/src/docs/agents-md.md)).
+  file (`ParseNearest`) targeting is deferred ([agents-md.md](https://github.com/hivecommons/hive/blob/v6/src/docs/agents-md.md)).
 
 Closed history worth knowing: #7836 (contributor `~/.claude` staging), #9444
 (Copilot session-state isolation), #9478 (per-agent `.gitconfig`), #11201
@@ -489,9 +512,9 @@ Closed history worth knowing: #7836 (contributor `~/.claude` staging), #9444
 
 ## Related
 
-[design/knowledge-system.md](https://github.com/hivecommons/hive/blob/v5/src/docs/design/knowledge-system.md) ·
-[knowledge-curator.md](https://github.com/hivecommons/hive/blob/v5/src/docs/knowledge-curator.md) ·
-[knowledge-lifecycle.md](https://github.com/hivecommons/hive/blob/v5/src/docs/knowledge-lifecycle.md) ·
-[knowledge-toc.md](https://github.com/hivecommons/hive/blob/v5/src/docs/knowledge-toc.md) · [agents-md.md](https://github.com/hivecommons/hive/blob/v5/src/docs/agents-md.md) ·
-[skills.md](https://github.com/hivecommons/hive/blob/v5/src/docs/skills.md) · [agent-configuration.md](/docs/hive/agent-configuration) ·
+[design/knowledge-system.md](https://github.com/hivecommons/hive/blob/v6/src/docs/design/knowledge-system.md) ·
+[knowledge-curator.md](https://github.com/hivecommons/hive/blob/v6/src/docs/knowledge-curator.md) ·
+[knowledge-lifecycle.md](https://github.com/hivecommons/hive/blob/v6/src/docs/knowledge-lifecycle.md) ·
+[knowledge-toc.md](https://github.com/hivecommons/hive/blob/v6/src/docs/knowledge-toc.md) · [agents-md.md](https://github.com/hivecommons/hive/blob/v6/src/docs/agents-md.md) ·
+[skills.md](https://github.com/hivecommons/hive/blob/v6/src/docs/skills.md) · [agent-configuration.md](/docs/hive/agent-configuration) ·
 [contributor-relay.md](/docs/hive/contributor-relay)

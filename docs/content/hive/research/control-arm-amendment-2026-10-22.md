@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/research/control-arm-amendment-2026-10-22.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/research/control-arm-amendment-2026-10-22.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Pre-registration amendment: within-repo control arms (2026-10-22)
 
@@ -52,7 +52,7 @@ separate Hive-on-Hive reporting) and interval analysis from the pre-registration
 The initial code ships only optional bundle tags, within-repo descriptive
 summaries and guarded deltas. No schedule, consent or all-PR collection is
 activated by this amendment. The reporting details and pending implementation
-are listed in [Evidence / Control arm](https://github.com/hivecommons/hive/blob/v5/src/docs/evidence.md#control-arm).
+are listed in [Evidence / Control arm](https://github.com/hivecommons/hive/blob/v6/src/docs/evidence.md#control-arm).
 
 ## Held-PR shadow and secondary designs
 

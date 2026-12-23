@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/fleet-health.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/fleet-health.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Fleet health: the verdict and remediation hints
 
@@ -11,7 +11,7 @@ This page documents what each verdict state means, how the verdict is
 computed, every remediation hint an operator can see, and how to go from a
 symptom on the fleet page to a fix.
 
-For sustained congestion, [Guide flow-health diagnosis](https://github.com/hivecommons/hive/blob/v5/src/docs/guide-flow-health.md)
+For sustained congestion, [Guide flow-health diagnosis](https://github.com/hivecommons/hive/blob/v6/src/docs/guide-flow-health.md)
 adds ranked, advisory root-cause recommendations using existing queue signals.
 
 The verdict answers one question:
@@ -23,6 +23,9 @@ The verdict answers one question:
 The verdict is computed on the hub at read time from signals the spoke
 already reports in its heartbeat; it costs the spoke no extra work and no
 extra GitHub API calls.
+Run-stage completions reported by a v6 spoke also count as recent output, so
+a hive doing a long design/spec workflow does not go red merely because its
+current production is happening inside a run instead of as a repo write.
 
 Hosted hives also have a hub-side pod availability check. A hosted hive with
 no ready pod past the threshold is red even when its heartbeat is offline.
@@ -62,11 +65,11 @@ Notifications use the hub's existing `HIVE_NTFY_SERVER` and `HIVE_NTFY_TOPIC`
 settings. Failed deliveries are retried while the incident remains active.
 
 This is a different check from
-[dashboard route and health checks](https://github.com/hivecommons/hive/blob/v5/src/docs/health-checks.md), which covers HTTP
+[dashboard route and health checks](https://github.com/hivecommons/hive/blob/v6/src/docs/health-checks.md), which covers HTTP
 probes of the dashboard URL. A hive can pass every route probe and still be
 red here because its output is stale or its hosted pod is not ready.
 
-It is also distinct from [fleet drift signals](https://github.com/hivecommons/hive/blob/v5/src/docs/fleet-drift-signals.md), the
+It is also distinct from [fleet drift signals](https://github.com/hivecommons/hive/blob/v6/src/docs/fleet-drift-signals.md), the
 per-hive deviation badges on My Hives (`heartbeat-stale`, `duplicate-spoke`,
 `version-absent`, …): drift asks whether the row can be trusted and whether the
 hive's configuration matches the fleet, while the verdict here asks whether the
@@ -119,6 +122,29 @@ Three gates soften "no output" into green before anything goes red:
   produced and then correctly stood down — the next move is a person's.
   The chip reads "awaiting human review — N held for approval" and the row
   goes amber instead of red.
+- **Run-stage output.** A `stage_completed` event from the runs projection in
+  the last 12 hours is treated as output with kind `run-stage`. A legacy spoke
+  that omits the optional runs heartbeat field stays unknown for runs and is
+  judged exactly as before.
+
+## Leaderboard: stage completions count as credit
+
+Run stage completions are credited on the hub leaderboard beside completed
+tasks (PRs and issues). Each spoke reports `stages_completed` per contributor
+in its heartbeat and task-status beats, counted from the `stage_completed`
+events on its lifecycle timeline and attributed to the identity on the run
+lease. The hub sums the counts across public hives and publishes them on
+`GET /api/hub/leaderboard` as `stages_completed` plus a derived
+`stage_credit` (`stages_completed` times `LeaderboardStageCreditWeight`,
+currently 1). The landing page shows the credit in a Stages column.
+
+- A spoke on a release line that does not report the field leaves it absent;
+  the hub keeps it absent and the page renders "unknown", never 0. A negative
+  count from a spoke is dropped to absent the same way.
+- The ranking order is unchanged: rows still sort by completed tasks. Stage
+  credit is display-only.
+- The spoke's own Contribute page shows the same count in the leaderboard tab
+  and on the contributor's dossier ("stages completed").
 
 ## Precedence: the most fundamental cause wins
 
@@ -158,7 +184,9 @@ shadowed by a shallower one:
 7. **Repo Issues disabled** — the repo's Issues tab is off (the GitHub
    default on forks), so the advisory digest and every agent-filed issue
    have nowhere to go. Nothing about the App, key, or agents is wrong; the
-   fix is the repo setting.
+   fix is the repo setting. The dashboard re-reads each watched repo's
+   setting at most once an hour, so the banner clears within the hour of the
+   fix (or at the next restart).
 7. **Banded output freshness** — only now, with every precondition green,
    can "no write in 30h (7 queued)" or "advisory stale" appear.
 
@@ -189,6 +217,17 @@ fault:
   behind stable". One commit behind is a rollout in flight and is ignored,
   as is any hive where the channel signals are absent. See
   [release channels](/docs/hive/release-channels).
+- **Run waiting on human (green/unknown → amber).** A run whose oldest
+  human-wait age exceeds the threshold (a positive
+  `fleet.run_wait_amber_seconds`, else a positive
+  `HIVE_FLEET_RUN_WAIT_AMBER_SECONDS`, else 3600) ambers with "run
+  waiting on human since \<time\>", where \<time\> is the reported wait age
+  subtracted from the heartbeat that carried it. In both sources `0`
+  counts as unset. It is applied after the
+  banded verdict and never replaces a red: advisory posting failing, advisory
+  stale, and stale create/merge output stay the headline, because the
+  operator must fix those first. This cause never turns a hive red by
+  itself; the operator action is to approve or reject the run.
 
 L1 (Inception) hives and non-reporting hives are exempt from all detector
 layering: no output is expected there, so a configuration gap is not a
@@ -215,6 +254,7 @@ agents down, advisory stale, …) deliberately get none rather than a guess.
 | PR gate cannot be posted | "PR-contents gate cannot be posted: the Hive App has no Commit statuses write grant" (or "GitHub refused the gate's commit status write") | red when a required context depends on the gate, else amber | Accept the Hive App's pending Commit statuses (read and write) permission request in the organization settings, then press Re-check | GitHub App settings (organization owner) |
 | Hold stale | "awaiting human review — N held for approval" | amber | Review the needs-human queue | the repo's PR list (direct link) |
 | Channel lag | "spoke lags its channel — N commits behind stable" | amber | Check auto-upgrade / force rollout | hub fleet version controls |
+| Run waiting on human | "run waiting on human since \<time\>" | amber | A run has waited on a human decision since \<time\>. Approve or reject it from the dashboard Runs section or `!runs`. | spoke dashboard Runs |
 
 ## Detector semantics
 
@@ -328,7 +368,7 @@ dashboard said so until a human happened to open a terminal.
 
 Each agent tracks its own `backend_auth` state, derived from the same
 provider-error classifier the dashboard already uses
-(`classifyProviderError` in `src/pkg/agent/pane_classify.go`):
+(`classifyProviderError` in `src/crux/agent/pane_classify.go`):
 
 | Status | Meaning |
 |---|---|
@@ -514,7 +554,7 @@ forge outcome:
   `queue_prs` and `queue_hold`, `sla_violation_rate`, `agent_idle_ratio`,
   `kicks_per_day` and `tokens_per_day`. Omitted when the spoke has no snapshot
   in the last 7 days. See
-  [Hive state time series](https://github.com/hivecommons/hive/blob/v5/src/docs/strategy-lab.md#hive-state-time-series).
+  [Hive state time series](/docs/hive/experiment-lab#hive-state-time-series).
 
 The hub clamps every count (subset counts never exceed their total), caps and
 de-duplicates the family lists, bounds `hive_state` (ratios to `[0, 1]`,
@@ -643,7 +683,7 @@ The quadrant is reporting only: it reads the heartbeat evidence summary
 | "no agents running" | Agents are expected on but none are running | Start/resume agents on the spoke dashboard |
 | "all agents paused — resume to produce output" (amber) | Every agent is operator-paused while work is queued | Resume agents when you want the queue to move — deliberate pause is respected, not faulted |
 | "repo Issues disabled — advisory/issues have nowhere to go" | The repo's Issues tab is off (common on forks) | Enable Issues in the repo's settings on your forge |
-| "advisory stale" / "advisory posting failing" | The L2 output — the advisory digest — is old, or the spoke reported a posting error | See [advisory digest staleness](https://github.com/hivecommons/hive/blob/v5/src/docs/advisory-staleness.md) |
+| "advisory stale" / "advisory posting failing" | The L2 output — the advisory digest — is old, or the spoke reported a posting error | See [advisory digest staleness](https://github.com/hivecommons/hive/blob/v6/src/docs/advisory-staleness.md) |
 | "pipeline broken — write-capable kick … but no writes" | Kicks are reaching write-capable agents, but no work-source writes are appearing | Check the kicked agent logs and write permissions on the spoke dashboard |
 | "nothing to write — governor idle since … because …" | The governor is intentionally idle (for example no due agents), so stale writes are not a broken pipeline | Review schedules only if you expected an agent to be due |
 | "advisory-only — …" | The hive is in an advisory-only band/path, so writes are not expected from that activity | Nothing, unless you intended L3+ write behavior |
@@ -667,7 +707,7 @@ ACMM banding) and `src/pkg/hub/remediation.go` (detector layering and the
 signature → action map), from fields the spoke reports in its heartbeat
 (`src/pkg/hub/heartbeat.go`). The spoke-side detectors live in
 `src/pkg/tokens/error_streak.go` (error streaks, from chat recordings),
-`src/pkg/agent/consent_wedge.go` (consent-screen restart tracking), and
+`src/crux/agent/consent_wedge.go` (consent-screen restart tracking), and
 `src/pkg/governor/no_cadence.go` (cadence-less agents). The `/fleet`
 rendering — dot, WHY chip, and hint line — is in
 `src/pkg/hub/static/my-hives.html`.

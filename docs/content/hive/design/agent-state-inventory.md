@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/design/agent-state-inventory.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/design/agent-state-inventory.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Agent state inventory — where in-process suspended state lives today
 
@@ -35,7 +35,7 @@ backend CLI that hive cannot externalize without headless turns.
 A hosted agent is not a process hive controls turn-by-turn. It is a backend
 CLI (`claude`, `codex`, `copilot`, `agy`, `goose`, `bob`, …) launched into a
 detached tmux session that the spoke's agent manager owns
-(`src/pkg/agent/manager.go`, `Manager` / `AgentProcess`; sessions are named
+(`src/crux/agent/manager.go`, `Manager` / `AgentProcess`; sessions are named
 `hive-<agent>` — `manager.go:846`). The manager's contract with the agent is
 deliberately thin:
 
@@ -72,6 +72,8 @@ Each backend records its own transcript, in its own format, in its own home:
   (`src/pkg/tokens/copilot_scanner.go`, `ScanCopilotSessions`)
 - bob: `~/.bob/tmp/<uuid>/chats/<session-id>.json`
   (`src/pkg/tokens/bob_scanner.go`)
+- Gemini CLI: `~/.gemini/tmp/<project-id>/chats/session-*.jsonl`
+  (`src/pkg/tokens/gemini_scanner.go`)
 
 Hive reads these files today — but only for **token accounting**
 (`src/pkg/tokens/collector.go`), never for resume. A subtle and important
@@ -176,13 +178,13 @@ key generations (`/data/saas/hub-generations.json`).
 | 23 | Spoke heartbeat last-good-collect cache | `src/pkg/hub/heartbeat.go:104` (`lastGoodPayload`) | Historically: a just-restarted spoke with real repos could *never* finish a collect inside the budget, so it had no cache and skipped every beat — a healthy hive read OFFLINE permanently. Fixed by #3876: collect-independent identity published before the loop, `minimalLivenessPayload` when collect times out with no cache | **fixed** |
 | 24 | Agent mint-token cache | `/var/run/hive-metrics/agent-tokens/` (`manager.go:632`) — container filesystem, not the PVC | Re-minted on demand; by design a cache | **benign** |
 | 25 | Sandbox executor in-flight runs + `sandboxResumeAfterCancel` | `src/pkg/sandbox` (`PodmanLauncher`), `manager.go:188` | A sandbox one-shot dies with the pod; its bounded-lifetime design assumes exactly this | **benign** |
-| 26 | Runtime config overlay | `/data/hive.yaml.runtime` (`config.go:4287`); note `/etc/hive` is an emptyDir in the hosted deployment | Durable — the overlay exists precisely because the ConfigMap mount is unwritable | **fixed** |
+| 26 | Runtime config overlay | `/data/hive.yaml.runtime` (`save.go:212`); note `/etc/hive` is an emptyDir in the hosted deployment | Durable — the overlay exists precisely because the ConfigMap mount is unwritable | **fixed** |
 
 ### 2.3 Contribute plane (`src/pkg/dashboard/contribute_ws.go` + relay)
 
 | # | State | Where (v5) | On a spoke (dashboard) pod roll | Verdict |
 |---|-------|------------|--------------------------------|---------|
-| 27 | Completed-task ledger + per-task cooldowns + PR URLs | `completedTasks` / `completedTaskCooldown` / `completedTaskPRURL` (`contribute_ws.go:965`), persisted to `/data/contributors/completed-tasks.json` | Survives; was moved to the PVC ledger through the #3792 → #3989 lineage after re-offer loops | **fixed** |
+| 27 | Completed-task ledger + per-task cooldowns + PR URLs | `completedTasks` / `completedTaskCooldown` / `completedTaskPRURL` (`contribute_ws.go:996`), persisted to `/data/contributors/completed-tasks.json` | Survives; was moved to the PVC ledger through the #3792 → #3989 lineage after re-offer loops | **fixed** |
 | 28 | Failure cooldowns + quarantine counters | `failedTasks` / `consecutiveFailures` (`:373`, `:381`), persisted to `/data/contributors/failed-tasks.json` | Survives (#2435 livelock fix, made durable with the ledger) | **fixed** |
 | 29 | No-PR completion streaks | `noPRStreaks` (`:394`), `/data/contributors/no-pr-streaks.json` | Survives (#3980; geometric backoff must outlive the completion entry it escalates) | **fixed** |
 | 30 | `no_work_needed` verdicts | `noWorkVerdicts` (`:416`), `/data/contributors/no-work-verdicts.json` | Survives (#3987/#3997) — "persisted in the same PVC-backed ledger dir as the cooldowns so a pod restart does not forget the verdict" | **fixed** |

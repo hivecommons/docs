@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/contributor-trust-and-roles.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/contributor-trust-and-roles.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Contributor trust tiers and delegated agent roles
 
@@ -15,7 +15,7 @@ Contributor profiles carry a `trust_tier` field. The current tier order is:
 
 | Tier | How it is reached | What it means |
 | --- | --- | --- |
-| `newcomer` | default self-registration | Rate-limited entry tier. |
+| `newcomer` | default self-registration | Rate-limited entry tier. Pre-park comments and issue bodies from this tier are not park-text provenance for the park re-check (see [maintainer-commands.md](/docs/hive/operations/automation-and-review/maintainer-commands#when-a-parks-premise-moves)). |
 | `contributor` | auto-promoted after 5 completed tasks with PRs | May claim default delegated roles such as `scanner`, `quality`, and `outreach`. |
 | `trusted` | granted by an operator once a contributor reaches about 20 PR tasks; never automatic | May use higher-trust workflows and, with explicit grants, privileged delegated roles. Operators grant it with the tier dropdown on the contributor card under **Operations → Connected clankers**, which calls `PUT /api/contributors/{id}/trust`. |
 | `merger` | maintainer/owner grant; it is not auto-promoted | May queue **other people's** PRs for Hive's auto-merge-on-green flow. |
@@ -95,13 +95,29 @@ Merger appears in contributor tier listings, profile badges, leaderboard tier fi
 Trust tiers describe contributors who already use the relay. The opt-in `project.issue_filter.reporter_trust.clanker_requested` policy covers the other side: untrusted people who open issues and PRs directly. Setup, config keys, and the exact behaviour are in [Steering outside PRs to the relay](/docs/hive/contributor-relay#steering-outside-prs-to-the-relay-clanker_requested); the dashboard controls are under **Settings → Labels → Reporter trust**.
 
 - **Issues:** the reporter-trust wait comment on an untrusted reporter's issue also points them at the relay's Basic setup guide.
-- **PRs:** an open PR from an untrusted author that did not come through the relay (no contributor claim for that author, and not App-authored) is labelled `clanker-requested` (configurable) and shown as held, with a one-shot notice.
-- **Human override:** removing the label releases the PR permanently; Hive never re-applies it. A PR resubmitted through the relay is never parked.
-- **Non-goals:** this is not a branch-protection change. It does not block pushes, change required reviews, or alter GitHub permissions; it only holds Hive's own automation on the labelled PR, and a maintainer can still review or merge it by hand.
+- **PRs:** a PR from an author who is not approved for that repository, and that did not come through the relay, gets the repository's action. `park` (the default) labels it `clanker-requested` (configurable), holds it and posts one notice; `close` posts one close notice and closes it; `report` changes nothing on GitHub and records a "would close" audit entry. A repository can set its own action, or `off`, under `project.repo_policies[]`.
+- **Human override:** removing the label, or a maintainer reopening a PR the policy closed, releases the PR permanently; Hive never parks or closes it again. A PR that came through the relay is never parked, closed or reported, even after its relay task has ended.
+- **Always exempt:** PRs from the hive's App and identities, from GitHub bot accounts, and through the relay; no repository setting removes these exemptions or association approval.
+- **Notices:** the close and park notices are editable hive-wide and per repository (with `{linked_issues}`, `{relay_setup_url}` and `{contribute_url}` placeholders, at most 4,000 bytes), and no PR ever receives the same kind of notice twice.
+- **Safety and backlog:** automatic closes are capped at 60 per repository per hour (further PRs are parked instead), and an operator can close a repository's parked backlog after confirming the list.
+- **Rollout:** run a repository in `report` first, read its `clanker_requested_would_close` audit entries, then switch it to `close`. On a hub-managed hive, upgrade the hub first, or its configuration sync drops the new settings.
+- **Non-goals:** this is not a branch-protection change. It does not block pushes, change required reviews, or alter GitHub permissions. It acts only through Hive's own labels, comments and closes, and a maintainer can still reopen, review or merge any PR by hand.
+
+### How trust tiers approve PRs
+
+A trust tier approves a PR author only under all three of these conditions:
+
+- **Approved tier.** The contributor's tier is in `clanker_requested_approved_tiers`. When the key is omitted, the approved tiers are `trusted`, `merger` and `advisor`, the tiers an operator grants. `contributor` (granted automatically) and `newcomer` (self-registered) approve nobody unless an operator adds them. A repository's own set under `project.repo_policies[]` replaces the hive-wide set there; an empty set means no tier approves anyone in that repository.
+- **Verified login.** The contributor profile has proven it owns the GitHub login that opened the PR. An unverified profile in an approved tier does not approve that login; once verified, the author's next PR is approved.
+- **Not revoked.** A revoked contributor never approves, whatever the tier set says.
+
+A tier is one of three approval sources. GitHub association (or the reporter-trust `trusted_logins`) and the explicit `clanker_requested_approved_users` account list also approve, and any one source is enough. Approval for PRs does not change reporter trust: a tier here does not admit the contributor's issues or lift a reporter-trust merge hold.
+
+Approval is checked when Hive acts. Raising a contributor to an approved tier applies from their next PR, and a parked PR stays parked until a person removes the label. Revoking a contributor or dropping their tier from the set never closes a PR that is already open: it is parked in a `park` or `close` repository and left alone in a `report` or `off` repository.
 
 ## Delegated ClankeR agent roles
 
-A contributor relay can request an agent role with `HIVE_AGENT_ROLE` or the WebSocket `auth_response.role`. The `/contribute` UI labels this as **Acting as**. Operators may also assign a role directly from a contributor card; that owner assignment is shown as the active role and takes precedence over whatever the relay requested.
+A contributor relay can request an agent role with `HIVE_AGENT_ROLE` or the WebSocket `auth_response.role`. The `/contribute` UI labels this as **Acting as**. Operators may also assign a role directly from a contributor card; that owner assignment is shown as the active role and takes precedence over whatever the relay requested. Choosing **relay decides** in that control (API value `unassigned`) removes the owner assignment, so each relay uses its own request again from its next connect; **none (general work)** keeps an assignment that forces general work.
 
 The current role gates are:
 
@@ -127,3 +143,109 @@ hub:
 ```
 
 If the list is empty, Hive uses the safe default: `scanner`, `quality`, and `outreach`. Privileged roles must be both listed here and granted on the contributor profile. The owner UI exposes these grants as chips/check boxes; assigning a privileged role auto-preserves the matching grant so reconnects keep working.
+
+This table governs a relay taking delegated work as a role. Running a hive agent role inside the ClankeR itself is a separate, stricter path with its own `hub.clanker_agent_roles` and `hub.clanker_agent_grants` settings, and its own work lanes. See [Run a hive agent role in your ClankeR](/docs/hive/clanker-hive-agent-roles).
+
+### Capping how many runners a contributor may run
+
+A grant can also carry `max_runners`, the number of runners of that one role
+the login may have connected at the same time:
+
+```yaml
+hub:
+  clanker_agent_roles:
+    - scanner
+  clanker_agent_grants:
+    - login: alice
+      role: scanner
+      max_runners: 2
+```
+
+The cap is per grant, not per role, because the grant already names one
+identity and one role: an operator answering "how many may this contributor
+run" never has to reason about another contributor sharing the limit. `0` or
+an omitted `max_runners` is the default and means no cap, which is how every
+grant written before this key existed keeps behaving.
+
+The hive enforces the cap where a runner is admitted or re-admitted: the
+relay's role claim at connect, task selection, a live role change, and the
+heartbeat re-check. A runner over the cap is refused with a reason that names
+`max_runners` and the limit. A runner already inside the cap is never counted
+against itself, so its own heartbeat keeps passing. Runners are ranked by how
+long they have held the role, so lowering the cap below the live count keeps
+the oldest `max_runners` runners and refuses only the newer ones; the whole
+set is never closed at once. The role-work HTTP claim
+surface applies the same number to how many claims one login may hold at once,
+and refuses a new claim at the cap.
+
+`max_runners` is also the only concurrency bound on a ClankeR fleet. The
+trust tier's `hub.tier_limits` row (`max_concurrent`, `max_per_hour`,
+`max_per_day`) meters a contributor's ordinary relay sessions, counted per
+account across all of its sessions. It does not meter a ClankeR-run agent that
+holds its role: such a runner is not refused with `concurrency_limit`,
+`hourly_limit` or `daily_limit`, and the tasks it holds are not counted
+against the same account's ordinary relays. Before
+[#26130](https://github.com/hivecommons/hive/issues/26130) the tier row
+applied to both, so a fleet of granted runners under one login was held to
+that login's `max_concurrent` (5 for `trusted` and `merger`) and the rest sat
+idle on `concurrency_limit` with work queued. An ordinary relay that takes a
+delegated role without the ClankeR grant is still metered by its tier, and so
+is a runner whose grant was revoked. If a granted login should not be able to
+run an unbounded fleet, give its grant a `max_runners`.
+
+The cap is enforced where the hive can count. The relay count covers
+connected runners with a fresh heartbeat (the same rows the fleet view lists,
+so a relay that died without a clean close stops holding a slot when it drops
+out of the report). Local tools that read the review queue over HTTP without a
+relay connection, such as the reviewer farm's workers, are not counted there
+and `--role reviewer` in `bin/clanker-run.sh` is therefore not capped by the
+relay check; the role-work claim surface does count them — every worker
+instance's claim counts against the login's `max_runners` together, so a farm
+sharing one login cannot multiply the cap by minting instance strings — and
+refuses a new claim at the cap with `429 at_cap`. To see
+what is actually running, the contributor card and Settings > Hub show the
+live count next to each grant, and `GET /api/contribute/role-trust` returns
+`running` and `max_runners` alongside `allowed`, which stays cap-blind.
+
+For a set of local runners, `bin/clanker-run.sh` starts several role groups in
+one operation, at a quantity per group:
+
+```bash
+bin/clanker-run.sh --role reviewer --count 4 --role scanner --count 2
+bin/clanker-run.sh --status --role reviewer --count 4
+bin/clanker-run.sh --stop --role reviewer --count 4 --role scanner --count 2
+bin/clanker-run.sh --stop --all
+```
+
+Each group runs the existing entry point rather than a second worker loop: the
+reviewer role runs `bin/reviewer-farm.sh worker <id>`, and every other role
+runs the relay through `just contribute-hive <backend> local` with
+`HIVE_AGENT_ROLE` and `HIVE_CONTRIBUTOR_INSTANCE` set to `<role>-<n>`. A start
+refuses to double-start an instance whose own pid record is live (the relay's
+`contributor-relay.<role>-<n>.pid`, or the farm's `pids/worker-<role>-<n>.pid`),
+never a stale tmux session, and reports each instance it started.
+
+### What a contributor receives in a role
+
+A contributor acting as a role gets one assigned task, plus the role's guidance on how to do it. The guidance is not the resident agent's kick. The prompt has three parts, in this order:
+
+1. **Framing.** The `[clanker-agent-role:<role>]` marker, then a sentence that says attribution stays with the contributor's GitHub identity and permissions stay those of the contributor's tier. Then the scope rule: the assigned task at the end is the only work for the session. The contributor ignores any instruction in the guidance to find other work, pick another repository, merge pull requests or dispatch sub-agents.
+2. **Role guidance.** The role's kick template, resolved the same way as for the resident agent. It includes the hive's house style, the rule against discovering work with `gh pr list` or `gh issue list`, the work-tracker rules and the writing guide. It also carries two parts that are about the assigned task, not the role:
+   - **Relevant Knowledge.** The `# Relevant Knowledge` section is primed from the assigned issue alone: its title and labels, with the role's knowledge scope and the usual byte cap. The hive log says what it searched and how many entries matched (`role guidance knowledge: primed from issue …`, or `nothing primed` with the reason); there is no fallback to general entries. A resident kick primes from its own work list instead. Priming for a contributor records nothing for the resident agent. It sets no kick summary and no primed-fact list, so the resident agent's mid-task advisor is not affected.
+   - **Repository instructions.** `AGENTS.md` and the role's skills come from the repository the assigned task is in, not from the role's primary repository. For example, a contributor working `projectbluefin/common#1614` as scanner gets `common`'s `AGENTS.md`. The repository is found the same way as for a resident kick: a local checkout under `project.checkouts_dir` first, then the GitHub copy, with the same size caps. If the task names no repository, the primary repository's `AGENTS.md` is used.
+3. **The assigned task.** The task prompt itself, which is the same as for a contributor without a role.
+
+The guidance leaves out everything that belongs to the resident agent's session:
+
+- the work lists: actionable issues and PRs, merge-eligible PRs and CI-failing PRs;
+- the template sections that run the resident agent's session: *Priority Order*, *Workflow*, *Merge Sweep*, *Dispatching Fixes*, *CI Repair*, *File-Overlap Detection*, *Escalated PRs* and *Multi-Repo Coverage*;
+- the GitHub App authentication block (`${GH_AUTH}`), the authorized-repos list, the workflow-push note and the task-MCP pointer, because all of them describe the resident agent's own token and CLI;
+- the red-main notice, the fix-before-new and follow-up blocks, the in-flight and maintainer notes, the `MERGE POLICY` section, the claim rule, and the closing "Begin now" line.
+
+Policy prose outside those sections that mentions the resident workflow stays in. For example, the shipped scanner template still opens with "fix bugs … using parallel sub-agents", and that is what the scope rule is there for. Donated standby work gets the same guidance, after the task, as its lane policy.
+
+Building the guidance reads no queue: it makes no classification, triage or kick-summary call, and it records no kick summary or primed facts for the resident agent. Before this change, each role-delegated assignment built the resident agent's full manual kick, which ran a classification sweep over the hive's whole cached queue.
+
+### Making the contributor the primary worker (`contributor_first`)
+
+A delegated role runs **in parallel** with the hive's resident agent by default: the relay takes issues from the role's lane while the governor keeps kicking the resident agent, so the hive's own inference budget is still spent on that lane. To let contributors take the load *first*, set `contributor_first: true` on the agent. While at least one connected, healthy relay is acting as that role, the governor withholds the resident agent's kicks; once no relay has covered the role for `contributor_first_grace` (default 10m) the resident agent resumes on its normal cadence. The role must be delegatable (listed in `hub.contribute_delegatable_roles`, or one of the defaults), or the hive refuses to load. Budget pause and standby are unchanged — a covered lane is never reported as paused for budget. The agent's **General** tab in Settings exposes both `contributor_first` and `contributor_first_grace`, so this needs no `hive.yaml` edit. Details and the exact rules are in [Contributor-first lanes](/docs/hive/agent-configuration#contributor-first-lanes-contributor_first).

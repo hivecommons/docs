@@ -1,10 +1,10 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/labels-and-control-signals.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/labels-and-control-signals.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Hive Labels and Control Signals
 
-This is the operator view of Hive labels: if you add or remove a label, this is what the v5 code does. It also calls out non-label controls that look like labels from the dashboard.
+This is the operator view of Hive labels: if you add or remove a label, this is what the Hive code does. It also calls out non-label controls that look like labels from the dashboard.
 
-The page is split into one file per area under [`labels-and-control-signals/`](https://github.com/hivecommons/hive/blob/v5/src/docs/labels-and-control-signals/) so concurrent edits do not collide. Every section keeps its heading and anchor inside its page.
+The page is split into one file per area under [`labels-and-control-signals/`](https://github.com/hivecommons/hive/blob/v6/src/docs/labels-and-control-signals/) so concurrent edits do not collide. Every section keeps its heading and anchor inside its page.
 
 ## Pages
 
@@ -16,6 +16,7 @@ The page is split into one file per area under [`labels-and-control-signals/`](h
 
 ## Sections
 
+- <a id="gate-evaluation"></a>[Gate evaluation](/docs/hive/labels-and-control-signals/reference#gate-evaluation)
 - <a id="first-use-choose-the-control"></a>[First use: choose the control](/docs/hive/labels-and-control-signals/reference#first-use-choose-the-control)
 - <a id="label-axes"></a>[Label axes](/docs/hive/labels-and-control-signals/reference#label-axes)
 - <a id="categories"></a>[Categories](/docs/hive/labels-and-control-signals/reference#categories)

@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/stable-soak-policy.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/stable-soak-policy.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # How builds move from candidate to stable (v5)
 
@@ -110,7 +110,8 @@ manual retag). If the re-read fails, the run exits successfully without moving
 The release captain records the promoted digest, selected build, stable tag, soak
 start/end time, and smoke evidence in the workflow summary or promotion PR.
 
-Promotion moves the `stable` tag; see
+Promotion moves the `stable` tag and re-points `latest` to the same digest,
+including when `stable` already carries it; see
 [What happens to your hive after `stable` moves](/docs/hive/release-channels#what-happens-to-your-hive-after-stable-moves)
 for when an individual hive follows that tag.
 
@@ -198,7 +199,7 @@ workflow records the exception in the step summary, comments on the follow-up
 issue, and stamps the issue body with `<!-- hive:ops-tracking -->` and
 `<!-- hive:recheck-after <promotion + soak-hours> -->` so the hive's
 good-first-issue picker and contributor lane leave the checklist to the
-maintainer ([good-first-issue.md](https://github.com/hivecommons/hive/blob/v5/src/docs/good-first-issue.md#what-qualifies)); a
+maintainer ([good-first-issue.md](https://github.com/hivecommons/hive/blob/v6/src/docs/good-first-issue.md#what-qualifies)); a
 hand-written follow-up should carry the same two markers.
 
 ### What the exception actually waives
@@ -314,11 +315,11 @@ row above is the worked example: the `stable` this promotion replaced was not a
 single v4 build. `hive` was still on `896140f` while `hive-contributor` and
 `hive-hub` had already advanced to `c09a040`, because the gate resolves each
 image's `candidate` independently and the three images are separate build jobs
-([release-rollback.md](https://github.com/hivecommons/hive/blob/v5/src/docs/release-rollback.md#what-you-can-roll-back-to)). Record
+([release-rollback.md](https://github.com/hivecommons/hive/blob/v6/src/docs/release-rollback.md#what-you-can-roll-back-to)). Record
 one digest **per image** — never one short SHA for all three. An operator who
 instead took `896140f` from a "rollback = v4 `896140f`" label and resolved it
 for all three images, which is the procedure
-[release-rollback.md](https://github.com/hivecommons/hive/blob/v5/src/docs/release-rollback.md#step-1-resolve-the-target-digests)
+[release-rollback.md](https://github.com/hivecommons/hive/blob/v6/src/docs/release-rollback.md#step-1-resolve-the-target-digests)
 teaches, would put two of them on a build `stable` never served.
 
 **The rollback target has a shelf life.** Once `stable` moves off a digest, that

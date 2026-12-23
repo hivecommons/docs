@@ -1,4 +1,4 @@
-> **Synced from Hive.** This page is pulled from [hivecommons/hive@v5](https://github.com/hivecommons/hive/blob/v5/src/docs/integration-guide.md) during the docs build. Edit the canonical source in the Hive repository.
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/integration-guide.md) during the docs build. Edit the canonical source in the Hive repository.
 
 # Integration guide
 
@@ -20,34 +20,37 @@ flowchart LR
     Governor --> Agents[Hive agents and contributor relay]
     Clanker[ClankeR contributor relay\n/api/contribute/ws] --> Agents
     Flue[Flue external workflow\nextwork adapter] --> Clanker
-    Crustify[Crustify / Wavefront\nmigration graph] --> WorkSource
     Spek[Spektacular CLI\nstatus --format json] --> Runs[Long-running run leases]
     Runs --> WorkSource
     Runs --> Governor
 ```
 
-Two external projects shaped these surfaces and remain the reference integrations: [Flue](https://github.com/withastro/flue), the report-only external-execution pilot behind the `pkg/extwork` contract, and [Crustify](https://github.com/crustify-rs/crustify), the C/C++-to-Rust migration harness whose Wavefront migration graph is consumed as an additive work source (see [work sources](/docs/hive/work-sources) and the `wavefront-smoke.yml` canary).
-
 ## Extension surfaces in v5
 
 | Surface | What you can do today | Start here |
 | --- | --- | --- |
-| Work sources | Add or configure an adapter that turns source-native items into `worksource.Issue` values. The only primary adapters linked today are GitHub Issues, GitHub Projects, Linear, and Jira; run stages and the [Crustify](https://github.com/crustify-rs/crustify) Wavefront migration graph are additive sources. | [Work source providers](/docs/hive/integrations/work-source-providers) |
+| Work sources | Add or configure an adapter that turns source-native items into `worksource.Issue` values. The linked primary adapters are GitHub Issues, GitHub Projects, Linear, Jira, Gitea, and GitLab; `external` connects a provider-operated HTTPS shim with no Hive PR; run stages and Wavefront are additive sources. | [Work source providers](/docs/hive/integrations/work-source-providers) |
 | ClankeR + Flue-style external execution | Use the contributor relay as the transport and the `pkg/extwork` contract as the engine-neutral admission/observation seam. Flue is the reference HTTP adapter. | [ClankeR and Flue-style external execution](/docs/hive/integrations/clanker-flue) |
-| Spektacular | Let Hive poll a Spektacular-compatible CLI for `spec`/`plan` status and import final plan tasks into Hive's run flow. | [Spektacular and Project Inception](/docs/hive/integrations/spektacular) |
-| vibe-kanban | Mirror one repository's admitted hive queue onto a local [vibe-kanban](https://github.com/BloopAI/vibe-kanban) board through its MCP server, optionally record board pick-ups as shadow executions, or opt in to the `pkg/extwork/vibekanban` host adapter for report-only workspace dispatch. Default off. | [vibe-kanban mirror and dispatch](https://github.com/hivecommons/hive/blob/v5/src/docs/vibe-kanban.md) |
+| Spektacular | Let Hive poll a Spektacular-compatible CLI for `spec`/`plan` status and import final plan tasks into Hive's run flow, or select another registered planning engine with `runs.engine`. | [Spektacular and Project Inception](/docs/hive/integrations/spektacular) |
+| vibe-kanban | Mirror one repository's admitted hive queue onto a local [vibe-kanban](https://github.com/BloopAI/vibe-kanban) board through its MCP server, optionally record board pick-ups as shadow executions, or opt in to the `pkg/extwork/vibekanban` host adapter for report-only workspace dispatch. One way only: Hive keeps admission and acceptance. Default off. | [vibe-kanban mirror and dispatch](https://github.com/hivecommons/hive/blob/v6/src/docs/vibe-kanban.md) |
 
-Related surfaces that are not redefined here: [agent configuration](/docs/hive/agent-configuration), [CLI/backend setup](https://github.com/hivecommons/hive/blob/v5/docs/backend-setup.md), [MCP write policy](/docs/hive/security-model), [hub API](https://github.com/hivecommons/hive/blob/v5/src/docs/api-reference.md), [contributor relay](/docs/hive/contributor-relay), [work sources](/docs/hive/work-sources), [long-running runs](https://github.com/hivecommons/hive/blob/v5/src/docs/runs.md), and [Spektacular runner](/docs/hive/operations/automation-and-review/spektacular-stage-runner).
+Related surfaces that are not redefined here: [agent configuration](/docs/hive/agent-configuration), [CLI/backend setup](https://github.com/hivecommons/hive/blob/v6/docs/backend-setup.md), [MCP write policy](/docs/hive/security-model), [hub API](https://github.com/hivecommons/hive/blob/v6/src/docs/api-reference.md), [contributor relay](/docs/hive/contributor-relay), [work sources](/docs/hive/work-sources), [long-running runs](https://github.com/hivecommons/hive/blob/v6/src/docs/runs.md), and [Spektacular runner](/docs/hive/operations/automation-and-review/spektacular-stage-runner).
 
 ## Terminology
 
-Use source-neutral words in generic integration docs: **work source**, **project**, **item**, and **change request**. Keep product names only when talking about a specific adapter, such as GitHub Projects or Jira. The glossary and guard-test intent live in [Work-source terminology](https://github.com/hivecommons/hive/blob/v5/src/docs/work-source-terminology.md).
+Use source-neutral words in generic integration docs: **work source**, **project**, **item**, and **change request**. Keep product names only when talking about a specific adapter, such as GitHub Projects or Jira. The glossary and guard-test intent live in [Work-source terminology](https://github.com/hivecommons/hive/blob/v6/src/docs/work-source-terminology.md).
 
 For implementers, *source-native* means retaining a service's own item identifier; an *admission/observation seam* is the code boundary for allowing work and checking its progress. A *canary* is a small verification workflow, not another installation requirement.
 
 ## Gaps tracked from this guide
 
-- Work source adapters are compile-time Go integrations, not external plugins: [#10174](https://github.com/hivecommons/hive/issues/10174).
-- Project Inception only wires a Spektacular-compatible CLI boundary; there is no generic named planning-engine registry: [#10175](https://github.com/hivecommons/hive/issues/10175).
-
+- Work source enumeration can now be external: `work_source.type: external` reads a provider-operated HTTPS shim over `hive.worksource/v1` ([External provider](/docs/hive/integrations/work-source-providers#external-provider)). Write-back across that boundary is still unavailable: [#10174](https://github.com/hivecommons/hive/issues/10174).
+- Project Inception now has a named planning-engine registry: `runs.engine`
+  selects a registered engine (default `spektacular`) behind the engine-neutral
+  `pkg/planengine` boundary, so a planning engine no longer has to emulate the
+  Spektacular CLI byte for byte. What remains open in
+  [#10175](https://github.com/hivecommons/hive/issues/10175) is an
+  out-of-process engine: the boundary is compile-time, so a new engine is a
+  registered Go package ([Writing a planning
+  engine](/docs/hive/operations/automation-and-review/spektacular-stage-runner#writing-a-planning-engine)).
 Documentation maintenance: edit canonical Hive guides in this repository's `src/docs/` on `v5`. The `hivecommons/docs` Next.js/Nextra site mirrors that tree; its README describes syncing. This source relationship is not an integration prerequisite.
