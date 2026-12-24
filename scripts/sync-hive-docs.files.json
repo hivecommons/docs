@@ -859,5 +859,26 @@
   },
   {
     "source": "workflow-secrets.md"
+  },
+  {
+    "source": "adr/0103-merge-throughput-native-queue.md"
+  },
+  {
+    "source": "clanker-deploy-and-scale.md"
+  },
+  {
+    "source": "clanker-isolation.md"
+  },
+  {
+    "source": "filelock-nfs-test-plan.md"
+  },
+  {
+    "source": "forge-readiness.md"
+  },
+  {
+    "source": "migration-v5-v6.md"
+  },
+  {
+    "source": "simple-workflow.md"
   }
 ]

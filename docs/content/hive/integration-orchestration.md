@@ -544,6 +544,16 @@ hive then replaces the lock file in one rename with a new one that carries the
 next generation, with no operator action. A live holder takes the lock for
 milliseconds and rewrites its record each time, so it is never replaced.
 
+The new lock file is built under the name `<lock>.takeover` (for the journal,
+`<journal>.lock.takeover`) and renamed over the lock file when it is ready.
+That file is created exclusively, so only one process at a time replaces a
+lock file, and it exists only while a replacement is in progress: the rename
+consumes it and a failed replacement removes it. One that is older than
+`lock_stale_after` was left by a process that died while replacing the lock,
+and the next attempt removes it; it needs no operator action. Do not delete a
+younger one by hand while the hive runs: that lets a second process replace
+the lock file at the same time.
+
 What the takeover cannot rule out is a holder that is alive but was stopped
 inside its write for the whole threshold, and resumes after it was replaced.
 The journal is built so that such a writer cannot damage it:
@@ -634,6 +644,8 @@ was left behind.
 `src/pkg/convergence/integration/multiprocess_locktest_test.go` (build tag
 `locktest`) is a harness for running these cases with real processes on a
 real shared volume across machines; its header says how to build and run it.
+The [lock helper NFS test plan](/docs/hive/filelock-nfs-test-plan) lists the cases
+still to run on a shared volume and how to run them.
 Records written before positions existed carry none and are folded as before.
 Holders' clocks differing by more than the threshold can make a live holder's
 record look old; the lock must also have been busy without a break for the
@@ -643,8 +655,10 @@ both are wrong.
 `GET /api/integration-orchestration` reports under `journal` the lock
 generation, `superseded_records` (records replay did not fold because a
 replaced writer wrote them), `superseded_head` (the journal path holds a
-replaced writer's file and is being read from its live link) and
-`torn_tail_bytes`.
+replaced writer's file and is being read from its live link),
+`torn_tail_bytes` and `owner_write_failures` (how many times this process
+took the lock but could not write its holder record into the lock file; the
+lock was still held, and each one is also a warning in the log).
 
 The lock is not fair: a waiter polls, so under sustained contention from
 several writers that never pause, one of them can wait out `lock_wait` and be
@@ -656,20 +670,29 @@ A lock held past its wait, or replaced, is reported by `GET /api/health`
 (`file_locks`, with the file name and how long), by `GET /api/health/deep`
 (check `file_locks`) and in the health summary behind the header pill: `fail`
 while a lock is busy, `warn` for 24 hours after a replacement or while a
-replacement cannot be done. The same bounded wait (10 seconds) and reporting
+replacement cannot be done. An entry's `timeouts` counts the waits that timed
+out since the process last took that lock: once the lock is taken again the
+entry and its count are gone, unless the process has replaced (or failed to
+replace) that lock file, in which case the entry stays and the count keeps
+adding up. The same bounded wait (10 seconds) and reporting
 apply to the other state lock files that go through `pkg/filelock`: the lane
 claim ledger (2 seconds), bead stores, merge lane records, review evidence,
-base preparation, the mutation claim ledger, retro lessons, the doctor ledger
+the `base-preparation` store, the mutation claim ledger, retro lessons, the doctor ledger
 and the hivectl profiles file. Those are not replaced automatically.
 
-## Existing preparation visibility
+`GET /api/health` and `GET /api/health/deep` need no sign-in, so they give
+each lock file's base name and a `reason` (`busy`, `replace_failed` or
+`replaced`) and never its path or the error text of a failed replacement. The
+error text is in the health summary behind the header pill.
+
+## Existing merge train visibility
 
 The inspector composes the existing cached
 `/api/stage-tracker.base_preparation` DTO and cached hotspot source; it adds no
 tracker polling, store reader, queue seats or preparation priority algorithm.
 Current preparation ownership/backlog, inactive tickets and unverified tickets
 are not ready-train membership or native queue entries. The standalone
-preparation visibility and bounded review-owner handoff remain useful with this
+merge train visibility and bounded review-owner handoff remain useful with this
 layer OFF. Source landing is not publication or runtime rollout.
 
 ## Design evidence and exclusions
@@ -920,7 +943,7 @@ The activity monitor adds bounded cached, archive-free captions to matching
 actual root/nested PR rows only. Exact repository, PR, full author head and base
 must match; a proof for A+B does not become A's proof. Captions distinguish stale
 unknown observations and technical success from live merge permission. Existing
-stages, sorting/filtering/tree, inline preparation rails and native queue region
+stages, sorting/filtering/tree, inline merge train rails and native queue region
 remain unchanged; there is no second gold/reference panel or new poller.
 
 There is **no claim of 5,000/day or a live candidate benchmark** from source CI,
