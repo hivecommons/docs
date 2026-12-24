@@ -1,0 +1,108 @@
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/simple-workflow.md) during the docs build. Edit the canonical source in the Hive repository.
+
+# Simple workflow
+
+`hub.workflow_mode: simple` makes the hive follow five rules from issue to merge. The default is `detailed`, which keeps every hold its own setting describes.
+
+Stages: Open, Actionable, Claimed, PR in progress, CI, Review, Merge. Two side states: Needs decision and On hold.
+
+## The five rules
+
+1. Every item that is not on hold and does not need a decision is being worked on or is on offer to all workers. Only a live claim keeps an item from workers, and claims expire.
+2. CI red: the pull request goes back to PR in progress, on offer. CI green: it goes to Review.
+3. Review approves: merge. Review asks for changes: PR in progress, on offer. Review has a question for the owner, or a sentinel flag: Needs decision.
+4. Needs decision: the owner approves, sends the item back, or keeps it. Let hive decide does the same on the owner's behalf.
+5. On hold: only a person puts an item there, with the `hold` label.
+
+## Turn it on
+
+Send this as an owner. It applies at once, without a restart:
+
+```http
+PUT /api/config/governor/hub
+{"workflow_mode": "simple"}
+```
+
+Send `"detailed"` to go back. Simple mode does not change any other setting, so the old values apply again.
+
+## What simple mode switches off
+
+| Hold | In simple mode |
+|---|---|
+| The author's clanker is online, the author is not an owner, or the pull request waits at `stage/071-needs-author` | Any worker may take the fix |
+| The author's first refusal, `contribute.rework_takeover: false`, another contributor's turn | Off |
+| `contribute.rework_requeue_interval` and `contribute.relay_rework_max_handouts` on lane rework | Off; the loop guard below replaces them |
+| A pushed head that is red or has changes requested | On offer |
+| A conflicting pull request, at any stage | On offer |
+| A head deferred to an incident | On offer; the turn is counted |
+| A waiting member of a merge train | On offer |
+| Completion, no-pull-request, failure and reclaim cooldowns | Off; the turn is counted |
+| An open dependency | On offer |
+| An umbrella issue with no open sub-issue | On offer |
+| The stall budget (needs-human after repeated cycles) | Off; the cycle count stays on the row |
+| The backoff after a worker vanished | Off |
+
+## When a worker cannot act
+
+One report is enough. The item goes to Needs decision with the worker's sentence, and no worker is offered it again until something changes.
+
+| The worker reports | On a pull request | On an issue |
+|---|---|---|
+| `not_writable` | It may not push to the branch | |
+| `superseded` | A merged pull request already carries the change. The row says whether the hive could confirm that all of it is on the base branch | |
+| `no_work_needed` | Nothing to change at this head | Nothing left to do. The hive closes it when it can verify the merged pull request, otherwise the row offers Close |
+| `blocked` | | The next step is a person's, or is outside the repository |
+
+The hive adds `needs-human` and one comment with the same sentence. A pull request goes back on offer when it gets a new commit. Under `no_work_needed` it also goes back when a reviewer asks for changes, it starts to conflict, or a check ends differently; under `superseded` or `not_writable` those signals change nothing, and the report stands until the head moves — a new review, conflict or check result does not alter what the worker found. Either goes back on offer when you decide, or take `needs-human` off.
+
+A worker that reports nothing is counted: five turns in a row with no new commit (on an issue, no pull request) send the item there too, and a worker that vanishes with the claim counts as one. A new commit, or any decision you record, starts the count over; only turns after your last decision count.
+
+A claim that was kept because its issue is `hive/partially-addressed` ends once every covering pull request has merged and its holder is not working on it.
+
+A required check that is red only because the pull request wears `needs-human` (`native-queue-policy`) is not a failure: the pull request stays on offer to reviewers and is not offered to fixers. The label still blocks the merge.
+
+## The rest of a partly done issue
+
+A merged pull request that says `Refs` or `Part of` does part of an issue, and the hive labels the issue `hive/partially-addressed`. What is left is ordinary work. The issue goes back on offer once for every such merge, and the worker is told:
+
+> Part of this issue is done (merged: #40, #41). Work out what is left from the issue's text and the owner's latest direction, then do it. If nothing is left, say so in one sentence and stop.
+
+The offer ends in one of three ways:
+
+- A new pull request opens.
+- A worker says nothing is left. The row asks "A worker says nothing is left. Close it?" with **Close** and **Say what is left**.
+- A worker names a blocker. The row says what it waits for.
+
+Workers that report nothing are counted as above, so the issue is not offered in a loop. Merged partial pull requests are progress and do not count as churn. In the detailed workflow the issue waits until a person gives a direction or takes the label off.
+
+## What a tracker is
+
+A tracker lists work and is not handed out. An issue is one only when:
+
+- it has child issues: GitHub sub-issues, or children the hive recorded;
+- its body has a task list with three or more issue links;
+- it has a tracker label: `meta-tracker`, `tracker`, `tracking` or `epic`;
+- its title opens with `[tracker]` or `[epic]`, or ends by calling the issue "the tracker" ("... - the single tracker"); or
+- it carries the marker of a published Spek RFC.
+
+The umbrella rules of `hub.contribute_umbrella` also keep an issue back; see the contributor relay page. A merged pull request that did part of an issue does not make it a tracker.
+
+"Let hive decide" on a tracker says how many child issues are still open. It closes when the last one does.
+
+## What still keeps an item back
+
+- **The push credential.** A worker needs push access, its own or a key lent by `hub.contribute_fix_lent_push`. Nobody is handed an outside contributor's fork; the hive's adoption carries those.
+- **Work the hive itself has in hand:** its fixer on the head, a rebase it was handed, or a maintainer's rebase-then-merge.
+- **A decision for the owner.** An issue with two pull requests closed without merging, or two merged ones that were not marked as covering part of it (`issue_churn`), asks the owner to close it or give it back. `hive: churn-triaged` or a decision gives it back.
+- **A finished issue.** On a partly done issue, `hive/likely-done`, `hive/already-done`, `hive/covered-by-pr` or `hive/verify-close` asks the owner to close it, unless a direction was given after the last merge.
+- **A pull request parked for your decision** (`stage/085-needs-decision`). While it waits for you its conflict or red check is not offered to a fixer; the row shows the question instead.
+- **Drafts**, and an issue flagged as a tracker or with open sub-issues, whose sub-issues are the work.
+- **A `blocked` label** on an issue, or on an issue an approved pull request links.
+- **The first minutes of an owner's new issue** (`governor.claims.contributor_grace_s`, 15 minutes). A negative value in `hive.yaml` turns it off.
+
+## Risks to know
+
+- A pull request nobody can fix costs up to five turns before it asks the owner.
+- One contributor's worker may push to another contributor's branch in the same repository.
+- Rebasing every train member at once makes some rebases go stale when a sibling merges.
+- A relay that loses its connection past its claim may find another worker on the same issue.

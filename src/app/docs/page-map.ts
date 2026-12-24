@@ -422,6 +422,13 @@ const NAV_STRUCTURE_HIVE: Array<{ title: string; items: NavItem[] }> = [
       { 'v6 readiness live-exercise runbook': 'v6-readiness-runbook.md' },
       { 'v6 readiness bar': 'v6-readiness.md' },
       { 'Secrets for task workflows: Bob key, Jenkins and OpenShift tokens': 'workflow-secrets.md' },
+      { 'ADR-0103: More than one merge per CI cycle comes from the native merge queue, not hive-side stacking': 'adr/0103-merge-throughput-native-queue.md' },
+      { 'Deploy and scale ClankeRs as hive agents': 'clanker-deploy-and-scale.md' },
+      { 'ClankeR isolation: a locked-down worker and credentials outside the sandbox': 'clanker-isolation.md' },
+      { 'Lock helper NFS test plan': 'filelock-nfs-test-plan.md' },
+      { 'Forge operation readiness bar': 'forge-readiness.md' },
+      { 'Migrating a deployment from v5 to v6': 'migration-v5-v6.md' },
+      { 'Simple workflow': 'simple-workflow.md' },
     ]
   }
 ]
