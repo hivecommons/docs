@@ -266,6 +266,11 @@ describe("sync-widget-sources main()", () => {
     }) as typeof globalThis.fetch;
     await runScript();
     await vi.waitFor(() => expect(exitSpy).toHaveBeenCalledWith(1));
+    // The build must fail on the fetch error itself: deleting the rethrow in
+    // main() would still exit 1 via a TypeError on the undefined response.
+    expect(errSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ message: "net down" })
+    );
   });
 
   it("does nothing when imported outside a direct run", async () => {
