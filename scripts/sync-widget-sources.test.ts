@@ -260,6 +260,14 @@ describe("sync-widget-sources main()", () => {
     );
   });
 
+  it("fails when the network fails and there is no committed copy", async () => {
+    globalThis.fetch = (async () => {
+      throw new Error("net down");
+    }) as typeof globalThis.fetch;
+    await runScript();
+    await vi.waitFor(() => expect(exitSpy).toHaveBeenCalledWith(1));
+  });
+
   it("does nothing when imported outside a direct run", async () => {
     stubFetch();
     process.argv[1] = path.join(repoRoot, "scripts", "someone-else.ts");

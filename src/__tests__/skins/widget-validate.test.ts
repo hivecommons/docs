@@ -104,6 +104,20 @@ describe("validateWidgetSource", () => {
     expect(result.issues.some(i => i.code === "WIDGET-REFRESH-002")).toBe(true);
   });
 
+  it.each([
+    ["is only declared in a comment", "// const REFRESH_MS = 15000;"],
+    ["is not a numeric literal", "const REFRESH_MS = compute();"],
+    ["is zero", "const REFRESH_MS = 0;"],
+  ])("rejects a refreshFrequency const that %s", (_, declaration) => {
+    const source = VALID_WIDGET_SOURCE.replace(
+      "const REFRESH_MS = 15000;",
+      declaration
+    );
+    const result = validateWidgetSource(source);
+    expect(result.valid).toBe(false);
+    expect(result.issues.map(i => i.code)).toEqual(["WIDGET-REFRESH-002"]);
+  });
+
   it("accepts refreshFrequency as a positive literal", () => {
     const source = VALID_WIDGET_SOURCE.replace(
       "const REFRESH_MS = 15000;\nexport const refreshFrequency = REFRESH_MS;",
