@@ -7,6 +7,7 @@ import {
   reportSkin,
   voteSkin,
 } from "@/lib/skins/session";
+import type { HubSession } from "@/lib/skins/types";
 import { hubGolden, validSkinDoc } from "./fixtures";
 
 let fetchMock: ReturnType<typeof vi.fn>;
@@ -156,11 +157,19 @@ describe("the vendored hub goldens", () => {
     response: unknown;
   }
   const { requests } = hubGolden<{ requests: Recorded[] }>("requests");
-  const session = hubGolden<{ csrf: string }>("session");
+  const session = hubGolden<HubSession>("session");
 
-  it("reads the session", async () => {
+  it("reads the session the storefront renders", async () => {
     fetchMock.mockResolvedValue(ok(session));
-    await expect(fetchHubSession()).resolves.toEqual(session);
+    // Assert the fields the UI reads (VoteWidget.tsx `next.votes[id]` /
+    // `next.ratings[id]`, SubmitFlow.tsx `session?.user`) rather than the
+    // golden itself: a hub-side rename of user, votes or ratings must fail
+    // here when the golden pin moves (hivecommons/docs#954).
+    await expect(fetchHubSession()).resolves.toMatchObject({
+      user: "alice",
+      votes: { "clubanderson/honey-amp": 1 },
+      ratings: { "clubanderson/honey-amp": 5 },
+    });
   });
 
   const id = "clubanderson/honey-amp";
