@@ -370,6 +370,84 @@ describe("sanitizeHtmlForMdx — code spans keep <placeholder> literal", () => {
   });
 });
 
+// ═══════════════════════════════════════════════════════════════════════
+// Bare dangerous-tag mentions in inline code (hivecommons/docs#956)
+// ═══════════════════════════════════════════════════════════════════════
+
+describe("sanitizeHtmlForMdx — bare dangerous-tag mentions in inline code", () => {
+  it("keeps a `<script>` mention as literal inline code", () => {
+    const result = sanitizeHtmlForMdx(
+      "Skins must ship no `<script>`, no `javascript:` URLs."
+    );
+    expect(result).toContain("no `<script>`, no `javascript:` URLs.");
+  });
+
+  it("keeps `<style>` and `<iframe>` mentions", () => {
+    const result = sanitizeHtmlForMdx(
+      "The page allows no `<style>` block and no `<iframe>` embed."
+    );
+    expect(result).toContain("no `<style>` block");
+    expect(result).toContain("no `<iframe>` embed");
+  });
+
+  it("keeps closing-tag mentions", () => {
+    const result = sanitizeHtmlForMdx(
+      "Remember to close with `</script>` in raw HTML."
+    );
+    expect(result).toContain("`</script>`");
+  });
+
+  it("keeps the mention next to a real script tag that is still stripped", () => {
+    const result = sanitizeHtmlForMdx(
+      "no `<script>` allowed<script>alert(1)</script>"
+    );
+    expect(result).toContain("`<script>`");
+    expect(result).not.toContain("alert");
+    // Outside the preserved mention, no script tag may survive.
+    expect(result.replace(/`<\/?script>`/gi, "")).not.toMatch(/<script[\s>]/i);
+  });
+
+  it("keeps the mention in a table row whose code spans have no pipe", () => {
+    const result = sanitizeHtmlForMdx("| rule | no `<script>` |");
+    expect(result).toContain("no `<script>`");
+  });
+
+  it("still strips the mention on a table row whose spans contain a pipe", () => {
+    // The pipe inside `x | y` shifts the cell boundaries GFM will use, so
+    // the regex-detected `<script>` span is not trusted on this line.
+    const result = sanitizeHtmlForMdx("| no `<script>` | `x | y` |");
+    expect(result).not.toContain("<script>");
+  });
+
+  it("still strips a longer span that names a script tag", () => {
+    const result = sanitizeHtmlForMdx(
+      "Never write `<script>alert(1)</script>` in a skin."
+    );
+    expect(result).not.toContain("<script>");
+    expect(result).not.toContain("alert");
+  });
+
+  it("still strips a mention with attributes", () => {
+    const result = sanitizeHtmlForMdx('See `<script src="a.js">` in the docs.');
+    expect(result).not.toContain("script");
+  });
+
+  it("still strips a bare tag in prose outside code", () => {
+    const result = sanitizeHtmlForMdx("No <script> tags in prose.");
+    expect(result).not.toContain("<script>");
+  });
+
+  it("still strips a bare-tag mention inside a fenced block", () => {
+    const result = sanitizeHtmlForMdx("```\n`<script>`\n```");
+    expect(result).not.toContain("<script>");
+  });
+
+  it("still strips a bare-tag mention inside a fence-like span", () => {
+    const result = sanitizeHtmlForMdx("`` `\n<script>\n` ``");
+    expect(result).not.toMatch(/<script[\s>]/);
+  });
+});
+
 describe("URL scheme neutralization in href/src attributes", () => {
   it("rewrites javascript: hrefs to an inert fragment", () => {
     const result = sanitizeHtmlForMdx(

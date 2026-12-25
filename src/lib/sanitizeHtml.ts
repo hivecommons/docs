@@ -139,6 +139,55 @@ function inlineCodeIsReliable(line: string): boolean {
   );
 }
 
+// Inline code spans that consist of exactly one bare, attribute-less
+// dangerous tag — `` `<script>` ``, `` `</style>` ``, `` `<iframe>` `` — are
+// documentation mentions of the tag, not markup: the angle-escaping pass at
+// the end of sanitizeHtmlForMdx already leaves reliable inline code spans
+// literal, so they render as text on the published page. Mask only that
+// exact form (on lines where inlineCodeIsReliable holds) around the strip
+// passes so those mentions stop being deleted. Everything else keeps the
+// strip behaviour: longer spans, attribute-bearing tags and fenced blocks
+// are still stripped — span detection is regex-based, and the "script
+// inside a fence-like span" test is deliberate.
+const BARE_DANGEROUS_TAG_SPAN = /`<\/?(?:script|style|iframe)>`/gi;
+const TAG_SPAN_PLACEHOLDER = /\u0000MDX_TAG_SPAN_(\d+)\u0000/g;
+const FENCE_PLACEHOLDER = /\u0000MDX_STRIP_FENCE_(\d+)\u0000/g;
+
+// Run `fn` on `content` with bare dangerous-tag code spans swapped for
+// placeholders, then restore them byte-for-byte.
+//
+// Fenced blocks are placeholder'd only to keep their lines out of the span
+// scan; they are restored before `fn` runs, so their contents stay subject
+// to the strip passes exactly as before. NUL is dropped from the input
+// first (sanitizeHtmlForMdx already stripped control characters, and a
+// forged `\u0000MDX_TAG_SPAN_n\u0000` must not be expanded at restore time).
+function withBareTagMentionsPreserved(
+  content: string,
+  fn: (masked: string) => string
+): string {
+  const spans: string[] = [];
+  const fences: string[] = [];
+  const put = (span: string) => {
+    spans.push(span);
+    return `\u0000MDX_TAG_SPAN_${spans.length - 1}\u0000`;
+  };
+  const masked = content
+    .replace(/\u0000/g, "")
+    .replace(MARKDOWN_FENCE, fence => {
+      fences.push(fence);
+      return `\u0000MDX_STRIP_FENCE_${fences.length - 1}\u0000`;
+    })
+    .split("\n")
+    .map(line =>
+      inlineCodeIsReliable(line)
+        ? line.replace(BARE_DANGEROUS_TAG_SPAN, put)
+        : line
+    )
+    .join("\n")
+    .replace(FENCE_PLACEHOLDER, (_m, i) => fences[Number(i)]);
+  return fn(masked).replace(TAG_SPAN_PLACEHOLDER, (_m, i) => spans[Number(i)]);
+}
+
 // Allowed URL schemes for href/src attribute values. Scheme-relative,
 // path-relative and fragment URLs (no scheme at all) are always allowed.
 const ALLOWED_URL_SCHEMES = new Set(["http", "https", "mailto"]);
@@ -378,8 +427,12 @@ export function sanitizeHtmlForMdx(content: string): string {
   // nested/interleaved input (e.g. <i<iframe>frame ...) — CWE-116.
   // Iframe removal is included in the stripDangerousPatterns loop below so that
   // iframe-spacer patterns like <scri<iframe …>pt>…</script> are also caught.
-  sanitized = stripUntilStable(sanitized, /<iframe[\s\S]*?<\/iframe>/gi);
-  sanitized = stripUntilStable(sanitized, /<iframe\b[^>]*\/?>/gi);
+  // Bare `<iframe>` mentions in inline code are masked so they survive (see
+  // withBareTagMentionsPreserved).
+  sanitized = withBareTagMentionsPreserved(sanitized, masked => {
+    const stripped = stripUntilStable(masked, /<iframe[\s\S]*?<\/iframe>/gi);
+    return stripUntilStable(stripped, /<iframe\b[^>]*\/?>/gi);
+  });
 
   // Normalize all img tags - handle both <img ...> and <img ... />
   sanitized = withCodeProtected(sanitized, masked => {
@@ -421,7 +474,10 @@ export function sanitizeHtmlForMdx(content: string): string {
   // in a unified stability loop.  This prevents "spacer" exploits where one
   // removal reconstructs a pattern that an earlier removal already finished
   // processing (e.g. iframe or script fragments reassembling dangerous tags).
-  sanitized = stripDangerousPatterns(sanitized);
+  // Bare dangerous-tag mentions in inline code (`<script>`, `</style>`, …) are
+  // masked so they survive the strip (hivecommons/docs#956); every other
+  // occurrence is stripped exactly as before.
+  sanitized = withBareTagMentionsPreserved(sanitized, stripDangerousPatterns);
 
   // Rewrite href/src attributes with disallowed URL schemes to inert fragments
   sanitized = neutralizeDangerousUrlAttributes(sanitized);

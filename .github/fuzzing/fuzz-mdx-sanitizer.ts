@@ -3,7 +3,10 @@
  * Fuzz harness for sanitizeHtmlForMdx.
  *
  * Generates a stream of mutated HTML inputs and asserts that:
- *   1. No <script> or <style> tags survive sanitization.
+ *   1. No <script> or <style> tags survive sanitization, except inline code
+ *      spans that consist of exactly one bare, attribute-less tag
+ *      (`` `<script>` ``) — those are documentation mentions the sanitizer
+ *      deliberately preserves (hivecommons/docs#956).
  *   2. No inline event handlers (on*=) survive.
  *   3. The function always terminates within 100 ms per call.
  *   4. The output is always a string (no thrown errors).
@@ -151,12 +154,20 @@ const SCRIPT_RE = /<script[\s>]/i;
 const STYLE_RE = /<style[\s>]/i;
 const HANDLER_RE = /\son\w+\s*=/i;
 
+// Inline code spans naming exactly one bare, attribute-less dangerous tag
+// (`` `<script>` ``, `` `</style>` ``, …) are the one deliberate exception:
+// the sanitizer preserves them as literal documentation mentions
+// (hivecommons/docs#956). Remove that exact form before checking the
+// invariants so anything else still fails the harness.
+const ALLOWED_MENTION = /`<\/?(?:script|style|iframe)>`/gi;
+
 function checkInvariants(input: string, output: string): string | null {
-  if (SCRIPT_RE.test(output))
+  const residual = output.replace(ALLOWED_MENTION, "");
+  if (SCRIPT_RE.test(residual))
     return `<script> tag survived sanitization\ninput: ${JSON.stringify(input.slice(0, 300))}`;
-  if (STYLE_RE.test(output))
+  if (STYLE_RE.test(residual))
     return `<style> tag survived sanitization\ninput: ${JSON.stringify(input.slice(0, 300))}`;
-  if (HANDLER_RE.test(output))
+  if (HANDLER_RE.test(residual))
     return `event handler attribute survived\ninput: ${JSON.stringify(input.slice(0, 300))}`;
   return null;
 }

@@ -1,0 +1,1 @@
+- Inline code that names a bare `<script>`, `<style>` or `<iframe>` tag (for example "no `<script>`, no `javascript:` URLs") is no longer deleted from published pages. The sanitizer now preserves exactly that mention form in inline code while still stripping every other occurrence, including longer spans, attribute-bearing tags and fenced blocks (hivecommons/docs#956).
