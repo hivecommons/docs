@@ -326,6 +326,17 @@ describe("hivecommons.si host mapping", () => {
     );
   });
 
+  it.each(["//evil%2Ecom/x", "//evil%E3%80%82com/x", "//localhost/x"])(
+    "never takes the redirect host from the path %s",
+    path => {
+      const response = proxy(new NextRequest(`https://hivecommons.si${path}`));
+
+      expect(response.headers.get("location")).toBe(
+        `https://hivecommons.dev${path}`
+      );
+    }
+  );
+
   it("leaves the .dev hosts alone", () => {
     const response = proxy(request("/credits"));
 

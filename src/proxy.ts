@@ -67,10 +67,13 @@ export function proxy(request: NextRequest) {
     const isDocsPath =
       pathname === DOCS_PATH_PREFIX ||
       pathname.startsWith(`${DOCS_PATH_PREFIX}/`);
+    // Assign the path onto a fixed origin: passed to new URL() as a relative
+    // reference, a leading "//" would name a different host.
     const destination = new URL(
-      `${pathname}${search}`,
       `https://${isDocsPath ? DOCS_HOST : WEBSITE_HOST}`
     );
+    destination.pathname = pathname;
+    destination.search = search;
     return withCsp(NextResponse.redirect(destination, PERMANENT_REDIRECT), csp);
   }
 
