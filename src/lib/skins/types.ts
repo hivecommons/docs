@@ -121,10 +121,11 @@ export interface LeaderboardEntry {
 
 /** Hub session state for the storefront's mutation bar (RFC §10). */
 export interface HubSession {
-  login: string | null;
-  csrf_token: string;
-  /** Skin id -> my vote (1 up, -1 down). */
-  votes: Record<string, 1 | -1>;
+  user: string | null;
+  admin?: boolean;
+  csrf: string;
+  /** Skin id -> my vote (1; the hub only records upvotes). */
+  votes: Record<string, number>;
   /** Skin id -> my star rating. */
   ratings: Record<string, number>;
 }

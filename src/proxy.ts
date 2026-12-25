@@ -143,5 +143,10 @@ export const config = {
     // Listed separately so that docs slugs containing a dot, which the
     // file-extension exclusion above skips, still get the CSP.
     "/docs/:path*",
+    // Pinned skin version pages carry a semver (dotted) segment, so they need
+    // their own entries too (#938). Kept this narrow so the static previews
+    // under public/skins/ are not rewritten.
+    "/skins/:owner/:slug/v/:version",
+    "/:locale/skins/:owner/:slug/v/:version",
   ],
 };

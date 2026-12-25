@@ -131,7 +131,20 @@ describe("proxy", () => {
       "/((?!docs|api|_next|_vercel|code|.*\\..*).*)",
       "/",
       "/docs/:path*",
+      "/skins/:owner/:slug/v/:version",
+      "/:locale/skins/:owner/:slug/v/:version",
     ]);
+  });
+
+  it("rewrites pinned skin version URLs despite the dots (#938)", () => {
+    const response = proxy(request("/skins/owner/slug/v/1.0.0"));
+
+    expect(response.headers.get("x-middleware-rewrite")).toBe(
+      "https://docs.hivecommons.dev/en/skins/owner/slug/v/1.0.0"
+    );
+    expect(response.headers.get("content-security-policy")).toContain(
+      "'nonce-"
+    );
   });
 });
 

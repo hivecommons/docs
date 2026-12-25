@@ -28,8 +28,6 @@ const REPORT_REASONS = [
   "Other",
 ];
 
-type VoteState = 1 | -1 | 0;
-
 export function VoteWidget({
   id,
   votes,
@@ -41,7 +39,7 @@ export function VoteWidget({
 }) {
   const [session, setSession] =
     useState<Awaited<ReturnType<typeof fetchHubSession>>>(null);
-  const [myVote, setMyVote] = useState<VoteState>(0);
+  const [upvoted, setUpvoted] = useState(false);
   const [stars, setStars] = useState(0);
   const [reviewText, setReviewText] = useState("");
   const [status, setStatus] = useState("");
@@ -54,7 +52,7 @@ export function VoteWidget({
     fetchHubSession().then(next => {
       if (cancelled || !next) return;
       setSession(next);
-      setMyVote(next.votes[id] ?? 0);
+      setUpvoted(next.votes[id] === 1);
       setStars(next.ratings[id] ?? 0);
     });
     return () => {
@@ -104,20 +102,20 @@ export function VoteWidget({
   }
 
   // Signed in from here on: every mutation carries the session's CSRF token.
-  const csrfToken = session.csrf_token;
+  const csrfToken = session.csrf;
 
-  async function vote(direction: 1 | -1) {
+  async function toggleVote() {
     // Clicking the active vote retracts it (the hub counts one vote per
     // account; the DELETE retract keeps the tally honest).
-    const next: VoteState = myVote === direction ? 0 : direction;
-    const ok = await voteSkin(id, next === 0 ? 0 : next, csrfToken);
+    const next = !upvoted;
+    const ok = await voteSkin(id, next, csrfToken);
     if (!ok) {
       setStatus("Vote failed — the hub did not answer. Try again.");
       return;
     }
-    setVoteCount(count => count - myVote + next);
-    setMyVote(next);
-    setStatus(next === 0 ? "Vote retracted." : "Vote recorded.");
+    setVoteCount(count => count + (next ? 1 : -1));
+    setUpvoted(next);
+    setStatus(next ? "Vote recorded." : "Vote retracted.");
   }
 
   async function submitRating() {
@@ -149,27 +147,15 @@ export function VoteWidget({
       <div className="flex items-center gap-2">
         <button
           type="button"
-          onClick={() => vote(1)}
-          aria-pressed={myVote === 1}
+          onClick={toggleVote}
+          aria-pressed={upvoted}
           className={`border rounded px-2 py-1 text-sm transition-colors ${
-            myVote === 1
+            upvoted
               ? "border-honey bg-honey text-honey-ink"
               : "border-line text-ink-2 hover:text-ink"
           }`}
         >
           ▲ Upvote
-        </button>
-        <button
-          type="button"
-          onClick={() => vote(-1)}
-          aria-pressed={myVote === -1}
-          className={`border rounded px-2 py-1 text-sm transition-colors ${
-            myVote === -1
-              ? "border-honey bg-honey text-honey-ink"
-              : "border-line text-ink-2 hover:text-ink"
-          }`}
-        >
-          ▼ Downvote
         </button>
         <span className="text-sm text-ink-2">{voteCount} votes</span>
       </div>

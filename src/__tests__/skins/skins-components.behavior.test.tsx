@@ -231,8 +231,8 @@ describe("VoteWidget", () => {
 
   it("votes, retracts, rates and reports with the session", async () => {
     session.fetchHubSession.mockResolvedValue({
-      login: "greg",
-      csrf_token: "tok",
+      user: "greg",
+      csrf: "tok",
       votes: {},
       ratings: {},
     });
@@ -247,7 +247,7 @@ describe("VoteWidget", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "▲ Upvote" }));
     await waitFor(() =>
-      expect(session.voteSkin).toHaveBeenCalledWith("a/b", 1, "tok")
+      expect(session.voteSkin).toHaveBeenCalledWith("a/b", true, "tok")
     );
     // 12 prior votes + 1 new one.
     await waitFor(() => expect(screen.getByText("13 votes")).toBeTruthy());
@@ -255,7 +255,7 @@ describe("VoteWidget", () => {
     // Clicking the active vote retracts it.
     fireEvent.click(screen.getByRole("button", { name: "▲ Upvote" }));
     await waitFor(() =>
-      expect(session.voteSkin).toHaveBeenLastCalledWith("a/b", 0, "tok")
+      expect(session.voteSkin).toHaveBeenLastCalledWith("a/b", false, "tok")
     );
     await waitFor(() => expect(screen.getByText("12 votes")).toBeTruthy());
 
@@ -287,18 +287,19 @@ describe("VoteWidget", () => {
     );
   });
 
-  it("fires every star, both vote directions and the report toggle", async () => {
+  it("fires every star, retracts an existing vote and toggles the report", async () => {
     session.fetchHubSession.mockResolvedValue({
-      login: "greg",
-      csrf_token: "tok",
+      user: "greg",
+      csrf: "tok",
       votes: { "a/b": 1 },
       ratings: {},
     });
     session.voteSkin.mockResolvedValue(true);
     render(<VoteWidget id="a/b" votes={7} reviews={[]} />);
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "▼ Downvote" })).toBeTruthy()
+      expect(screen.getByRole("button", { name: "▲ Upvote" })).toBeTruthy()
     );
+    expect(screen.queryByRole("button", { name: /Downvote/ })).toBeNull();
 
     for (let stars = 1; stars <= 5; stars += 1) {
       fireEvent.click(
@@ -307,9 +308,9 @@ describe("VoteWidget", () => {
         })
       );
     }
-    fireEvent.click(screen.getByRole("button", { name: "▼ Downvote" }));
+    fireEvent.click(screen.getByRole("button", { name: "▲ Upvote" }));
     await waitFor(() =>
-      expect(session.voteSkin).toHaveBeenLastCalledWith("a/b", -1, "tok")
+      expect(session.voteSkin).toHaveBeenLastCalledWith("a/b", false, "tok")
     );
     // Toggling the report form open and closed exercises the toggle arrow.
     fireEvent.click(screen.getByRole("button", { name: "Report this skin" }));
@@ -319,8 +320,8 @@ describe("VoteWidget", () => {
 
   it("asks for stars before saving and shows hub failures", async () => {
     session.fetchHubSession.mockResolvedValue({
-      login: "greg",
-      csrf_token: "tok",
+      user: "greg",
+      csrf: "tok",
       votes: {},
       ratings: {},
     });
@@ -519,8 +520,8 @@ describe("SubmitFlow", () => {
     );
     session.fetchHubSession
       .mockResolvedValueOnce({
-        login: "greg",
-        csrf_token: "tok",
+        user: "greg",
+        csrf: "tok",
         votes: {},
         ratings: {},
       })
@@ -544,8 +545,8 @@ describe("SubmitFlow", () => {
       JSON.stringify(validSkinDoc, null, 2)
     );
     session.fetchHubSession.mockResolvedValue({
-      login: "greg",
-      csrf_token: "tok",
+      user: "greg",
+      csrf: "tok",
       votes: {},
       ratings: {},
     });
@@ -573,8 +574,8 @@ describe("SubmitFlow", () => {
       JSON.stringify(validSkinDoc, null, 2)
     );
     session.fetchHubSession.mockResolvedValue({
-      login: null,
-      csrf_token: "",
+      user: null,
+      csrf: "",
       votes: {},
       ratings: {},
     });
@@ -591,8 +592,8 @@ describe("SubmitFlow", () => {
       JSON.stringify(validSkinDoc, null, 2)
     );
     session.fetchHubSession.mockResolvedValue({
-      login: "greg",
-      csrf_token: "tok",
+      user: "greg",
+      csrf: "tok",
       votes: {},
       ratings: {},
     });

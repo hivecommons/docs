@@ -28,11 +28,11 @@ function ok(body: unknown) {
 describe("fetchHubSession", () => {
   it("returns the session with credentials included", async () => {
     fetchMock.mockResolvedValue(
-      ok({ login: "greg", csrf_token: "tok", votes: {}, ratings: {} })
+      ok({ user: "greg", csrf: "tok", votes: {}, ratings: {} })
     );
     await expect(fetchHubSession()).resolves.toEqual({
-      login: "greg",
-      csrf_token: "tok",
+      user: "greg",
+      csrf: "tok",
       votes: {},
       ratings: {},
     });
@@ -53,19 +53,19 @@ describe("fetchHubSession", () => {
 describe("mutations", () => {
   it("votes with PUT and the CSRF header", async () => {
     fetchMock.mockResolvedValue(ok({}));
-    await expect(voteSkin("a/b", 1, "tok")).resolves.toBe(true);
+    await expect(voteSkin("a/b", true, "tok")).resolves.toBe(true);
     const [url, init] = fetchMock.mock.calls[0];
     expect(url).toBe(
       "https://hive.hivecommons.dev/api/marketplace/skins/a/b/vote"
     );
     expect(init.method).toBe("PUT");
-    expect(init.headers["X-CSRF-Token"]).toBe("tok");
-    expect(init.body).toBe(JSON.stringify({ direction: 1 }));
+    expect(init.headers["X-Hive-CSRF"]).toBe("tok");
+    expect(init.body).toBeUndefined();
   });
 
   it("retracts a vote with DELETE", async () => {
     fetchMock.mockResolvedValue(ok({}));
-    await expect(voteSkin("a/b", 0, "tok")).resolves.toBe(true);
+    await expect(voteSkin("a/b", false, "tok")).resolves.toBe(true);
     expect(fetchMock.mock.calls[0][1].method).toBe("DELETE");
   });
 
@@ -76,7 +76,7 @@ describe("mutations", () => {
     expect(url).toBe(
       "https://hive.hivecommons.dev/api/marketplace/skins/a/b/rating"
     );
-    expect(JSON.parse(init.body)).toEqual({ stars: 5, text: "great" });
+    expect(JSON.parse(init.body)).toEqual({ stars: 5, review: "great" });
   });
 
   it("reports to the moderation queue", async () => {
@@ -91,7 +91,7 @@ describe("mutations", () => {
 
   it("returns false when a mutation fails", async () => {
     fetchMock.mockResolvedValueOnce({ ok: false, status: 403 });
-    await expect(voteSkin("a/b", 1, "tok")).resolves.toBe(false);
+    await expect(voteSkin("a/b", true, "tok")).resolves.toBe(false);
     fetchMock.mockRejectedValueOnce(new Error("down"));
     await expect(rateSkin("a/b", 5, "", "tok")).resolves.toBe(false);
   });
@@ -107,6 +107,7 @@ describe("publishSkin", () => {
     expect(url).toBe("https://hive.hivecommons.dev/api/marketplace/skins");
     expect(init.method).toBe("POST");
     expect(init.headers["Content-Type"]).toBe("application/json");
+    expect(init.headers["X-Hive-CSRF"]).toBe("tok");
     expect(JSON.parse(init.body)).toEqual(validSkinDoc);
   });
 
