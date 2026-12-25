@@ -339,10 +339,11 @@ export async function getSkinReviews(
 }
 
 /**
- * Upper bound on catalogue pages fetched for a derived profile (the listing
- * serves 24 per page): keeps ISR render time bounded on a large catalogue.
+ * Upper bound on catalogue pages fetched for a derived profile or leaderboard
+ * (the listing serves 24 per page): keeps ISR render time bounded on a large
+ * catalogue.
  */
-const CREATOR_PROFILE_MAX_PAGES = 10;
+const DERIVED_READ_MAX_PAGES = 10;
 
 /** The Skin of the Week route's response (skinspotlight.go): {"skin": …}. */
 interface HubWeek {
@@ -351,16 +352,19 @@ interface HubWeek {
 
 /**
  * Every listing entry across the catalogue's first `limit` pages, or null
- * when any page cannot be read.
+ * when any page cannot be read. `sort` decides which entries come first, so
+ * which ones a capped read keeps.
  */
 async function fetchListingPages(
-  limit: number
+  limit: number,
+  sort?: ListingSort
 ): Promise<HubListEntry[] | null> {
   const entries: HubListEntry[] = [];
+  const sortParam = sort ? `sort=${sort}&` : "";
   let pages = 1;
   for (let page = 1; page <= Math.min(pages, limit); page += 1) {
     const result = await hubFetchJson<HubListing>(
-      `/api/marketplace/skins?page=${page}`
+      `/api/marketplace/skins?${sortParam}page=${page}`
     );
     if (!result.ok) {
       return null;
@@ -369,6 +373,24 @@ async function fetchListingPages(
     pages = result.data.pages ?? 1;
   }
   return entries;
+}
+
+/**
+ * The newest version of each skin, by id. The catalogue lists one entry per
+ * version, each carrying the same per-skin stats, so anything that counts or
+ * sums skins must go through this first.
+ */
+function newestVersionPerSkin(
+  entries: HubListEntry[]
+): Map<string, HubListEntry> {
+  const newestById = new Map<string, HubListEntry>();
+  for (const entry of entries) {
+    const prior = newestById.get(entry.id);
+    if (!prior || compareVersions(entry.version, prior.version) > 0) {
+      newestById.set(entry.id, entry);
+    }
+  }
+  return newestById;
 }
 
 /**
@@ -383,23 +405,15 @@ export async function getCreatorProfile(
   login: string
 ): Promise<HubResult<CreatorProfile>> {
   const [pages, week] = await Promise.all([
-    fetchListingPages(CREATOR_PROFILE_MAX_PAGES),
+    fetchListingPages(DERIVED_READ_MAX_PAGES),
     hubFetchJson<HubWeek>("/api/skins/week"),
   ]);
   if (!pages) {
     return { ok: false, reason: "unavailable" };
   }
-  // The catalogue lists one entry per version: keep the newest per skin.
-  const newestById = new Map<string, HubListEntry>();
-  for (const entry of pages) {
-    if (entry.owner !== login) {
-      continue;
-    }
-    const prior = newestById.get(entry.id);
-    if (!prior || compareVersions(entry.version, prior.version) > 0) {
-      newestById.set(entry.id, entry);
-    }
-  }
+  const newestById = newestVersionPerSkin(
+    pages.filter(entry => entry.owner === login)
+  );
   const owned = new Set(newestById.keys());
   const remixes = new Set<string>();
   for (const entry of pages) {
@@ -454,17 +468,16 @@ export async function getCreatorProfile(
 /**
  * Top creators by active installs for /skins/leaderboard. The hub has no
  * dedicated leaderboard route yet; derive it from the catalogue listing
- * sorted by installs, aggregated per creator.
+ * sorted by installs, aggregated per creator over the newest version of each
+ * skin so the counts agree with getCreatorProfile.
  */
 export async function getLeaderboard(): Promise<HubResult<LeaderboardEntry[]>> {
-  const result = await hubFetchJson<HubListing>(
-    "/api/marketplace/skins?sort=installs"
-  );
-  if (!result.ok) {
-    return result;
+  const entries = await fetchListingPages(DERIVED_READ_MAX_PAGES, "installs");
+  if (!entries) {
+    return { ok: false, reason: "unavailable" };
   }
   const byCreator = new Map<string, LeaderboardEntry>();
-  for (const entry of result.data.skins ?? []) {
+  for (const entry of newestVersionPerSkin(entries).values()) {
     const login = entry.owner;
     const current = byCreator.get(login) ?? {
       login,
@@ -475,7 +488,7 @@ export async function getLeaderboard(): Promise<HubResult<LeaderboardEntry[]>> {
     };
     current.skins += 1;
     current.installs += entry.installs ?? 0;
-    current.active += entry.installs ?? 0;
+    current.active += entry.active ?? entry.installs ?? 0;
     current.rating = Math.max(current.rating, entry.rating ?? 0);
     byCreator.set(login, current);
   }

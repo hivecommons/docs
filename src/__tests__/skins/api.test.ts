@@ -612,7 +612,7 @@ describe("hub reads", () => {
       ],
     });
     expect(fetchMock.mock.calls[0][0]).toBe(
-      "https://hive.hivecommons.dev/api/marketplace/skins?sort=installs"
+      "https://hive.hivecommons.dev/api/marketplace/skins?sort=installs&page=1"
     );
   });
 
@@ -730,6 +730,88 @@ describe("hub reads", () => {
     });
   });
 
+  it("counts a skin once on the leaderboard however many versions it has", async () => {
+    // Every version row carries the same per-skin stats.
+    const stats = { installs: 100, active: 60 };
+    const version = (v: string) => ({ ...hubEntry, ...stats, version: v });
+    const rival = {
+      ...hubEntry,
+      id: "someone/spare",
+      owner: "someone",
+      slug: "spare",
+      installs: 90,
+      active: 80,
+      rating: 3.1,
+    };
+    fetchMock.mockImplementation(async (url: string) =>
+      url.endsWith("/api/skins/week")
+        ? respond({ skin: null })
+        : respond({
+            skins: [
+              version("1.1.0"),
+              version("1.2.0"),
+              version("1.0.0"),
+              rival,
+            ],
+            page: 1,
+            pages: 1,
+            total: 4,
+          })
+    );
+    await expect(getLeaderboard()).resolves.toEqual({
+      ok: true,
+      data: [
+        { login: "someone", active: 80, installs: 90, skins: 1, rating: 3.1 },
+        {
+          login: "clubanderson",
+          active: 60,
+          installs: 100,
+          skins: 1,
+          rating: 4.6,
+        },
+      ],
+    });
+    // The same catalogue gives the creator's profile the same totals.
+    const creator = await getCreatorProfile("clubanderson");
+    expect(creator.ok && creator.data.totals).toMatchObject({
+      skins: 1,
+      installs: 100,
+      active: 60,
+    });
+  });
+
+  it("reads past the first catalogue page for the leaderboard", async () => {
+    fetchMock.mockImplementation(async (url: string) =>
+      respond({
+        // An older version of the first page's skin spills onto the second.
+        skins: url.endsWith("&page=1")
+          ? [hubEntry]
+          : [
+              { ...hubEntry, version: "1.0.0" },
+              { ...hubEntry, id: "clubanderson/two", slug: "two", installs: 3 },
+            ],
+        pages: 2,
+        total: 3,
+      })
+    );
+    await expect(getLeaderboard()).resolves.toEqual({
+      ok: true,
+      data: [
+        {
+          login: "clubanderson",
+          active: 570,
+          installs: 570,
+          skins: 2,
+          rating: 4.6,
+        },
+      ],
+    });
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
+      "https://hive.hivecommons.dev/api/marketplace/skins?sort=installs&page=1",
+      "https://hive.hivecommons.dev/api/marketplace/skins?sort=installs&page=2",
+    ]);
+  });
+
   it("defaults an empty leaderboard", async () => {
     fetchMock.mockResolvedValue(respond({ skins: [] }));
     await expect(getLeaderboard()).resolves.toEqual({ ok: true, data: [] });
@@ -787,7 +869,7 @@ describe("hub reads", () => {
       fetchMock.mockResolvedValue(respond(hubListing));
       await getLeaderboard();
       expect(fetchMock.mock.calls[0][0]).toBe(
-        "http://hub.test/api/marketplace/skins?sort=installs"
+        "http://hub.test/api/marketplace/skins?sort=installs&page=1"
       );
     } finally {
       delete process.env.NEXT_PUBLIC_HUB_ORIGIN;
