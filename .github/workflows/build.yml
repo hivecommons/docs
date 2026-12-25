@@ -58,6 +58,7 @@ jobs:
         run: |
           git diff --exit-code -- \
             src/lib/skins/schema.json \
+            src/lib/skins/goldens/ \
             src/lib/skins/builtin.generated.json \
             public/widgets/download/
 

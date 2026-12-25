@@ -2,6 +2,9 @@
 // src/lib/skins/types.ts, which mirrors the hub marketplace API contract
 // (RFC hivecommons/hive#22969 §10).
 
+import fs from "node:fs";
+import path from "node:path";
+
 import type {
   CreatorProfile,
   LeaderboardEntry,
@@ -9,6 +12,19 @@ import type {
   SkinReview,
   SkinSummary,
 } from "@/lib/skins/types";
+
+/**
+ * A hub API golden vendored from hive by scripts/sync-skin-goldens.ts: what
+ * the real handlers serve (hivecommons/docs#954).
+ */
+export function hubGolden<T = unknown>(name: string): T {
+  const file = path.join(
+    process.cwd(),
+    "src/lib/skins/goldens",
+    `${name}.golden`
+  );
+  return JSON.parse(fs.readFileSync(file, "utf8")) as T;
+}
 
 export const summary: SkinSummary = {
   id: "clubanderson/honey-amp",

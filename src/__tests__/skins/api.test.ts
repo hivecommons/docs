@@ -10,6 +10,7 @@ import {
   listSkins,
   SKINS_REVALIDATE_SECONDS,
 } from "@/lib/skins/api";
+import { hubGolden } from "./fixtures";
 
 // hubFetchJson goes through the global fetch with a next.js revalidate
 // option; stub it so no request leaves the process.
@@ -914,5 +915,126 @@ describe("hub reads", () => {
     } finally {
       delete process.env.NEXT_PUBLIC_HUB_ORIGIN;
     }
+  });
+});
+
+// Responses the hive's real handlers served (hivecommons/docs#954). A hub
+// reshape shows up here when the golden pin moves.
+describe("hub reads of the vendored goldens", () => {
+  const stats = {
+    downloads: 0,
+    installs: 2,
+    active: 2,
+    votes: 2,
+    rating: 4.1875,
+    rating_count: 2,
+    remixes: 0,
+  };
+
+  it.each(["list", "list-new"])("adapts the %s listing", async name => {
+    fetchMock.mockResolvedValue(respond(hubGolden(name)));
+    const result = await listSkins({});
+    if (!result.ok) throw new Error("listing unavailable");
+    expect(result.data.total).toBe(4);
+    expect(result.data.page).toBe(0);
+    const honey = result.data.items.find(
+      item => item.version === "1.0.0" && item.id === "clubanderson/honey-amp"
+    );
+    expect(honey).toEqual({
+      id: "clubanderson/honey-amp",
+      name: "Honey Amp",
+      author: "clubanderson",
+      description: "Warm amber on near-black.",
+      tags: ["retro"],
+      surfaces: ["spoke"],
+      license: "CC-BY-4.0",
+      tier: "community",
+      dark: false,
+      version: "1.0.0",
+      channel: "stable",
+      stats,
+      remix_of: undefined,
+    });
+  });
+
+  it("adapts a skin's detail and its remix lineage", async () => {
+    fetchMock.mockResolvedValueOnce(respond(hubGolden("detail")));
+    const parent = await getSkinDetail("clubanderson", "honey-amp");
+    if (!parent.ok) throw new Error("detail unavailable");
+    expect(parent.data.version).toBe("1.10.0");
+    expect(parent.data.stats).toEqual({ ...stats, rating: 4.5, remixes: 1 });
+    expect(
+      parent.data.versions.map(v => [v.version, v.channel, v.published_at])
+    ).toEqual([
+      ["1.10.0", "edge", "2026-11-28T09:00:00Z"],
+      ["1.2.0", "candidate", "2026-11-25T09:00:00Z"],
+      ["1.0.0", "stable", "2026-11-20T09:00:00Z"],
+    ]);
+    expect(parent.data.channels).toEqual(["stable", "candidate", "edge"]);
+    expect(parent.data.remix).toEqual({
+      parent: undefined,
+      children: ["someuser/ember-remix"],
+    });
+
+    fetchMock.mockResolvedValueOnce(respond(hubGolden("detail-remix")));
+    const child = await getSkinDetail("someuser", "ember-remix");
+    if (!child.ok) throw new Error("detail unavailable");
+    expect(child.data.remix).toEqual({
+      parent: "clubanderson/honey-amp@1.0.0",
+      children: [],
+    });
+    expect(child.data.stats.rating).toBe(3);
+  });
+
+  it("adapts the reviews", async () => {
+    fetchMock.mockResolvedValue(respond(hubGolden("reviews")));
+    const read = await getSkinReviews("clubanderson", "honey-amp");
+    expect(read).toEqual({
+      ok: true,
+      data: [
+        { stars: 5, review: "lovely", at: "2026-12-01T08:10:00Z" },
+        { stars: 4, at: "2026-12-01T08:11:00Z" },
+      ],
+    });
+  });
+
+  it("derives a creator profile and the leaderboard", async () => {
+    fetchMock.mockImplementation(async (url: string) =>
+      respond(hubGolden(url.endsWith("/api/skins/week") ? "week" : "list"))
+    );
+    const profile = await getCreatorProfile("clubanderson");
+    if (!profile.ok) throw new Error("profile unavailable");
+    expect(profile.data.skin_of_the_week).toBe("clubanderson/honey-amp");
+    expect(profile.data.totals).toEqual({
+      skins: 1,
+      installs: 2,
+      active: 2,
+      downloads: 0,
+      votes: 2,
+      rating: 4.5,
+      rating_count: 2,
+      remixes: 1,
+      featured: 0,
+    });
+
+    await expect(getLeaderboard()).resolves.toEqual({
+      ok: true,
+      data: [
+        {
+          login: "clubanderson",
+          active: 2,
+          installs: 2,
+          skins: 1,
+          rating: 4.1875,
+        },
+        {
+          login: "someuser",
+          active: 0,
+          installs: 0,
+          skins: 1,
+          rating: 4.0227272727272725,
+        },
+      ],
+    });
   });
 });

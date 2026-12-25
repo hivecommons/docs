@@ -47,6 +47,10 @@ Hive, hotshot, pluk, rationguard, promptargs, dibs, Crux, and Spektacular docs a
   pinned ref lives in `src/lib/skins/source-ref.ts`;
   override a run with `HIVE_SKIN_REF`. The storefront at [`/skins`](https://docs.hivecommons.dev/skins) uses the copy for
   browser-side validation (hivecommons/hive#22969).
+- `scripts/sync-skin-goldens.ts` copies the hub skin marketplace API goldens (`src/pkg/hub/testdata/skinmarket/` in
+  the hive repo) byte for byte into `src/lib/skins/goldens/`, where the storefront API and session tests read them as
+  hub responses and expected requests. Its pin is `HIVE_SKINMARKET_PINNED_REF` in `src/lib/skins/source-ref.ts`;
+  override a run with `HIVE_SKINMARKET_REF`. Do not edit the copies by hand.
 - `scripts/sync-widget-sources.ts` copies the Hive Übersicht widget sources (`dashboard/ubersicht/<name>.widget.jsx` in
   the hive repo) into `public/widgets/download/` for the download links on
   [`/skins/widgets`](https://docs.hivecommons.dev/skins/widgets). It uses the same pinned ref as the skin schema

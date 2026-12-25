@@ -19,3 +19,10 @@ export const HIVE_WIDGET_PINNED_REF = "v6.165.0";
 // a synced download, so nothing is copied into this repo at this pin; bump it
 // the same way as the other sync pins when the storefront needs a newer tree.
 export const HIVE_LINUX_WIDGET_PINNED_REF = "v6.203.2";
+
+// The hive ref the skin marketplace API goldens are synced from
+// (hivecommons/docs#954). A full commit SHA (the merge of hivecommons/hive#27003)
+// because no v6 release tag contains src/pkg/hub/testdata/skinmarket/ yet
+// (v6.418.0 does not); move it to the first v6 tag that does.
+export const HIVE_SKINMARKET_PINNED_REF =
+  "4c2d9aeb7ddde2f82cf9978f7c83f49f1e99d7c8";
