@@ -446,6 +446,56 @@ describe("sanitizeHtmlForMdx — bare dangerous-tag mentions in inline code", ()
     const result = sanitizeHtmlForMdx("`` `\n<script>\n` ``");
     expect(result).not.toMatch(/<script[\s>]/);
   });
+
+  // Backtick pairing the per-line regex cannot see (hivecommons/docs#958
+  // review): an escaped backtick, a multi-backtick run or a span opened on a
+  // previous line makes the markdown parser treat a backtick-delimited tag
+  // as raw markup, so the mask must not preserve it.
+  it("still strips a tag preceded by an escaped backtick (script)", () => {
+    const result = sanitizeHtmlForMdx("\\`<script>` alert(1) \\`</script>`");
+    expect(result).not.toMatch(/<script[\s>]/i);
+    expect(result).not.toContain("alert");
+  });
+
+  it("still strips a tag preceded by an escaped backtick (style)", () => {
+    const result = sanitizeHtmlForMdx(
+      "\\`<style>` body{display:none} \\`</style>`"
+    );
+    expect(result).not.toMatch(/<style[\s>]/i);
+    expect(result).not.toContain("display:none");
+  });
+
+  it("still strips a mention whose backtick pairs with the previous line", () => {
+    // The first backtick opens a span that swallows the newline, so the
+    // parser reads `<script>` as raw text, not as a code span.
+    const result = sanitizeHtmlForMdx("Use the ` key or\n`<script>` to run");
+    expect(result).not.toContain("<script>");
+  });
+
+  it("still strips a mention in a paragraph that also has an escaped backtick", () => {
+    const result = sanitizeHtmlForMdx("no `<script>` and an escaped \\` tick");
+    expect(result).not.toContain("<script>");
+  });
+
+  it("still strips a mention in a paragraph that also has a double backtick", () => {
+    const result = sanitizeHtmlForMdx("no `<script>` and a `` double `` tick");
+    expect(result).not.toContain("<script>");
+  });
+
+  it("still strips a mention wrapped in double backticks", () => {
+    // `` `<script>` `` is a code span whose content is " `<script>` " — not
+    // the exact single-backtick mention form, so it is not preserved.
+    const result = sanitizeHtmlForMdx("no `` `<script>` `` here");
+    expect(result).not.toContain("<script>");
+  });
+
+  it("keeps a mention in a simply-paired paragraph spanning lines", () => {
+    const result = sanitizeHtmlForMdx(
+      "Skins must ship no `<script>`,\nno `javascript:` URLs."
+    );
+    expect(result).toContain("no `<script>`,");
+    expect(result).toContain("no `javascript:` URLs.");
+  });
 });
 
 describe("URL scheme neutralization in href/src attributes", () => {

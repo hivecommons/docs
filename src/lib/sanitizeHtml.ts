@@ -144,14 +144,34 @@ function inlineCodeIsReliable(line: string): boolean {
 // documentation mentions of the tag, not markup: the angle-escaping pass at
 // the end of sanitizeHtmlForMdx already leaves reliable inline code spans
 // literal, so they render as text on the published page. Mask only that
-// exact form (on lines where inlineCodeIsReliable holds) around the strip
-// passes so those mentions stop being deleted. Everything else keeps the
-// strip behaviour: longer spans, attribute-bearing tags and fenced blocks
-// are still stripped — span detection is regex-based, and the "script
-// inside a fence-like span" test is deliberate.
-const BARE_DANGEROUS_TAG_SPAN = /`<\/?(?:script|style|iframe)>`/gi;
+// exact form around the strip passes so those mentions stop being deleted.
+// Everything else keeps the strip behaviour: longer spans, attribute-bearing
+// tags and fenced blocks are still stripped — span detection is regex-based,
+// and the "script inside a fence-like span" test is deliberate.
+// The regex is anchored (and has no `g` flag) because it is tested against
+// one whole MARKDOWN_INLINE_CODE span, never searched inside a line.
+const BARE_DANGEROUS_TAG_SPAN = /^`<\/?(?:script|style|iframe)>`$/i;
 const TAG_SPAN_PLACEHOLDER = /\u0000MDX_TAG_SPAN_(\d+)\u0000/g;
 const FENCE_PLACEHOLDER = /\u0000MDX_STRIP_FENCE_(\d+)\u0000/g;
+
+// True only when pairing backticks left to right, one line at a time, is
+// what the markdown parser does for this block: no escaped or multi-backtick
+// run anywhere in it, and no line with an odd number of backticks (a code
+// span crossing lines leaves one behind). When this holds, the spans
+// MARKDOWN_INLINE_CODE finds on each line are the parser's code spans, so
+// masking them is safe. When it does not, nothing in the block is masked and
+// every dangerous tag in it is stripped: an escaped backtick, a ``` run or a
+// span opened on the previous line can all make the parser pair backticks
+// differently from the per-line regex, and a tag that only looks like a
+// mention must then not survive (hivecommons/docs#958 review).
+function backticksPairSimply(block: string): boolean {
+  if (/\\`|``/.test(block)) return false;
+  return block
+    .split("\n")
+    .every(
+      line => inlineCodeIsReliable(line) && line.split("`").length % 2 === 1
+    );
+}
 
 // Run `fn` on `content` with bare dangerous-tag code spans swapped for
 // placeholders, then restore them byte-for-byte.
@@ -177,13 +197,20 @@ function withBareTagMentionsPreserved(
       fences.push(fence);
       return `\u0000MDX_STRIP_FENCE_${fences.length - 1}\u0000`;
     })
-    .split("\n")
-    .map(line =>
-      inlineCodeIsReliable(line)
-        ? line.replace(BARE_DANGEROUS_TAG_SPAN, put)
-        : line
+    // Split into blank-line-separated blocks, keeping the separators captured
+    // so join("") restores the content byte-for-byte. Only spans in a block
+    // whose backticks pair simply are masked; in any other block the parser
+    // may pair the backticks differently from the regex, so a backtick-
+    // delimited tag there is real markup and must stay subject to the strips.
+    .split(/(\n[ \t\r]*\n)/)
+    .map(block =>
+      backticksPairSimply(block)
+        ? block.replace(MARKDOWN_INLINE_CODE, span =>
+            BARE_DANGEROUS_TAG_SPAN.test(span) ? put(span) : span
+          )
+        : block
     )
-    .join("\n")
+    .join("")
     .replace(FENCE_PLACEHOLDER, (_m, i) => fences[Number(i)]);
   return fn(masked).replace(TAG_SPAN_PLACEHOLDER, (_m, i) => spans[Number(i)]);
 }

@@ -6,7 +6,11 @@
  *   1. No <script> or <style> tags survive sanitization, except inline code
  *      spans that consist of exactly one bare, attribute-less tag
  *      (`` `<script>` ``) — those are documentation mentions the sanitizer
- *      deliberately preserves (hivecommons/docs#956).
+ *      deliberately preserves (hivecommons/docs#956). The exception is
+ *      parser-accurate: the output is parsed as markdown and only spans the
+ *      parser confirms as inline code are exempt, so a backtick-delimited
+ *      tag the parser does not pair as a code span still fails the harness
+ *      (hivecommons/docs#958 review).
  *   2. No inline event handlers (on*=) survive.
  *   3. The function always terminates within 100 ms per call.
  *   4. The output is always a string (no thrown errors).
@@ -16,6 +20,8 @@
  *
  * Exit 0 = all invariants held; Exit 1 = violation found.
  */
+
+import { fromMarkdown } from "mdast-util-from-markdown";
 
 import { sanitizeHtmlForMdx } from "../../src/lib/sanitizeHtml";
 
@@ -157,12 +163,60 @@ const HANDLER_RE = /\son\w+\s*=/i;
 // Inline code spans naming exactly one bare, attribute-less dangerous tag
 // (`` `<script>` ``, `` `</style>` ``, …) are the one deliberate exception:
 // the sanitizer preserves them as literal documentation mentions
-// (hivecommons/docs#956). Remove that exact form before checking the
-// invariants so anything else still fails the harness.
-const ALLOWED_MENTION = /`<\/?(?:script|style|iframe)>`/gi;
+// (hivecommons/docs#956). Exempting that form by regex alone cannot tell a
+// real code span from a backtick-delimited raw tag the markdown parser
+// pairs differently (escaped backticks, multi-backtick runs, spans crossing
+// lines), so the output is parsed and only parser-confirmed inlineCode
+// nodes of exactly that form are cut out before the invariants run
+// (hivecommons/docs#958 review).
+const BARE_MENTION_VALUE = /^<\/?(?:script|style|iframe)>$/i;
+
+interface NodeLike {
+  type: string;
+  value?: string;
+  position?: { start?: { offset?: number }; end?: { offset?: number } };
+  children?: NodeLike[];
+}
+
+// Collect the source ranges of inlineCode nodes whose value is exactly one
+// bare dangerous tag. Fenced code blocks are deliberately not exempt: the
+// sanitizer strips dangerous tags inside them, so anything left must fail.
+function collectMentionRanges(
+  node: NodeLike,
+  ranges: Array<[number, number]>
+): void {
+  if (node.type === "inlineCode") {
+    const start = node.position?.start?.offset;
+    const end = node.position?.end?.offset;
+    if (
+      start !== undefined &&
+      end !== undefined &&
+      BARE_MENTION_VALUE.test(node.value ?? "")
+    ) {
+      ranges.push([start, end]);
+    }
+    return;
+  }
+  for (const child of node.children ?? []) collectMentionRanges(child, ranges);
+}
 
 function checkInvariants(input: string, output: string): string | null {
-  const residual = output.replace(ALLOWED_MENTION, "");
+  let residual = output;
+  try {
+    const tree = fromMarkdown(output) as unknown as { children: NodeLike[] };
+    const ranges: Array<[number, number]> = [];
+    for (const child of tree.children) collectMentionRanges(child, ranges);
+    residual = "";
+    let at = 0;
+    for (const [start, end] of ranges.sort((a, b) => a[0] - b[0])) {
+      residual += output.slice(at, start);
+      at = Math.max(at, end);
+    }
+    residual += output.slice(at);
+  } catch {
+    // fromMarkdown is lenient and should not throw; if it ever does, keep
+    // the raw output with no exemptions rather than passing silently.
+  }
   if (SCRIPT_RE.test(residual))
     return `<script> tag survived sanitization\ninput: ${JSON.stringify(input.slice(0, 300))}`;
   if (STYLE_RE.test(residual))
