@@ -48,6 +48,7 @@ import { InstallPanel } from "@/components/skins/InstallPanel";
 import { VoteWidget } from "@/components/skins/VoteWidget";
 import { StudioEditor } from "@/components/skins/StudioEditor";
 import { SubmitFlow } from "@/components/skins/SubmitFlow";
+import { RemixTree } from "@/components/skins/RemixTree";
 import { detail, reviews, validSkinDoc } from "./fixtures";
 
 // A session promise that never settles, for the "still loading" branches.
@@ -390,6 +391,30 @@ describe("VoteWidget", () => {
     await waitFor(() => expect(session.fetchHubSession).toHaveBeenCalled());
     expect(screen.getByText(/Sign in at hive\.hivecommons\.dev/)).toBeTruthy();
     expect(screen.getByText(/3 votes so far/)).toBeTruthy();
+  });
+});
+
+describe("RemixTree", () => {
+  it("links pinned lineage ids to the skin's unversioned detail page", () => {
+    render(
+      <RemixTree
+        skin={{
+          ...detail,
+          remix: {
+            parent: "hive/cyberpunk@1.0.0",
+            children: ["someone/amp-remix@2.0.0"],
+          },
+        }}
+      />
+    );
+    expect(
+      screen.getByRole("link", { name: "hive/cyberpunk" }).getAttribute("href")
+    ).toBe("/skins/hive/cyberpunk");
+    expect(
+      screen
+        .getByRole("link", { name: "someone/amp-remix" })
+        .getAttribute("href")
+    ).toBe("/skins/someone/amp-remix");
   });
 });
 
