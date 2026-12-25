@@ -69,14 +69,16 @@ export function VoteWidget({
       <div>
         <h3 className="text-sm font-medium mb-2">Reviews</h3>
         <ul className="flex flex-col gap-2">
-          {reviews.map(review => (
+          {reviews.map((review, index) => (
             <li
-              key={`${review.login}-${review.created_at}`}
+              key={`${review.at}-${index}`}
               className="text-sm border-t border-line pt-2"
             >
               <span className="text-honey">{"★".repeat(review.stars)}</span>{" "}
-              <span className="text-ink-2">{review.login}</span>
-              {review.text && <p className="text-ink-2">{review.text}</p>}
+              {review.login && (
+                <span className="text-ink-2">{review.login}</span>
+              )}
+              {review.review && <p className="text-ink-2">{review.review}</p>}
             </li>
           ))}
         </ul>

@@ -83,12 +83,16 @@ export interface SkinDetail extends SkinSummary {
   };
 }
 
-/** A rating with an optional 280-character review. */
+/**
+ * A rating with an optional 280-character review, as the hub serves it
+ * (src/pkg/hub/skinmarket_store.go skinRating). The hub does not return the
+ * reviewer yet, so `login` is only shown when present.
+ */
 export interface SkinReview {
-  login: string;
+  login?: string;
   stars: number;
-  text?: string;
-  created_at: string;
+  review?: string;
+  at: string;
 }
 
 /** Creator profile served by the hub for /skins/u/[login]. */
