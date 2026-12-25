@@ -6,6 +6,12 @@
  * it can be unit-tested directly with Vitest without needing a JSX transform.
  */
 
+import { fromMarkdown } from "mdast-util-from-markdown";
+import { gfmFromMarkdown } from "mdast-util-gfm";
+import { gfm } from "micromark-extension-gfm";
+import { mdxFromMarkdown } from "mdast-util-mdx";
+import { mdxjs } from "micromark-extension-mdxjs";
+
 // Apply a regex removal repeatedly until the output is stable.
 // Prevents bypass of multi-character patterns via nested/interleaved input
 // (e.g. <scr<script>ipt> → after one pass → <script>; loop catches the remainder).
@@ -143,75 +149,186 @@ function inlineCodeIsReliable(line: string): boolean {
 // dangerous tag — `` `<script>` ``, `` `</style>` ``, `` `<iframe>` `` — are
 // documentation mentions of the tag, not markup: the angle-escaping pass at
 // the end of sanitizeHtmlForMdx already leaves reliable inline code spans
-// literal, so they render as text on the published page. Mask only that
-// exact form around the strip passes so those mentions stop being deleted.
-// Everything else keeps the strip behaviour: longer spans, attribute-bearing
-// tags and fenced blocks are still stripped — span detection is regex-based,
-// and the "script inside a fence-like span" test is deliberate.
-// The regex is anchored (and has no `g` flag) because it is tested against
-// one whole MARKDOWN_INLINE_CODE span, never searched inside a line.
-const BARE_DANGEROUS_TAG_SPAN = /^`<\/?(?:script|style|iframe)>`$/i;
+// literal, so they render as text on the published page. Mask exactly that
+// form — and only where the markdown parser actually pairs the backticks as
+// inline code — around the strip passes, so those mentions stop being
+// deleted. Everything else keeps the strip behaviour: longer spans,
+// attribute-bearing tags, fenced blocks and table rows whose cells shift the
+// span boundaries are still stripped (hivecommons/docs#956, #958).
+// The regex is anchored (and has no `g` flag) because it is tested against a
+// whole inlineCode node's value, never searched inside a line.
+const BARE_DANGEROUS_TAG_VALUE = /^<\/?(?:script|style|iframe)>$/i;
 const TAG_SPAN_PLACEHOLDER = /\u0000MDX_TAG_SPAN_(\d+)\u0000/g;
-const FENCE_PLACEHOLDER = /\u0000MDX_STRIP_FENCE_(\d+)\u0000/g;
 
-// True only when pairing backticks left to right, one line at a time, is
-// what the markdown parser does for this block: no escaped or multi-backtick
-// run anywhere in it, and no line with an odd number of backticks (a code
-// span crossing lines leaves one behind). When this holds, the spans
-// MARKDOWN_INLINE_CODE finds on each line are the parser's code spans, so
-// masking them is safe. When it does not, nothing in the block is masked and
-// every dangerous tag in it is stripped: an escaped backtick, a ``` run or a
-// span opened on the previous line can all make the parser pair backticks
-// differently from the per-line regex, and a tag that only looks like a
-// mention must then not survive (hivecommons/docs#958 review).
-function backticksPairSimply(block: string): boolean {
-  if (/\\`|``/.test(block)) return false;
-  return block
-    .split("\n")
-    .every(
-      line => inlineCodeIsReliable(line) && line.split("`").length % 2 === 1
-    );
+interface MdastNodeLike {
+  type: string;
+  value?: string;
+  position?: { start?: { offset?: number }; end?: { offset?: number } };
+  children?: MdastNodeLike[];
 }
 
-// Run `fn` on `content` with bare dangerous-tag code spans swapped for
-// placeholders, then restore them byte-for-byte.
-//
-// Fenced blocks are placeholder'd only to keep their lines out of the span
-// scan; they are restored before `fn` runs, so their contents stay subject
-// to the strip passes exactly as before. NUL is dropped from the input
-// first (sanitizeHtmlForMdx already stripped control characters, and a
-// forged `\u0000MDX_TAG_SPAN_n\u0000` must not be expanded at restore time).
+// Parse `block` with the same syntax the site compiles it with —
+// @mdx-js/mdx is remark-parse plus remark-mdx, and the site layers
+// remark-gfm on top — so "which backticks pair as inline code" is decided
+// exactly the way the published page decides it. No character-class regex
+// can substitute for that parse: the parser ignores backticks inside link
+// destinations and image titles, restarts pairing at every GFM table cell,
+// and MDX additionally consumes them inside `{...}` expressions and JSX
+// attribute values (hivecommons/docs#958 review). When the MDX parse itself
+// fails (an unclosed JSX tag in prose, an invalid expression), retry as
+// plain GFM: the angle-escaping pass at the end of sanitizeHtmlForMdx
+// escapes exactly those unclosed tags before the site sees the block, and
+// the escaped block pairs backticks the way the GFM parse does. A block
+// that fails both parses keeps the strip-everything behaviour.
+// The extension instances are built once and reused across parses — the same
+// way a unified processor reuses them across documents — because
+// constructing the MDX syntax extensions (acorn included) is far more
+// expensive than the parse itself.
+const SITE_FLAVOR = {
+  extensions: [mdxjs(), gfm()],
+  mdastExtensions: [mdxFromMarkdown(), gfmFromMarkdown()],
+};
+const GFM_FLAVOR = {
+  extensions: [gfm()],
+  mdastExtensions: [gfmFromMarkdown()],
+};
+function parseForMentionScan(block: string): MdastNodeLike | null {
+  for (const flavor of [SITE_FLAVOR, GFM_FLAVOR]) {
+    try {
+      return fromMarkdown(block, flavor) as unknown as MdastNodeLike;
+    } catch {
+      // The site-flavor parse fails on blocks with unclosed JSX or an
+      // invalid expression; retry as plain GFM, and if that fails too,
+      // leave the block unmasked (strip-everything).
+    }
+  }
+  return null;
+}
+
+// Walk the tree with an explicit stack: a deeply nested block can produce a
+// tree thousands of levels deep, and a recursive walk would overflow the
+// call stack where the parser itself did not.
+function collectBareTagMentionRanges(
+  tree: MdastNodeLike,
+  block: string,
+  blockOffset: number,
+  ranges: Array<[number, number]>
+): void {
+  const stack: MdastNodeLike[] = [tree];
+  while (stack.length > 0) {
+    const node = stack.pop() as MdastNodeLike;
+    if (node.type === "inlineCode") {
+      const start = node.position?.start?.offset;
+      const end = node.position?.end?.offset;
+      if (start === undefined || end === undefined) continue;
+      if (!BARE_DANGEROUS_TAG_VALUE.test(node.value ?? "")) continue;
+      // GFM splits table cells on `|` even inside backticks, so on such a
+      // row the span boundaries any line-based scan sees are not the ones
+      // the published table will use: keep those rows stripped (#956
+      // scopes preservation to reliable lines).
+      const lineStart = block.lastIndexOf("\n", start - 1) + 1;
+      const lineEnd = block.indexOf("\n", end);
+      if (
+        !inlineCodeIsReliable(
+          block.slice(lineStart, lineEnd === -1 ? block.length : lineEnd)
+        )
+      )
+        continue;
+      ranges.push([blockOffset + start, blockOffset + end]);
+      continue;
+    }
+    for (const child of node.children ?? []) stack.push(child);
+  }
+}
+
+// Source ranges into `doc` of the bare dangerous-tag mentions the site's
+// parser renders as inline code. Fenced regions are blanked out first (a
+// fence containing blank lines would otherwise be parsed as loose
+// paragraphs, and mentions inside fences are stripped by policy), and each
+// blank-line-separated block is parsed on its own so one unparseable block
+// cannot disable masking for the rest of the document. Offsets are stable:
+// blanking replaces characters with spaces and keeps newlines, so the
+// scanned text has the same length as `doc`. Exported for the fuzz harness,
+// so the sanitizer and the harness can never disagree about what counts as
+// a legitimately preserved mention.
+// Cheap pre-filter: a block can only contain a bare-tag mention if it holds
+// both a backtick and a dangerous-tag substring, so blocks without both
+// (the overwhelming majority on a real page) skip the parse entirely.
+const DANGEROUS_TAG_TEXT = /<\/?(?:script|style|iframe)>/i;
+// Deeply nested lists and blockquotes are quadratic in the markdown parser
+// (a 5000-marker block costs tens of seconds) and eventually overflow its
+// recursion, while a legitimate block never nests anywhere near this deep:
+// such blocks skip the parse and keep main's strip-everything behaviour.
+const MARKER_OR_QUOTE = /(?:[-*+]|\d{1,9}[.)])[ \t]|>(?=[ \t>]|$)/g;
+const MAX_MARKER_RUN_PER_LINE = 100;
+const MAX_LEADING_INDENT = 100;
+function blockIsNestingHazard(block: string): boolean {
+  return block
+    .split("\n")
+    .some(
+      line =>
+        (line.length >= MAX_LEADING_INDENT &&
+          line.slice(0, MAX_LEADING_INDENT).trim() === "") ||
+        (line.match(MARKER_OR_QUOTE) ?? []).length >= MAX_MARKER_RUN_PER_LINE
+    );
+}
+// Docs pages render per request (`force-dynamic`) from content that only
+// changes on deploy, and each sanitize call parses the document twice, so
+// remember the ranges per input text: the first request pays for the parse
+// and the rest reuse it. Bounded — past the cap the cache resets, keeping
+// memory tied to the largest pages only. The arrays are shared by reference
+// and must be treated as read-only.
+const MENTION_RANGES_CACHE_MAX = 128;
+const mentionRangesCache = new Map<string, Array<[number, number]>>();
+export function preservedBareTagMentionRanges(
+  doc: string
+): Array<[number, number]> {
+  const cached = mentionRangesCache.get(doc);
+  if (cached) return cached;
+  const scanDoc = doc.replace(MARKDOWN_FENCE, fence =>
+    fence.replace(/[^\n\r]/g, " ")
+  );
+  const ranges: Array<[number, number]> = [];
+  let offset = 0;
+  for (const part of scanDoc.split(/(\n[ \t\r]*\n)/)) {
+    const start = offset;
+    offset += part.length;
+    if (!part.trim()) continue; // separator or blanked fence interior
+    if (!part.includes("`")) continue;
+    if (!DANGEROUS_TAG_TEXT.test(part)) continue;
+    if (blockIsNestingHazard(part)) continue;
+    const tree = parseForMentionScan(part);
+    if (!tree) continue;
+    collectBareTagMentionRanges(tree, part, start, ranges);
+  }
+  ranges.sort((a, b) => a[0] - b[0]);
+  if (mentionRangesCache.size >= MENTION_RANGES_CACHE_MAX)
+    mentionRangesCache.clear();
+  mentionRangesCache.set(doc, ranges);
+  return ranges;
+}
+
+// Run `fn` on `content` with parser-confirmed bare dangerous-tag code spans
+// swapped for placeholders, then restore them byte-for-byte. NUL is dropped
+// from the input first (sanitizeHtmlForMdx already stripped control
+// characters, and a forged `\u0000MDX_TAG_SPAN_n\u0000` must not be expanded
+// at restore time).
 function withBareTagMentionsPreserved(
   content: string,
   fn: (masked: string) => string
 ): string {
+  const doc = content.replace(/\u0000/g, "");
   const spans: string[] = [];
-  const fences: string[] = [];
-  const put = (span: string) => {
-    spans.push(span);
-    return `\u0000MDX_TAG_SPAN_${spans.length - 1}\u0000`;
-  };
-  const masked = content
-    .replace(/\u0000/g, "")
-    .replace(MARKDOWN_FENCE, fence => {
-      fences.push(fence);
-      return `\u0000MDX_STRIP_FENCE_${fences.length - 1}\u0000`;
-    })
-    // Split into blank-line-separated blocks, keeping the separators captured
-    // so join("") restores the content byte-for-byte. Only spans in a block
-    // whose backticks pair simply are masked; in any other block the parser
-    // may pair the backticks differently from the regex, so a backtick-
-    // delimited tag there is real markup and must stay subject to the strips.
-    .split(/(\n[ \t\r]*\n)/)
-    .map(block =>
-      backticksPairSimply(block)
-        ? block.replace(MARKDOWN_INLINE_CODE, span =>
-            BARE_DANGEROUS_TAG_SPAN.test(span) ? put(span) : span
-          )
-        : block
-    )
-    .join("")
-    .replace(FENCE_PLACEHOLDER, (_m, i) => fences[Number(i)]);
+  let masked = "";
+  let at = 0;
+  for (const [start, end] of preservedBareTagMentionRanges(doc)) {
+    if (start < at) continue;
+    spans.push(doc.slice(start, end));
+    masked +=
+      doc.slice(at, start) + `\u0000MDX_TAG_SPAN_${spans.length - 1}\u0000`;
+    at = end;
+  }
+  masked += doc.slice(at);
   return fn(masked).replace(TAG_SPAN_PLACEHOLDER, (_m, i) => spans[Number(i)]);
 }
 

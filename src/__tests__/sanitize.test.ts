@@ -3,6 +3,7 @@ import {
   sanitizeHtmlForMdx,
   removeCommentPatterns,
   stripUntilStable,
+  preservedBareTagMentionRanges,
 } from "../lib/sanitizeHtml";
 
 /**
@@ -472,14 +473,20 @@ describe("sanitizeHtmlForMdx — bare dangerous-tag mentions in inline code", ()
     expect(result).not.toContain("<script>");
   });
 
-  it("still strips a mention in a paragraph that also has an escaped backtick", () => {
+  // A mention the markdown parser genuinely pairs as inline code is kept
+  // even when the block also contains backticks a line-based regex would
+  // miscount: the mask decision comes from a parse with the site's own
+  // MDX + GFM syntax, not from a per-line regex (hivecommons/docs#958
+  // review), and the parser ignores escaped backticks and pairs multi-
+  // backtick runs among themselves.
+  it("keeps a mention in a paragraph that also has an escaped backtick", () => {
     const result = sanitizeHtmlForMdx("no `<script>` and an escaped \\` tick");
-    expect(result).not.toContain("<script>");
+    expect(result).toContain("`<script>`");
   });
 
-  it("still strips a mention in a paragraph that also has a double backtick", () => {
+  it("keeps a mention in a paragraph that also has a double backtick", () => {
     const result = sanitizeHtmlForMdx("no `<script>` and a `` double `` tick");
-    expect(result).not.toContain("<script>");
+    expect(result).toContain("`<script>`");
   });
 
   it("still strips a mention wrapped in double backticks", () => {
@@ -495,6 +502,115 @@ describe("sanitizeHtmlForMdx — bare dangerous-tag mentions in inline code", ()
     );
     expect(result).toContain("no `<script>`,");
     expect(result).toContain("no `javascript:` URLs.");
+  });
+
+  it("keeps a mention in a block whose prose has unclosed JSX-like tags", () => {
+    // The MDX parse of this block fails (unclosed <github-login>/<slug>),
+    // so the mention scan falls back to a GFM parse — the same pairing the
+    // angle-escaping pass publishes once it escapes those tags. Real shape
+    // of the skins-agents list (hivecommons/docs#956).
+    const result = sanitizeHtmlForMdx(
+      "1. Set `metadata.id` to `<github-login>/<slug>`\n2. Never include scripts — no `<script>`, no `javascript:` URLs"
+    );
+    expect(result).toContain("`<github-login>/<slug>`");
+    expect(result).toContain("no `<script>`");
+  });
+
+  // Backtick pairing a per-line regex cannot see (hivecommons/docs#958
+  // review, second round): the parser ignores backticks inside link
+  // destinations, image titles and {...} expressions, so a regex that counts
+  // every backtick pairs the wrong spans and would mask a real tag.
+  it("still strips a tag shielded by a backtick in a link destination", () => {
+    const result = sanitizeHtmlForMdx(
+      "[l](/a`) `x`<script>`y` alert(1) `z`</script>`w` [l](/a`)"
+    );
+    expect(result).not.toMatch(/<script[\s>]/i);
+    expect(result).not.toContain("alert");
+  });
+
+  it("still strips a tag shielded by a backtick in an image title", () => {
+    const result = sanitizeHtmlForMdx('![l](/a "b`") `x`<iframe>`y` [l](/a`)');
+    expect(result).not.toMatch(/<iframe[\s>]/i);
+  });
+
+  it("still strips a tag shielded by a backtick inside an MDX expression", () => {
+    // The parser consumes the backtick inside {...} as JavaScript, so the
+    // remaining backticks pair differently from any left-to-right count.
+    const result = sanitizeHtmlForMdx("{ '`' } w` x `<script>` y `</script>`");
+    expect(result).not.toMatch(/<script[\s>]/i);
+  });
+
+  it("still strips a bare-tag mention in a fence containing blank lines", () => {
+    // A fence with blank lines inside must not be parsed as loose
+    // paragraphs: its contents stay subject to the strips.
+    const result = sanitizeHtmlForMdx("```\nfoo\n\n`<script>`\n\n```");
+    expect(result).not.toContain("<script>");
+  });
+
+  it("keeps a mention in a document whose other blocks have no backticks or tags", () => {
+    // Blocks without a backtick or without a dangerous-tag substring skip
+    // the parse entirely; only the block that can hold a mention is scanned.
+    const result = sanitizeHtmlForMdx(
+      "A plain introductory paragraph.\n\nUse `code spans` freely.\n\nBut never `<script>` tags."
+    );
+    expect(result).toContain("never `<script>` tags");
+  });
+
+  it("keeps a mention in a table whose header rows have no code spans", () => {
+    // Rows without any backtick still flow through the line-based
+    // code-protection gates; the mention row is scanned and preserved.
+    const result = sanitizeHtmlForMdx(
+      "| col | val |\n| --- | --- |\n| rule | no `<script>` |"
+    );
+    expect(result).toContain("| col | val |");
+    expect(result).toContain("no `<script>`");
+  });
+
+  it("still strips a mention in a pathologically nested block without hanging or crashing", () => {
+    // Thousands of list markers on one line are quadratic in the markdown
+    // parser and overflow its recursion: the block is a nesting hazard, so
+    // the scan skips it and the mention keeps main's strip behaviour.
+    const input = "- ".repeat(5000) + "no `<script>`";
+    let result = "";
+    expect(() => {
+      result = sanitizeHtmlForMdx(input);
+    }).not.toThrow();
+    expect(result).not.toContain("<script>");
+  });
+
+  it("still strips a mention in a block with pathological indentation", () => {
+    // A nesting hazard can also come from indent-growing multiline lists:
+    // any line indented a hundred columns or more skips the parse, so the
+    // mention in that block keeps main's strip behaviour.
+    const input =
+      "- shallow\n" + " ".repeat(120) + "- very deep, no `<script>` here";
+    let result = "";
+    expect(() => {
+      result = sanitizeHtmlForMdx(input);
+    }).not.toThrow();
+    expect(result).not.toContain("<script>");
+  });
+});
+
+describe("preservedBareTagMentionRanges", () => {
+  it("reports the ranges of parser-confirmed mentions", () => {
+    const doc = "no `<script>`, no `javascript:` URLs";
+    const ranges = preservedBareTagMentionRanges(doc);
+    expect(ranges).toHaveLength(1);
+    const [start, end] = ranges[0];
+    expect(doc.slice(start, end)).toBe("`<script>`");
+  });
+
+  it("evicts the range cache once it exceeds its cap", () => {
+    // The scan is memoized per input text; past the cap the cache resets
+    // and the next scan repopulates it, with identical results.
+    for (let i = 0; i < 130; i++) {
+      preservedBareTagMentionRanges(`variant ${i}: no \`<script>\``);
+    }
+    const ranges = preservedBareTagMentionRanges("still no `<script>`");
+    expect(ranges).toHaveLength(1);
+    const [start, end] = ranges[0];
+    expect("still no `<script>`".slice(start, end)).toBe("`<script>`");
   });
 });
 
