@@ -31,8 +31,12 @@ not docs deploys.
    ```
 
    The storefront treats any non-2xx answer, a network error or a body that is
-   not JSON as unavailable. The site does not log these failures, so the
-   hub's answer is the evidence.
+   not JSON as unavailable. Each failed server read writes one
+   `skins hub read failed` line to the Netlify function logs, with `route`
+   (`skins:listing`, `skins:detail`, `skins:reviews` or `skins:week`) and
+   either the HTTP `status` or the `error` class (`SyntaxError` for a body
+   that is not JSON; other names are network errors or timeouts). A 404 on a
+   detail or reviews read is not logged: there is no such skin.
 
 3. Decide which case you are in:
 
