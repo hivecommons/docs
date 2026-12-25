@@ -94,8 +94,8 @@ describe("runbooks/api-alerts.md matches the alerts and routes", () => {
     const workflows = readdirSync(join(repoRoot, ".github", "workflows"))
       .filter(file => file.endsWith(".yml"))
       .sort();
-    const callers = workflows.filter(
-      file => read(".github", "workflows", file).includes("api/healthz")
+    const callers = workflows.filter(file =>
+      read(".github", "workflows", file).includes("api/healthz")
     );
     expect(callers).toEqual(["build.yml", "deploy-production.yml"]);
   });

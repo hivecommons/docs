@@ -122,9 +122,9 @@ describe("runbooks/site-rollback.md matches the deploy", () => {
 
   it("names the NPS function shipped with the site and its secret", () => {
     expect(runbook).toContain("`netlify/functions/nps.mts`");
-    expect(
-      existsSync(join(repoRoot, "netlify", "functions", "nps.mts"))
-    ).toBe(true);
+    expect(existsSync(join(repoRoot, "netlify", "functions", "nps.mts"))).toBe(
+      true
+    );
     expect(netlifyToml).toContain('directory = "netlify/functions"');
     expect(runbook).toContain("`NPS_RELAY_HUB_SECRET_SHA256`");
     expect(relaySource).toContain("NPS_RELAY_HUB_SECRET_SHA256");

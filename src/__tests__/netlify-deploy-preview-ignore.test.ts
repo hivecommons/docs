@@ -65,6 +65,7 @@ describe("netlify.toml [context.deploy-preview] ignore", () => {
     "generated/update",
     "docs-rot-2026-10-24",
     "docs/runbook-postmortem-template",
+    "runbook-claims-gate-966",
   ])("skips the preview for bot branch %s", head => {
     expect(runIgnore(ignore!, { HEAD: head, BRANCH: head })).toBe(SKIP);
   });
