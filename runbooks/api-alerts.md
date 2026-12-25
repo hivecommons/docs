@@ -3,6 +3,19 @@
 Use this when one of the rules in `monitoring/docs-api-alerts.yml` fires. The
 metrics come from `/api/metrics` (`src/lib/metrics.ts`).
 
+A quiet alert does not mean the site is healthy. The counters move only when a
+request reaches an API route, and scraping `/api/metrics` does not run the
+health check. `DocsApiHealthzFailing` stays silent unless something requests
+`/api/healthz` repeatedly while it is failing, and nothing in this repository
+does so periodically (only the build and deploy smoke checks call it). On
+Netlify the counters are also per instance, so a scrape can miss the instance
+that answered 503. To check health, read the status code directly (200 is
+healthy, 503 is not):
+
+```sh
+curl -sSL -o /dev/null -w '%{http_code}\n' https://docs.hivecommons.dev/api/healthz
+```
+
 ## DocsApiHealthzFailing
 
 `/api/healthz` returns 503 when the docs content tree (`docsContentPath` in
