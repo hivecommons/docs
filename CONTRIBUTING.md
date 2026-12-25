@@ -9,6 +9,7 @@ Thank you for helping improve the Hive Commons documentation site
 - Site code, navigation, and layout changes belong in this repository.
 - Sign your commits with the DCO: `git commit -s`.
 - Operating the deployed site (for example rolling back a bad deploy): see [`runbooks/`](runbooks/README.md).
+- Changing a runbook, or the workflow, alert or function it describes? Extend its claims test in the same PR: see [Claims tests](runbooks/README.md#claims-tests).
 - Open an issue at https://github.com/hivecommons/docs/issues for anything unclear.
 
 ## Finding something to work on
