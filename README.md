@@ -73,7 +73,9 @@ npm install
 npm run dev        # http://localhost:3000
 ```
 
-The site is Next.js + Nextra, deployed on Netlify (site `hivecommons-docs`).
+The site is Next.js + Nextra, hosted on Netlify (site `hivecommons-docs`).
+Pushes to `main` are deployed to production by
+`.github/workflows/deploy-production.yml`, not by Netlify's own Git builds.
 Navigation is defined in `src/app/docs/page-map.ts`; project registry in
 `src/config/versions.ts`.
 
