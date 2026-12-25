@@ -270,6 +270,15 @@ describe("monitoring/docs-api-alerts.yml", () => {
     }
   });
 
+  it("warns on-call that a quiet healthz alert is not proof of health", () => {
+    const intro = readFileSync(
+      join(REPO_ROOT, "runbooks", "api-alerts.md"),
+      "utf8"
+    ).split("\n## ")[0];
+    expect(intro).toContain("stays silent unless something requests");
+    expect(intro).toContain("https://docs.hivecommons.dev/api/healthz");
+  });
+
   it("has no runbook section without a matching rule", () => {
     const runbooks = new Set(
       rules
