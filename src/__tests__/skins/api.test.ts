@@ -372,11 +372,11 @@ describe("hub reads", () => {
       data: [
         {
           stars: 5,
-          text: "The EQ bar is perfect.",
-          created_at: "2026-12-02T08:00:00Z",
+          review: "The EQ bar is perfect.",
+          at: "2026-12-02T08:00:00Z",
         },
-        { stars: 4, created_at: "2026-12-03T08:00:00Z" },
-        { stars: 3, created_at: "" },
+        { stars: 4, at: "2026-12-03T08:00:00Z" },
+        { stars: 3, at: "" },
       ],
     });
     expect(fetchMock.mock.calls[0][0]).toBe(

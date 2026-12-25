@@ -306,6 +306,7 @@ export async function getSkinDetail(
 
 /** One review as the reviews route serves it (skinmarket.go skinRating). */
 interface HubReview {
+  login?: string;
   stars: number;
   review?: string;
   at?: string;
@@ -313,7 +314,7 @@ interface HubReview {
 
 /**
  * Ratings and 280-character reviews for one skin. The hub serves them
- * anonymously — stars, text and time, no login — oldest first.
+ * without a reviewer — stars, text and time — oldest first.
  */
 export async function getSkinReviews(
   owner: string,
@@ -329,9 +330,10 @@ export async function getSkinReviews(
   return {
     ok: true,
     data: (result.data.reviews ?? []).map(review => ({
+      login: review.login,
       stars: review.stars,
-      text: review.review || undefined,
-      created_at: review.at ?? "",
+      review: review.review || undefined,
+      at: review.at ?? "",
     })),
   };
 }

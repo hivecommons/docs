@@ -90,14 +90,15 @@ export interface SkinDetail extends SkinSummary {
 }
 
 /**
- * A rating with an optional 280-character review. The hub serves reviews
- * anonymously (skinmarket.go skinRating): stars, text and time only, no
- * login, so the storefront renders them without a name.
+ * A rating with an optional 280-character review, as the hub serves it
+ * (src/pkg/hub/skinmarket_store.go skinRating). The hub does not return the
+ * reviewer yet, so `login` is only shown when present.
  */
 export interface SkinReview {
+  login?: string;
   stars: number;
-  text?: string;
-  created_at: string;
+  review?: string;
+  at: string;
 }
 
 /**
@@ -134,10 +135,12 @@ export interface LeaderboardEntry {
 
 /** Hub session state for the storefront's mutation bar (RFC §10). */
 export interface HubSession {
-  login: string | null;
-  csrf_token: string;
-  /** Skin id -> my vote (1 up, -1 down). */
-  votes: Record<string, 1 | -1>;
+  /** Signed-in hub login (the hub answers 401 — a null session — otherwise). */
+  user: string;
+  /** Token mutations present in the X-Hive-CSRF header. */
+  csrf: string;
+  /** Skin id -> my vote (the hub records upvotes only). */
+  votes: Record<string, 1>;
   /** Skin id -> my star rating. */
   ratings: Record<string, number>;
 }
