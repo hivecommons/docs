@@ -7,7 +7,8 @@ import {
   reportSkin,
   voteSkin,
 } from "@/lib/skins/session";
-import { validSkinDoc } from "./fixtures";
+import type { HubSession } from "@/lib/skins/types";
+import { hubGolden, validSkinDoc } from "./fixtures";
 
 let fetchMock: ReturnType<typeof vi.fn>;
 const originalFetch = globalThis.fetch;
@@ -140,5 +141,74 @@ describe("publishSkin", () => {
       ok: false,
       error: "the hub could not be reached",
     });
+  });
+});
+
+// The session the hive's real handler served and the writes it accepted
+// (hivecommons/docs#954).
+describe("the vendored hub goldens", () => {
+  interface Recorded {
+    name: string;
+    method: string;
+    path: string;
+    headers: Record<string, string>;
+    body?: Record<string, unknown>;
+    status: number;
+    response: unknown;
+  }
+  const { requests } = hubGolden<{ requests: Recorded[] }>("requests");
+  const session = hubGolden<HubSession>("session");
+
+  it("reads the session the storefront renders", async () => {
+    fetchMock.mockResolvedValue(ok(session));
+    // Assert the fields the UI reads (VoteWidget.tsx `next.votes[id]` /
+    // `next.ratings[id]`, SubmitFlow.tsx `session?.user`) rather than the
+    // golden itself: a hub-side rename of user, votes or ratings must fail
+    // here when the golden pin moves (hivecommons/docs#954).
+    await expect(fetchHubSession()).resolves.toMatchObject({
+      user: "alice",
+      votes: { "clubanderson/honey-amp": 1 },
+      ratings: { "clubanderson/honey-amp": 5 },
+    });
+  });
+
+  const id = "clubanderson/honey-amp";
+  const writes: Record<string, (rq: Recorded) => Promise<unknown>> = {
+    publish: rq => publishSkin(rq.body!, session.csrf),
+    rate: rq =>
+      rateSkin(
+        id,
+        rq.body!.stars as number,
+        rq.body!.review as string,
+        session.csrf
+      ),
+    vote: () => voteSkin(id, true, session.csrf),
+    unvote: () => voteSkin(id, false, session.csrf),
+    report: rq => reportSkin(id, rq.body!.reason as string, session.csrf),
+  };
+
+  it("covers every recorded write", () => {
+    expect(requests.map(rq => rq.name).sort()).toEqual(
+      Object.keys(writes).sort()
+    );
+  });
+
+  it.each(requests)("sends the $name request the hub accepts", async rq => {
+    fetchMock.mockResolvedValue({
+      ok: rq.status < 300,
+      status: rq.status,
+      json: async () => rq.response,
+    });
+    await expect(writes[rq.name](rq)).resolves.toEqual(
+      rq.name === "publish" ? { ok: true } : true
+    );
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe(`https://hive.hivecommons.dev${rq.path}`);
+    expect(init.method).toBe(rq.method);
+    expect(init.headers).toEqual(rq.headers);
+    // The recorded report also names a version, which the hub treats as
+    // optional and the storefront does not send.
+    const body = rq.name === "report" ? { reason: rq.body!.reason } : rq.body;
+    expect(init.body ? JSON.parse(init.body) : undefined).toEqual(body);
   });
 });
