@@ -376,41 +376,48 @@ describe("sanitizeHtmlForMdx — code spans keep <placeholder> literal", () => {
 // ═══════════════════════════════════════════════════════════════════════
 
 describe("sanitizeHtmlForMdx — bare dangerous-tag mentions in inline code", () => {
+  // Preserved mentions are restored as an inert entity-encoded <code>
+  // element, never as the raw backtick span: later stages (escapeStrayBraces
+  // re-pairs backticks after sanitization; the escaped-shape parse can pair
+  // a shape the published text no longer has) could otherwise hand the raw
+  // tag to the compiler outside any code span (hivecommons/docs#958 review).
   it("keeps a `<script>` mention as literal inline code", () => {
     const result = sanitizeHtmlForMdx(
       "Skins must ship no `<script>`, no `javascript:` URLs."
     );
-    expect(result).toContain("no `<script>`, no `javascript:` URLs.");
+    expect(result).toContain(
+      "no <code>&lt;script&gt;</code>, no `javascript:` URLs."
+    );
   });
 
   it("keeps `<style>` and `<iframe>` mentions", () => {
     const result = sanitizeHtmlForMdx(
       "The page allows no `<style>` block and no `<iframe>` embed."
     );
-    expect(result).toContain("no `<style>` block");
-    expect(result).toContain("no `<iframe>` embed");
+    expect(result).toContain("no <code>&lt;style&gt;</code> block");
+    expect(result).toContain("no <code>&lt;iframe&gt;</code> embed");
   });
 
   it("keeps closing-tag mentions", () => {
     const result = sanitizeHtmlForMdx(
       "Remember to close with `</script>` in raw HTML."
     );
-    expect(result).toContain("`</script>`");
+    expect(result).toContain("<code>&lt;/script&gt;</code>");
   });
 
   it("keeps the mention next to a real script tag that is still stripped", () => {
     const result = sanitizeHtmlForMdx(
       "no `<script>` allowed<script>alert(1)</script>"
     );
-    expect(result).toContain("`<script>`");
+    expect(result).toContain("<code>&lt;script&gt;</code>");
     expect(result).not.toContain("alert");
-    // Outside the preserved mention, no script tag may survive.
-    expect(result.replace(/`<\/?script>`/gi, "")).not.toMatch(/<script[\s>]/i);
+    // No raw script tag may survive anywhere, not even the preserved mention.
+    expect(result).not.toMatch(/<script[\s>]/i);
   });
 
   it("keeps the mention in a table row whose code spans have no pipe", () => {
     const result = sanitizeHtmlForMdx("| rule | no `<script>` |");
-    expect(result).toContain("no `<script>`");
+    expect(result).toContain("no <code>&lt;script&gt;</code>");
   });
 
   it("still strips the mention on a table row whose spans contain a pipe", () => {
@@ -481,12 +488,12 @@ describe("sanitizeHtmlForMdx — bare dangerous-tag mentions in inline code", ()
   // backtick runs among themselves.
   it("keeps a mention in a paragraph that also has an escaped backtick", () => {
     const result = sanitizeHtmlForMdx("no `<script>` and an escaped \\` tick");
-    expect(result).toContain("`<script>`");
+    expect(result).toContain("<code>&lt;script&gt;</code>");
   });
 
   it("keeps a mention in a paragraph that also has a double backtick", () => {
     const result = sanitizeHtmlForMdx("no `<script>` and a `` double `` tick");
-    expect(result).toContain("`<script>`");
+    expect(result).toContain("<code>&lt;script&gt;</code>");
   });
 
   it("still strips a mention wrapped in double backticks", () => {
@@ -500,7 +507,7 @@ describe("sanitizeHtmlForMdx — bare dangerous-tag mentions in inline code", ()
     const result = sanitizeHtmlForMdx(
       "Skins must ship no `<script>`,\nno `javascript:` URLs."
     );
-    expect(result).toContain("no `<script>`,");
+    expect(result).toContain("no <code>&lt;script&gt;</code>,");
     expect(result).toContain("no `javascript:` URLs.");
   });
 
@@ -515,7 +522,7 @@ describe("sanitizeHtmlForMdx — bare dangerous-tag mentions in inline code", ()
       "1. Set `metadata.id` to `<github-login>/<slug>`\n2. Never include scripts — no `<script>`, no `javascript:` URLs"
     );
     expect(result).toContain("`<github-login>/<slug>`");
-    expect(result).toContain("no `<script>`");
+    expect(result).toContain("no <code>&lt;script&gt;</code>");
   });
 
   // Backtick pairing a per-line regex cannot see (hivecommons/docs#958
@@ -586,7 +593,7 @@ describe("sanitizeHtmlForMdx — bare dangerous-tag mentions in inline code", ()
     const result = sanitizeHtmlForMdx(
       "A plain introductory paragraph.\n\nUse `code spans` freely.\n\nBut never `<script>` tags."
     );
-    expect(result).toContain("never `<script>` tags");
+    expect(result).toContain("never <code>&lt;script&gt;</code> tags");
   });
 
   it("keeps a mention in a table whose header rows have no code spans", () => {
@@ -596,7 +603,7 @@ describe("sanitizeHtmlForMdx — bare dangerous-tag mentions in inline code", ()
       "| col | val |\n| --- | --- |\n| rule | no `<script>` |"
     );
     expect(result).toContain("| col | val |");
-    expect(result).toContain("no `<script>`");
+    expect(result).toContain("no <code>&lt;script&gt;</code>");
   });
 
   it("still strips a mention in a pathologically nested block without hanging or crashing", () => {
@@ -631,8 +638,32 @@ describe("sanitizeHtmlForMdx — bare dangerous-tag mentions in inline code", ()
     const result = sanitizeHtmlForMdx(
       "x \u0000MDX_TAG_SPAN_0\u0000 y no `<script>`"
     );
-    expect(result).toContain("no `<script>`");
+    expect(result).toContain("no <code>&lt;script&gt;</code>");
     expect(result).toContain("MDX_TAG_SPAN_0");
+  });
+
+  // hivecommons/docs#958 review, fourth round: the mask's parse and the
+  // compiler can disagree about backtick pairing even when the parse is
+  // right, because later stages re-pair — escapeStrayBraces protects code
+  // spans with its own newline-crossing regex after sanitization, and the
+  // escaped-shape retry pairs a link destination the published text no
+  // longer has. Both shapes below reached the compiler as a live <script>
+  // element when the mask restored the raw backtick form; the restore is
+  // now an entity-encoded <code> element, so no pairing can publish a tag.
+  it("keeps the mention inert when the escaped shape pairs a destination backtick", () => {
+    const result = sanitizeHtmlForMdx(
+      "[x](/u`)\n[a]<b>`)\n`<script>` alert(1) `</script>`"
+    );
+    expect(result).toContain("<code>&lt;script&gt;</code>");
+    expect(result).not.toMatch(/<\/?(?:script|style|iframe)[\s>]/i);
+  });
+
+  it("keeps the mention inert when escapeStrayBraces frees an expression backtick", () => {
+    const result = sanitizeHtmlForMdx(
+      "x { /* ` */ 1 }\n`<script>` y `</script>`"
+    );
+    expect(result).toContain("<code>&lt;script&gt;</code>");
+    expect(result).not.toMatch(/<\/?(?:script|style|iframe)[\s>]/i);
   });
 });
 

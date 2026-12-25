@@ -143,14 +143,15 @@ function inlineCodeIsReliable(line: string): boolean {
 
 // Inline code spans that consist of exactly one bare, attribute-less
 // dangerous tag — `` `<script>` ``, `` `</style>` ``, `` `<iframe>` `` — are
-// documentation mentions of the tag, not markup: the angle-escaping pass at
-// the end of sanitizeHtmlForMdx already leaves reliable inline code spans
-// literal, so they render as text on the published page. Mask exactly that
-// form — and only where the markdown parser actually pairs the backticks as
-// inline code — around the strip passes, so those mentions stop being
-// deleted. Everything else keeps the strip behaviour: longer spans,
-// attribute-bearing tags, fenced blocks and table rows whose cells shift the
-// span boundaries are still stripped (hivecommons/docs#956, #958).
+// documentation mentions of the tag, not markup: they render as text on the
+// published page. Mask exactly that form — and only where the markdown
+// parser actually pairs the backticks as inline code — around the strip
+// passes, so those mentions stop being deleted; they are restored as an
+// inert entity-encoded `<code>` element (see inertBareTagMention), so no
+// later backtick re-pairing can publish them as a live element. Everything
+// else keeps the strip behaviour: longer spans, attribute-bearing tags,
+// fenced blocks and table rows whose cells shift the span boundaries are
+// still stripped (hivecommons/docs#956, #958).
 // The regex is anchored (and has no `g` flag) because it is tested against a
 // whole inlineCode node's value, never searched inside a line.
 const BARE_DANGEROUS_TAG_VALUE = /^<\/?(?:script|style|iframe)>$/i;
@@ -346,9 +347,34 @@ export function preservedBareTagMentionRanges(
   return ranges;
 }
 
+// The form a preserved mention is restored as: a `<code>` element whose text
+// is the entity-encoded tag — never the original backtick span. The mask's
+// parse decides backtick pairing on the text it sees, but the compiler sees
+// the text later stages produce, and those can re-pair: escapeStrayBraces
+// (page.tsx) protects code spans with its own newline-crossing regex after
+// sanitization, and the escaped-shape retry pairs the shape the angle-escape
+// will publish, not the shape a surviving link destination or expression
+// keeps. A byte-for-byte restore could therefore hand a raw `<script>` to
+// the compiler outside any code span (#958 review). Restoring with no
+// backticks and no raw angle brackets makes every later pairing divergence
+// able to affect appearance only: whatever pairs around it, an entity can
+// only ever render as literal text. `<code>` is what a markdown code span
+// compiles to anyway, and the angle-escaping pass leaves it (it is in
+// MDX_SAFE_TEXT_TAGS), so the mention keeps its code-span styling.
+// The span is `` ` + `` a value BARE_DANGEROUS_TAG_VALUE anchored-matches +
+// `` ` ``, so stripping backticks yields exactly the tag and the value's
+// anchored charset (`</?:script|style|iframe>`, any case) contains no `&`
+// that would need double-encoding.
+function inertBareTagMention(span: string): string {
+  return `<code>${span
+    .replace(/`/g, "")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")}</code>`;
+}
+
 // Run `fn` on `content` with parser-confirmed bare dangerous-tag code spans
-// swapped for NUL-delimited placeholders (withNulPlaceholders), then
-// restore them byte-for-byte.
+// swapped for NUL-delimited placeholders (withNulPlaceholders), then restore
+// them as inert entity-encoded `<code>` elements (inertBareTagMention).
 function withBareTagMentionsPreserved(
   content: string,
   fn: (masked: string) => string
@@ -361,7 +387,9 @@ function withBareTagMentionsPreserved(
       let at = 0;
       for (const [start, end] of preservedBareTagMentionRanges(doc)) {
         if (start < at) continue;
-        masked += doc.slice(at, start) + put(doc.slice(start, end));
+        masked +=
+          doc.slice(at, start) +
+          put(inertBareTagMention(doc.slice(start, end)));
         at = end;
       }
       return masked + doc.slice(at);
