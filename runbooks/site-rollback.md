@@ -1,13 +1,20 @@
 # Docs site rollback
 
 Use this when a production deploy of the docs site serves broken pages, wrong
-or missing synced content, or broken navigation. The site is built by Netlify
-(`netlify.toml`) from `main`; every deploy is kept and can be re-published.
+or missing synced content, or broken navigation. The site is hosted on Netlify,
+and production is deployed from `main` by the **Deploy production** GitHub
+Actions workflow (`.github/workflows/deploy-production.yml`): it builds with
+`netlify.toml`, then uploads the result to Netlify. Every deploy is kept and can
+be re-published.
 
 ## 1. Triage (5 minutes)
 
 1. Confirm the symptom on the live site, not only on a deploy preview.
-2. Find the first bad deploy in the Netlify deploy list and the commit it built.
+2. Find the first bad deploy in the Netlify deploy list. A workflow deploy is
+   titled `GitHub Actions <short SHA>`, naming the commit it built. The build log
+   is not in Netlify: open that commit's **Deploy production** run under the
+   repository's Actions tab. A red run does not mean nothing was published: the
+   smoke check runs after the deploy.
 3. Decide whether the cause is site code in this repo or content synced at
    build time from a project repo (hive, hotshot, pluk, rationguard,
    promptargs, dibs, Crux, Spektacular). Every sync step in `prebuild` runs
@@ -15,7 +22,7 @@ or missing synced content, or broken navigation. The site is built by Netlify
    `netlify.toml`, so on Netlify a failed sync (an unreachable project repo)
    **does not fail the deploy**: the build keeps the committed copies and the
    deploy goes green with that content. When the symptom is stale or missing
-   synced content, search the deploy log for
+   synced content, search the run's **Build with Netlify** step log for
    `DOCS_SYNC_OPTIONAL=1 so using committed content`, which names the sync
    script that failed. CI's build (`.github/workflows/build.yml`) does not set
    the flag, so there a failed sync fails the build. Only the
@@ -32,9 +39,12 @@ or missing synced content, or broken navigation. The site is built by Netlify
 1. In Netlify, open the site's Deploys list and select the last deploy that
    rendered correctly.
 2. Choose **Publish deploy**. This switches production to that build without
-   a rebuild and also pauses auto-publishing, so a new push to `main` will not
-   overwrite the rollback.
-3. Verify the live site: the home page, `/docs/hive/overview/introduction`,
+   a rebuild.
+3. From the Deploys list, select **Lock to stop auto publishing**. Publishing an
+   older deploy is not enough on its own: the next push to `main` can replace
+   it. While the lock is on, the workflow cannot publish, whatever its run
+   reports.
+4. Verify the live site: the home page, `/docs/hive/overview/introduction`,
    a page from each synced project, and a 404 URL (the branded
    `public/404.html` should render).
 
@@ -44,14 +54,21 @@ or missing synced content, or broken navigation. The site is built by Netlify
    (DCO-signed: `git commit -s`).
 2. Run the local gates from `CONTRIBUTING.md` (`npm run build`,
    `npm run check-links`, `npx vitest run --coverage`).
-3. After the PR merges and the new deploy is verified on its deploy preview,
-   choose **Start auto publishing** in Netlify to resume normal deploys.
+3. After the PR merges, select **Unlock to start auto publishing** in Netlify,
+   then run the deploy for `main`, because the run started by the merge could not
+   publish while locked:
+
+   ```sh
+   gh workflow run deploy-production.yml -R hivecommons/docs --ref main
+   ```
+
+4. Repeat the checks in step 4 of section 2 once the run finishes.
 
 ## 4. If bad content came from a project repo
 
-Fix it in the source repo (content is synced from there), then trigger a
-rebuild of this site. Do not hand-edit synced content under `docs/`; the next
-sync overwrites it.
+Fix it in the source repo (content is synced from there), then redeploy this
+site with the `gh workflow run` command in section 3. Do not hand-edit synced
+content under `docs/`; the next sync overwrites it.
 
 ## 5. NPS relay function
 
