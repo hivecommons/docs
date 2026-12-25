@@ -18,6 +18,9 @@ Official documentation site for [Hive Commons](https://hivecommons.dev), served 
 - **[dibs](https://github.com/hivecommons/dibs)** — claim ideas so contributors get credit when agents implement them
 - **[Spektacular (Spek)](https://github.com/hivecommons/spektacular)** — spec-driven development for AI coding agents (canonical site: [spektacular.dev](https://spektacular.dev))
 - **[Quorum](https://github.com/hivecommons/quorum)** — lets AI agents join Teams, Meet, Zoom and Discord meetings as a participant (covered in the [Hive meetings](https://docs.hivecommons.dev/docs/hive/meetings) guide)
+- **[Buzzsaw](https://github.com/hivecommons/buzzsaw)**: measures what your CI costs, shows where the minutes go and sizes runners and the merge queue (released; GitHub Actions first)
+- **[forager](https://github.com/hivecommons/forager)**: Linux desktop app for Hive contributors (not yet released; build from source or install a test bundle)
+- **[Quorum Companion](https://github.com/hivecommons/quorum-companion)**: desktop app that lets Hive's meeting assistant listen to a call through your own meeting app (macOS v1 prototype; experimental Windows and Linux builds)
 
 ## How content is sourced
 
