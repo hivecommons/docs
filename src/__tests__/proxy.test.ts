@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
 import { NextRequest, NextResponse } from "next/server";
 
 vi.mock("next-intl/middleware", () => ({
@@ -131,7 +132,37 @@ describe("proxy", () => {
       "/((?!docs|api|_next|_vercel|code|.*\\..*).*)",
       "/",
       "/docs/:path*",
+      "/skins/:owner/:slug/v/:version",
+      "/:locale/skins/:owner/:slug/v/:version",
     ]);
+  });
+
+  it("matches pinned skin version paths but not files under public/skins (#938)", () => {
+    const matches = (url: string) =>
+      unstable_doesMiddlewareMatch({ config, nextConfig: {}, url });
+
+    for (const pathname of [
+      "/skins/owner/slug/v/1.0.0",
+      "/skins/owner/slug/v/1.0.0-rc.1+build.5",
+      "/en/skins/owner/slug/v/1.0.0",
+      "/zh-TW/skins/owner/slug/v/1.0.0",
+    ]) {
+      expect(matches(pathname), pathname).toBe(true);
+    }
+    for (const pathname of ["/skins/widgets/cost.svg", "/favicon.ico"]) {
+      expect(matches(pathname), pathname).toBe(false);
+    }
+  });
+
+  it("rewrites pinned skin version paths to the default locale with the nonce policy (#938)", () => {
+    const response = proxy(request("/skins/owner/slug/v/1.0.0"));
+
+    expect(response.headers.get("x-middleware-rewrite")).toBe(
+      "https://docs.hivecommons.dev/en/skins/owner/slug/v/1.0.0"
+    );
+    expect(response.headers.get("content-security-policy")).toContain(
+      "'nonce-"
+    );
   });
 });
 
