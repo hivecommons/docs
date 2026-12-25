@@ -47,3 +47,7 @@ deno.lock
 # git worktrees — prevent accidental commits that create broken gitlinks
 *-worktree
 *-worktree/npm-audit.json
+
+# Stryker mutation testing
+/reports/mutation/
+.stryker-tmp/
