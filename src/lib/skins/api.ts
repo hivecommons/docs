@@ -7,6 +7,7 @@
 // notice rather than a 500. ISR revalidation keeps the last good page for
 // 60 seconds, per the storefront spec.
 
+import { logger } from "../logger";
 import { hubOrigin } from "./hub";
 import type {
   CreatorProfile,
@@ -52,16 +53,39 @@ export function buildListingQuery(query: ListingQuery): string {
   return text ? `?${text}` : "";
 }
 
-async function hubFetchJson<T>(path: string): Promise<HubResult<T>> {
+/** Fixed read names for logs: paths carry owner and slug, which are unbounded. */
+type HubRead = "listing" | "detail" | "reviews" | "week";
+
+const HUB_READ_FAILED_MESSAGE = "skins hub read failed";
+
+async function hubFetchJson<T>(
+  read: HubRead,
+  path: string
+): Promise<HubResult<T>> {
+  const route = `skins:${read}`;
   try {
     const response = await fetch(`${hubOrigin()}${path}`, {
       next: { revalidate: SKINS_REVALIDATE_SECONDS },
     });
     if (!response.ok) {
+      // On a per-skin read a 404 only means there is no such skin.
+      const missingSkin =
+        response.status === 404 && (read === "detail" || read === "reviews");
+      if (!missingSkin) {
+        logger.error(HUB_READ_FAILED_MESSAGE, {
+          route,
+          status: response.status,
+        });
+      }
       return { ok: false, reason: "unavailable" };
     }
     return { ok: true, data: (await response.json()) as T };
-  } catch {
+  } catch (error) {
+    // The class name only: a JSON parse message quotes the response body.
+    logger.error(HUB_READ_FAILED_MESSAGE, {
+      route,
+      error: error instanceof Error ? error.name : typeof error,
+    });
     return { ok: false, reason: "unavailable" };
   }
 }
@@ -222,6 +246,7 @@ export async function listSkins(
   query: ListingQuery
 ): Promise<HubResult<ListingPage>> {
   const result = await hubFetchJson<HubListing>(
+    "listing",
     `/api/marketplace/skins${buildListingQuery(query)}`
   );
   if (!result.ok) {
@@ -258,6 +283,7 @@ export async function getSkinDetail(
   slug: string
 ): Promise<HubResult<SkinDetail>> {
   const result = await hubFetchJson<HubDetail>(
+    "detail",
     `/api/marketplace/skins/${encodeURIComponent(owner)}/${encodeURIComponent(slug)}`
   );
   if (!result.ok) {
@@ -322,6 +348,7 @@ export async function getSkinReviews(
 ): Promise<HubResult<SkinReview[]>> {
   // The hub wraps the array: {"reviews": [...]}.
   const result = await hubFetchJson<{ reviews?: HubReview[] }>(
+    "reviews",
     `/api/marketplace/skins/${encodeURIComponent(owner)}/${encodeURIComponent(slug)}/reviews`
   );
   if (!result.ok) {
@@ -364,6 +391,7 @@ async function fetchListingPages(
   let pages = 1;
   for (let page = 1; page <= Math.min(pages, limit); page += 1) {
     const result = await hubFetchJson<HubListing>(
+      "listing",
       `/api/marketplace/skins?${sortParam}page=${page}`
     );
     if (!result.ok) {
@@ -406,7 +434,7 @@ export async function getCreatorProfile(
 ): Promise<HubResult<CreatorProfile>> {
   const [pages, week] = await Promise.all([
     fetchListingPages(DERIVED_READ_MAX_PAGES),
-    hubFetchJson<HubWeek>("/api/skins/week"),
+    hubFetchJson<HubWeek>("week", "/api/skins/week"),
   ]);
   if (!pages) {
     return { ok: false, reason: "unavailable" };
