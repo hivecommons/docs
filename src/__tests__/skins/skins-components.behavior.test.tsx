@@ -229,6 +229,29 @@ describe("VoteWidget", () => {
     expect(screen.getByText(/12 votes so far/)).toBeTruthy();
   });
 
+  it("shows review text from the hub's review shape with unique keys", () => {
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      render(
+        <VoteWidget
+          id="a/b"
+          votes={0}
+          reviews={[
+            ...reviews,
+            // Same timestamp as the previous entry: keys must still differ.
+            { login: "greg", stars: 3, review: "Solid.", at: reviews[1].at },
+          ]}
+        />
+      );
+      expect(screen.getByText("The EQ bar is perfect.")).toBeTruthy();
+      expect(screen.getByText("Solid.")).toBeTruthy();
+      expect(screen.getByText("greg")).toBeTruthy();
+      expect(errors).not.toHaveBeenCalled();
+    } finally {
+      errors.mockRestore();
+    }
+  });
+
   it("votes, retracts, rates and reports with the session", async () => {
     session.fetchHubSession.mockResolvedValue({
       user: "greg",

@@ -66,14 +66,14 @@ export const detail: SkinDetail = {
   },
 };
 
+// The shape the hub's reviews route returns: no reviewer login.
 export const reviews: SkinReview[] = [
   {
-    login: "greg",
     stars: 5,
-    text: "The EQ bar is perfect.",
-    created_at: "2026-12-02T08:00:00Z",
+    review: "The EQ bar is perfect.",
+    at: "2026-12-02T08:00:00Z",
   },
-  { login: "cyril", stars: 4, created_at: "2026-12-03T08:00:00Z" },
+  { stars: 4, at: "2026-12-03T08:00:00Z" },
 ];
 
 export const profile: CreatorProfile = {
