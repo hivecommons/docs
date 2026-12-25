@@ -84,6 +84,8 @@ describe("compareVersions", () => {
     expect(compareVersions("not-semver", "1.2.0")).toBe(0);
     // A leading zero is not a semver number.
     expect(compareVersions("1.02.0", "1.2.0")).toBe(0);
+    expect(compareVersions("1.03.0", "1.2.0")).toBe(0);
+    expect(compareVersions("1.3.0+build.1", "1.2.0")).toBeGreaterThan(0);
   });
 });
 
@@ -335,6 +337,44 @@ describe("hub reads", () => {
         remix: { parent: undefined, children: [] },
       },
     });
+  });
+
+  it("badges an entry with its most stable channel, not the first listed", async () => {
+    fetchMock.mockResolvedValue(
+      respond({
+        ...hubListing,
+        skins: [{ ...hubEntry, channels: ["edge", "stable"] }],
+      })
+    );
+    const result = await listSkins({});
+    expect(result.ok && result.data.items[0].channel).toBe("stable");
+  });
+
+  it("orders a skin's channels most stable first across versions", async () => {
+    fetchMock.mockResolvedValue(
+      respond({
+        versions: [
+          { ...hubEntry, version: "1.3.0", channels: ["edge"] },
+          { ...hubEntry, channels: ["stable"] },
+        ],
+      })
+    );
+    const result = await getSkinDetail("clubanderson", "honey-amp");
+    expect(result.ok && result.data.channels).toEqual(["stable", "edge"]);
+  });
+
+  it("drops an empty remixOf and an empty review text", async () => {
+    fetchMock.mockResolvedValueOnce(
+      respond({ versions: [hubEntry], remixOf: "" })
+    );
+    const skin = await getSkinDetail("clubanderson", "honey-amp");
+    expect(skin.ok && skin.data.remix.parent).toBeUndefined();
+
+    fetchMock.mockResolvedValueOnce(
+      respond({ reviews: [{ stars: 4, review: "" }] })
+    );
+    const read = await getSkinReviews("clubanderson", "honey-amp");
+    expect(read.ok && read.data[0].review).toBeUndefined();
   });
 
   it("reports unavailable when the detail route serves no versions", async () => {
