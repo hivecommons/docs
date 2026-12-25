@@ -506,9 +506,11 @@ describe("sanitizeHtmlForMdx — bare dangerous-tag mentions in inline code", ()
 
   it("keeps a mention in a block whose prose has unclosed JSX-like tags", () => {
     // The MDX parse of this block fails (unclosed <github-login>/<slug>),
-    // so the mention scan falls back to a GFM parse — the same pairing the
-    // angle-escaping pass publishes once it escapes those tags. Real shape
-    // of the skins-agents list (hivecommons/docs#956).
+    // so the mention scan retries the block's escaped shape — the tags the
+    // angle-escaping pass escapes are neutralized with a same-length
+    // substitution, and the site syntax then sees the backtick pairing the
+    // published block will have. Real shape of the skins-agents list
+    // (hivecommons/docs#956).
     const result = sanitizeHtmlForMdx(
       "1. Set `metadata.id` to `<github-login>/<slug>`\n2. Never include scripts — no `<script>`, no `javascript:` URLs"
     );
@@ -537,6 +539,37 @@ describe("sanitizeHtmlForMdx — bare dangerous-tag mentions in inline code", ()
     // The parser consumes the backtick inside {...} as JavaScript, so the
     // remaining backticks pair differently from any left-to-right count.
     const result = sanitizeHtmlForMdx("{ '`' } w` x `<script>` y `</script>`");
+    expect(result).not.toMatch(/<script[\s>]/i);
+  });
+
+  // The mention scan's retry for blocks the site syntax cannot parse used
+  // to be a plain-GFM parse (hivecommons/docs#958 review, third round):
+  // GFM ignores {...} expressions and JSX attributes, so it paired
+  // backticks the published block — which keeps those constructs after the
+  // angle-escaping pass escapes only the unclosed tag — does not, and the
+  // mention it masked reached the page as a live element. The retry now
+  // re-parses the block's escaped shape with the site syntax, where those
+  // constructs still consume backticks.
+  it("still strips a mention shielded by an expression after an unclosed tag", () => {
+    const result = sanitizeHtmlForMdx(
+      "<foo> { '`' } w` x `<script>` y `</script>`"
+    );
+    expect(result).not.toMatch(/<script[\s>]/i);
+  });
+
+  it("still strips an iframe mention shielded by an expression after an unclosed tag", () => {
+    const result = sanitizeHtmlForMdx(
+      "<foo> { '`' } w` x `<iframe>` y `</iframe>`"
+    );
+    expect(result).not.toMatch(/<iframe[\s>]/i);
+  });
+
+  it("still strips a mention shielded by a JSX attribute after an unclosed tag", () => {
+    // <a.b t="`"/> is not a tag the escaping pass recognizes, so the
+    // escaped shape keeps it and stays unparseable: nothing is masked.
+    const result = sanitizeHtmlForMdx(
+      '<foo> <a.b t="`"/> w` x `<script>` y `</script>`'
+    );
     expect(result).not.toMatch(/<script[\s>]/i);
   });
 
@@ -589,6 +622,17 @@ describe("sanitizeHtmlForMdx — bare dangerous-tag mentions in inline code", ()
       result = sanitizeHtmlForMdx(input);
     }).not.toThrow();
     expect(result).not.toContain("<script>");
+  });
+
+  it("treats a forged tag-span placeholder as literal text", () => {
+    // NUL is dropped before the mention placeholders are inserted, so a
+    // pre-existing \u0000MDX_TAG_SPAN_n\u0000 in the content is literal
+    // text by restore time and cannot inject a stored span.
+    const result = sanitizeHtmlForMdx(
+      "x \u0000MDX_TAG_SPAN_0\u0000 y no `<script>`"
+    );
+    expect(result).toContain("no `<script>`");
+    expect(result).toContain("MDX_TAG_SPAN_0");
   });
 });
 
