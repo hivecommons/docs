@@ -74,7 +74,7 @@ export function SubmitFlow() {
     fetchHubSession().then(session => {
       if (cancelled) return;
       setSessionChecked(true);
-      setSignedInAs(session?.login ?? null);
+      setSignedInAs(session?.user ?? null);
     });
     return () => {
       cancelled = true;
@@ -121,7 +121,7 @@ export function SubmitFlow() {
       setPublishError("The hub did not answer. Try again.");
       return;
     }
-    const result = await publishSkin(parsedSkin, session.csrf_token);
+    const result = await publishSkin(parsedSkin, session.csrf);
     if (result.ok) {
       const metadata = parsedSkin.metadata as { id?: unknown } | undefined;
       const id = typeof metadata?.id === "string" ? metadata.id : "your skin";

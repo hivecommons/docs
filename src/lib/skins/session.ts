@@ -3,10 +3,10 @@
 //
 // Both hosts are same-site under hivecommons.dev, so the hub's SameSite=Lax
 // session cookie travels with credentials: "include". Mutations carry the
-// CSRF token from GET /api/marketplace/skins/session in the X-CSRF-Token
-// header. Every call resolves (never rejects): the UI shows a retryable
-// failure state instead of crashing when the hub is unreachable or the
-// catalogue is not deployed yet.
+// CSRF token from GET /api/marketplace/skins/session in the X-Hive-CSRF
+// header (src/pkg/hub/skinmarket.go). Every call resolves (never rejects):
+// the UI shows a retryable failure state instead of crashing when the hub is
+// unreachable or the catalogue is not deployed yet.
 
 import { marketplaceApiBase } from "./hub";
 import type { HubSession } from "./types";
@@ -35,7 +35,7 @@ async function mutate(
       method,
       credentials: "include",
       headers: {
-        "X-CSRF-Token": csrfToken,
+        "X-Hive-CSRF": csrfToken,
         ...(body === undefined ? {} : { "Content-Type": "application/json" }),
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
@@ -46,19 +46,19 @@ async function mutate(
   }
 }
 
-/** Vote (1 up, -1 down) or retract (0) on one skin. */
+/**
+ * Vote for one skin, or retract the caller's vote. The hub has a single
+ * vote direction: a bodyless PUT records the upvote, DELETE retracts it.
+ */
 export function voteSkin(
   id: string,
-  direction: 1 | -1 | 0,
+  up: boolean,
   csrfToken: string
 ): Promise<boolean> {
-  const method = direction === 0 ? "DELETE" : "PUT";
-  // A retract carries no body; the vote itself records the direction.
   return mutate(
     `${marketplaceApiBase()}/${id}/vote`,
-    method,
-    csrfToken,
-    direction === 0 ? undefined : { direction }
+    up ? "PUT" : "DELETE",
+    csrfToken
   );
 }
 
@@ -71,7 +71,7 @@ export function rateSkin(
 ): Promise<boolean> {
   return mutate(`${marketplaceApiBase()}/${id}/rating`, "PUT", csrfToken, {
     stars,
-    text,
+    review: text,
   });
 }
 
@@ -102,7 +102,7 @@ export async function publishSkin(
       method: "POST",
       credentials: "include",
       headers: {
-        "X-CSRF-Token": csrfToken,
+        "X-Hive-CSRF": csrfToken,
         "Content-Type": "application/json",
       },
       body: JSON.stringify(doc),

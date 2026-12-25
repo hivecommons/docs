@@ -28,7 +28,7 @@ const REPORT_REASONS = [
   "Other",
 ];
 
-type VoteState = 1 | -1 | 0;
+type VoteState = 1 | 0;
 
 export function VoteWidget({
   id,
@@ -104,13 +104,14 @@ export function VoteWidget({
   }
 
   // Signed in from here on: every mutation carries the session's CSRF token.
-  const csrfToken = session.csrf_token;
+  const csrfToken = session.csrf;
 
-  async function vote(direction: 1 | -1) {
+  async function vote() {
     // Clicking the active vote retracts it (the hub counts one vote per
-    // account; the DELETE retract keeps the tally honest).
-    const next: VoteState = myVote === direction ? 0 : direction;
-    const ok = await voteSkin(id, next === 0 ? 0 : next, csrfToken);
+    // account; the DELETE retract keeps the tally honest). The hub has a
+    // single vote direction — there is no downvote.
+    const next: VoteState = myVote === 1 ? 0 : 1;
+    const ok = await voteSkin(id, next === 1, csrfToken);
     if (!ok) {
       setStatus("Vote failed — the hub did not answer. Try again.");
       return;
@@ -149,7 +150,7 @@ export function VoteWidget({
       <div className="flex items-center gap-2">
         <button
           type="button"
-          onClick={() => vote(1)}
+          onClick={vote}
           aria-pressed={myVote === 1}
           className={`border rounded px-2 py-1 text-sm transition-colors ${
             myVote === 1
@@ -158,18 +159,6 @@ export function VoteWidget({
           }`}
         >
           ▲ Upvote
-        </button>
-        <button
-          type="button"
-          onClick={() => vote(-1)}
-          aria-pressed={myVote === -1}
-          className={`border rounded px-2 py-1 text-sm transition-colors ${
-            myVote === -1
-              ? "border-honey bg-honey text-honey-ink"
-              : "border-line text-ink-2 hover:text-ink"
-          }`}
-        >
-          ▼ Downvote
         </button>
         <span className="text-sm text-ink-2">{voteCount} votes</span>
       </div>
