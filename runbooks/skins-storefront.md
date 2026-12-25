@@ -70,12 +70,13 @@ only allows the browser to frame and call `SKINS_HUB_ORIGIN` (`https://hive.hive
 
 ## 2c. Response shape drift
 
-The listing client maps the hub's entries field by field (`adaptListEntry`
-in `src/lib/skins/api.ts`). If the hub renames or nests a field, cards render
+The storefront maps the hub's entries field by field (`adaptEntry` in
+`src/lib/skins/api.ts`); the listing, detail, reviews and creator reads all
+adapt the hub's raw shapes. If the hub renames or nests a field, cards render
 with empty names, zero stats or a missing grid rather than the notice.
 
-1. Compare one entry from the hub listing route with the `HubListEntry`
-   interface in `src/lib/skins/api.ts`.
+1. Compare one entry from the hub listing or detail route with the
+   `HubIndexEntry` interface in `src/lib/skins/api.ts`.
 2. If a recent docs deploy changed the client, roll it back with
    [site-rollback.md](site-rollback.md).
 3. Otherwise fix the adapter forward in a DCO-signed PR and add a test with the

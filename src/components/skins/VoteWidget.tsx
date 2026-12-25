@@ -63,7 +63,8 @@ export function VoteWidget({
   }, [id]);
 
   // Reviews are public data: they render whether or not the viewer is
-  // signed in; only voting, rating and reporting need the hub session.
+  // signed in; only voting, rating and reporting need the hub session. The
+  // hub serves reviews anonymously, so the name renders only when present.
   const reviewsSection =
     reviews.length > 0 ? (
       <div>

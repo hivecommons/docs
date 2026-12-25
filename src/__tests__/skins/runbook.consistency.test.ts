@@ -71,7 +71,7 @@ describe("runbooks/skins-storefront.md matches the storefront", () => {
   });
 
   it("names the adapter it tells on-call to compare against", () => {
-    for (const name of ["adaptListEntry", "HubListEntry"]) {
+    for (const name of ["adaptEntry", "HubIndexEntry"]) {
       expect(runbook).toContain(`\`${name}\``);
       expect(apiSource).toContain(name);
     }

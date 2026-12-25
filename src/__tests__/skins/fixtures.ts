@@ -61,8 +61,8 @@ export const detail: SkinDetail = {
   ],
   channels: ["stable", "candidate", "edge"],
   remix: {
-    parent: { ...summary, id: "hive/cyberpunk", name: "Cyberpunk" },
-    children: [{ ...summary, id: "someone/amp-remix", name: "Amp Remix" }],
+    parent: "hive/cyberpunk@1.0.0",
+    children: ["someone/amp-remix"],
   },
 };
 

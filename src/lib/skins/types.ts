@@ -73,13 +73,19 @@ export interface SkinVersion {
   yanked: boolean;
 }
 
-/** Full skin record with versions, channels and the remix tree. */
+/**
+ * Full skin record with versions, channels and the remix lineage. The hub's
+ * detail route reports lineage as ids only (`remixOf`, `remixChildren`), so
+ * the tree renders links, not cards.
+ */
 export interface SkinDetail extends SkinSummary {
   versions: SkinVersion[];
   channels: ReleaseChannel[];
   remix: {
-    parent?: SkinSummary | null;
-    children: SkinSummary[];
+    /** "<owner>/<slug>@<version>" this skin remixed, when it has a parent. */
+    parent?: string;
+    /** ids ("<owner>/<slug>") of the skins remixed from this one. */
+    children: string[];
   };
 }
 
@@ -95,7 +101,11 @@ export interface SkinReview {
   at: string;
 }
 
-/** Creator profile served by the hub for /skins/u/[login]. */
+/**
+ * Creator profile for /skins/u/[login]. The hub has no dedicated creator
+ * route, so the storefront derives this from the catalogue listing (and the
+ * Skin of the Week route for the spotlight badge).
+ */
 export interface CreatorProfile {
   login: string;
   skins: SkinSummary[];
