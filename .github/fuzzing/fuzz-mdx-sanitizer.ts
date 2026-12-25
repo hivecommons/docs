@@ -3,7 +3,13 @@
  * Fuzz harness for sanitizeHtmlForMdx.
  *
  * Generates a stream of mutated HTML inputs and asserts that:
- *   1. No <script> or <style> tags survive sanitization.
+ *   1. No <script> or <style> tags survive sanitization, in any form: the
+ *      bare-tag documentation mentions the sanitizer preserves
+ *      (`` `<script>` ``, hivecommons/docs#956) are restored as an inert
+ *      entity-encoded <code> element, never as the raw backtick span, so a
+ *      raw dangerous tag in the output is always a violation — no exemption
+ *      is needed and no later backtick re-pairing can publish a live
+ *      element (hivecommons/docs#958 review).
  *   2. No inline event handlers (on*=) survive.
  *   3. The function always terminates within 100 ms per call.
  *   4. The output is always a string (no thrown errors).
@@ -151,6 +157,13 @@ const SCRIPT_RE = /<script[\s>]/i;
 const STYLE_RE = /<style[\s>]/i;
 const HANDLER_RE = /\son\w+\s*=/i;
 
+// No exemption: a preserved bare-tag mention is restored as an
+// entity-encoded <code> element (see inertBareTagMention in
+// src/lib/sanitizeHtml.ts), so any raw <script>/<style> tag in the output —
+// including inside backticks — is a sanitization failure. Previously the
+// harness had to exempt the raw mention form, which blinded it to inputs
+// where a later stage re-pairs the backticks and publishes the tag as a
+// live element (hivecommons/docs#958 review).
 function checkInvariants(input: string, output: string): string | null {
   if (SCRIPT_RE.test(output))
     return `<script> tag survived sanitization\ninput: ${JSON.stringify(input.slice(0, 300))}`;
