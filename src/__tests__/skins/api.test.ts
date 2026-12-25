@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
   buildListingQuery,
+  compareVersions,
   getCreatorProfile,
   getLeaderboard,
   getSkinDetail,
@@ -9,7 +10,6 @@ import {
   listSkins,
   SKINS_REVALIDATE_SECONDS,
 } from "@/lib/skins/api";
-import { profile, detail, reviews } from "./fixtures";
 
 // hubFetchJson goes through the global fetch with a next.js revalidate
 // option; stub it so no request leaves the process.
@@ -58,6 +58,32 @@ describe("buildListingQuery", () => {
 
   it("drops unknown sorts", () => {
     expect(buildListingQuery({ sort: "wildest" as never })).toBe("");
+  });
+});
+
+describe("compareVersions", () => {
+  // Mirrors the hub's skin.CompareVersions (pkg/dashboard/skin/semver.go):
+  // the detail route's "current" is the highest version.
+  it("orders semver cores numerically", () => {
+    expect(compareVersions("1.2.0", "1.10.0")).toBeLessThan(0);
+    expect(compareVersions("2.0.0", "1.9.9")).toBeGreaterThan(0);
+    expect(compareVersions("1.2.0", "1.2.0")).toBe(0);
+  });
+
+  it("ranks a release above its prerelease and prereleases lexically", () => {
+    expect(compareVersions("1.2.0", "1.2.0-rc.1")).toBeGreaterThan(0);
+    expect(compareVersions("1.2.0-rc.1", "1.2.0")).toBeLessThan(0);
+    expect(compareVersions("1.2.0-rc.1", "1.2.0-rc.2")).toBeLessThan(0);
+    // Like Go's strings.Compare, prerelease suffixes order lexically, so
+    // rc.2 outranks rc.10.
+    expect(compareVersions("1.2.0-rc.2", "1.2.0-rc.10")).toBeGreaterThan(0);
+  });
+
+  it("ignores build metadata and treats unparseable versions as equal", () => {
+    expect(compareVersions("1.2.0+build.9", "1.2.0")).toBe(0);
+    expect(compareVersions("not-semver", "1.2.0")).toBe(0);
+    // A leading zero is not a semver number.
+    expect(compareVersions("1.02.0", "1.2.0")).toBe(0);
   });
 });
 
@@ -130,30 +156,449 @@ describe("hub reads", () => {
     expect(init.next).toEqual({ revalidate: SKINS_REVALIDATE_SECONDS });
   });
 
-  it("fetches a skin detail with encoded path segments", async () => {
-    fetchMock.mockResolvedValue(respond(detail));
+  it("adapts the detail route's version entries", async () => {
+    // The hub's real detail wire shape (skinmarket.go
+    // handleSkinMarketplaceDetail): raw version entries plus the ranking
+    // fields the newest version carries.
+    fetchMock.mockResolvedValue(
+      respond({
+        versions: [
+          {
+            ...hubEntry,
+            version: "1.1.0",
+            channels: ["candidate"],
+            digest: "sha256:old",
+            publishedAt: "2026-11-20T10:00:00Z",
+            yanked: true,
+          },
+          { ...hubEntry, publishedAt: "2026-12-01T10:00:00Z" },
+        ],
+        rating: 4.6,
+        tier: "curated",
+        remixOf: "hive/cyberpunk@1.0.0",
+        remixChildren: ["someone/amp-remix", "someone/else-remix"],
+      })
+    );
     const result = await getSkinDetail("clubanderson", "honey-amp");
-    expect(result).toEqual({ ok: true, data: detail });
+    expect(result).toEqual({
+      ok: true,
+      data: {
+        ...adapted,
+        stats: {
+          downloads: 1234,
+          installs: 567,
+          active: 567,
+          votes: 0,
+          rating: 4.6,
+          rating_count: 0,
+          remixes: 2,
+        },
+        versions: [
+          {
+            version: "1.2.0",
+            channel: "stable",
+            digest: "sha256:abc",
+            published_at: "2026-12-01T10:00:00Z",
+            yanked: false,
+          },
+          {
+            version: "1.1.0",
+            channel: "candidate",
+            digest: "sha256:old",
+            published_at: "2026-11-20T10:00:00Z",
+            yanked: true,
+          },
+        ],
+        channels: ["stable", "candidate"],
+        remix: {
+          parent: "hive/cyberpunk@1.0.0",
+          children: ["someone/amp-remix", "someone/else-remix"],
+        },
+      },
+    });
     expect(fetchMock.mock.calls[0][0]).toBe(
       "https://hive.hivecommons.dev/api/marketplace/skins/clubanderson/honey-amp"
     );
   });
 
-  it("fetches reviews, creator profiles and the leaderboard", async () => {
-    fetchMock.mockResolvedValueOnce(respond({ reviews }));
-    fetchMock.mockResolvedValueOnce(respond(profile));
-    fetchMock.mockResolvedValueOnce(respond(hubListing));
+  it("builds the detail summary from the highest version, not the newest published", async () => {
+    fetchMock.mockResolvedValue(
+      respond({
+        versions: [
+          {
+            ...hubEntry,
+            version: "1.1.0",
+            publishedAt: "2026-12-20T10:00:00Z",
+          },
+          {
+            ...hubEntry,
+            version: "2.0.0",
+            publishedAt: "2026-11-01T10:00:00Z",
+          },
+        ],
+        rating: 4,
+      })
+    );
+    const result = await getSkinDetail("a", "b");
+    expect(result.ok && result.data.version).toBe("2.0.0");
+    expect(result.ok && result.data.versions[0].version).toBe("2.0.0");
+  });
 
+  it("adapts per-version stats the index entry carries", async () => {
+    fetchMock.mockResolvedValue(
+      respond({
+        versions: [
+          {
+            ...hubEntry,
+            active: 321,
+            votes: 89,
+            ratings: 23,
+            ratingsSum: 106,
+          },
+        ],
+        rating: 4.6,
+      })
+    );
+    const result = await getSkinDetail("a", "b");
+    expect(result.ok && result.data.stats).toEqual({
+      downloads: 1234,
+      installs: 567,
+      active: 321,
+      votes: 89,
+      rating: 4.6,
+      rating_count: 23,
+      remixes: 0,
+    });
+  });
+
+  it("passes the unavailable result through for details", async () => {
+    // The real failure mode the old creator URL hit: the {owner}/{slug}
+    // route answers 404 "skin not found".
+    fetchMock.mockResolvedValue(respond({ error: "skin not found" }, 404));
+    await expect(getSkinDetail("u", "greg")).resolves.toEqual({
+      ok: false,
+      reason: "unavailable",
+    });
+  });
+
+  it("adapts a sparse detail entry with defaults", async () => {
+    fetchMock.mockResolvedValue(
+      respond({
+        versions: [
+          {
+            id: "a/b",
+            owner: "a",
+            slug: "b",
+            version: "1.0.0",
+            name: "B",
+            dark: false,
+            tier: "community",
+            digest: "sha256:x",
+          },
+        ],
+      })
+    );
+    await expect(getSkinDetail("a", "b")).resolves.toEqual({
+      ok: true,
+      data: {
+        id: "a/b",
+        name: "B",
+        author: "",
+        description: "",
+        tags: [],
+        surfaces: [],
+        license: "",
+        tier: "community",
+        dark: false,
+        version: "1.0.0",
+        channel: "stable",
+        stats: {
+          downloads: 0,
+          installs: 0,
+          active: 0,
+          votes: 0,
+          rating: 0,
+          rating_count: 0,
+          remixes: 0,
+        },
+        remix_of: undefined,
+        versions: [
+          {
+            version: "1.0.0",
+            channel: "stable",
+            digest: "sha256:x",
+            published_at: "",
+            yanked: false,
+          },
+        ],
+        channels: [],
+        remix: { parent: undefined, children: [] },
+      },
+    });
+  });
+
+  it("reports unavailable when the detail route serves no versions", async () => {
+    fetchMock.mockResolvedValue(respond({ versions: [] }));
+    await expect(getSkinDetail("a", "b")).resolves.toEqual({
+      ok: false,
+      reason: "unavailable",
+    });
+    // A body with no versions key at all lands the same way.
+    fetchMock.mockResolvedValue(respond({}));
+    await expect(getSkinDetail("a", "b")).resolves.toEqual({
+      ok: false,
+      reason: "unavailable",
+    });
+  });
+
+  it("adapts the reviews route's anonymous entries", async () => {
+    // The hub's review wire shape (skinRating): stars, optional text and a
+    // timestamp — no login.
+    fetchMock.mockResolvedValue(
+      respond({
+        reviews: [
+          {
+            stars: 5,
+            review: "The EQ bar is perfect.",
+            at: "2026-12-02T08:00:00Z",
+          },
+          { stars: 4, at: "2026-12-03T08:00:00Z" },
+          { stars: 3 },
+        ],
+      })
+    );
     await expect(getSkinReviews("a", "b")).resolves.toEqual({
       ok: true,
-      data: reviews,
+      data: [
+        {
+          stars: 5,
+          text: "The EQ bar is perfect.",
+          created_at: "2026-12-02T08:00:00Z",
+        },
+        { stars: 4, created_at: "2026-12-03T08:00:00Z" },
+        { stars: 3, created_at: "" },
+      ],
     });
-    await expect(getCreatorProfile("greg")).resolves.toEqual({
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      "https://hive.hivecommons.dev/api/marketplace/skins/a/b/reviews"
+    );
+  });
+
+  it("derives a creator profile from the catalogue listing", async () => {
+    // The hub has no creator route: the profile comes from the listing
+    // pages (one entry per version) plus the Skin of the Week route.
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url.endsWith("/api/skins/week")) {
+        return respond({ skin: { id: "clubanderson/honey-amp" } });
+      }
+      return respond({
+        skins: [
+          hubEntry,
+          // An older version of the same skin: ignored for totals.
+          { ...hubEntry, version: "1.1.0", installs: 500, active: 200 },
+          // Another creator's remix of a clubanderson skin: counted as a
+          // remix of theirs, not as one of their skins.
+          {
+            ...hubEntry,
+            id: "someone/amp-remix",
+            owner: "someone",
+            slug: "amp-remix",
+            name: "Amp Remix",
+            remixOf: "clubanderson/honey-amp@1.2.0",
+          },
+          {
+            ...hubEntry,
+            id: "clubanderson/other",
+            slug: "other",
+            version: "0.9.0",
+            name: "Other",
+            tier: "featured",
+            remixOf: undefined,
+            installs: 100,
+            active: 50,
+            downloads: 200,
+            votes: 10,
+            ratings: 4,
+            ratingsSum: 19,
+            rating: 4.75,
+          },
+        ],
+        page: 0,
+        pages: 1,
+        total: 4,
+        sort: "featured",
+      });
+    });
+    await expect(getCreatorProfile("clubanderson")).resolves.toEqual({
       ok: true,
-      data: profile,
+      data: {
+        login: "clubanderson",
+        skins: [
+          adapted,
+          {
+            ...adapted,
+            id: "clubanderson/other",
+            name: "Other",
+            version: "0.9.0",
+            tier: "featured",
+            remix_of: undefined,
+            stats: {
+              downloads: 200,
+              installs: 100,
+              active: 50,
+              votes: 10,
+              rating: 4.75,
+              rating_count: 4,
+              remixes: 0,
+            },
+          },
+        ],
+        totals: {
+          skins: 2,
+          installs: 667,
+          active: 617,
+          downloads: 1434,
+          votes: 10,
+          rating: 19 / 4,
+          rating_count: 4,
+          remixes: 1,
+          featured: 1,
+        },
+        skin_of_the_week: "clubanderson/honey-amp",
+      },
     });
-    // The hub has no leaderboard route: it is derived from the catalogue
-    // sorted by installs, aggregated per creator.
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      "https://hive.hivecommons.dev/api/marketplace/skins?page=1"
+    );
+    expect(fetchMock.mock.calls[1][0]).toBe(
+      "https://hive.hivecommons.dev/api/skins/week"
+    );
+  });
+
+  it("leaves the spotlight badge out when another creator holds it", async () => {
+    fetchMock.mockImplementation(async (url: string) =>
+      url.endsWith("/api/skins/week")
+        ? respond({ skin: { id: "someone/elses" } })
+        : respond(hubListing)
+    );
+    const result = await getCreatorProfile("clubanderson");
+    expect(result.ok && result.data.totals.skins).toBe(1);
+    expect(result.ok && "skin_of_the_week" in result.data).toBe(false);
+  });
+
+  it("derives the profile when only the spotlight route is down", async () => {
+    fetchMock.mockImplementation(async (url: string) =>
+      url.endsWith("/api/skins/week")
+        ? respond({ error: "down" }, 500)
+        : respond(hubListing)
+    );
+    const result = await getCreatorProfile("clubanderson");
+    expect(result.ok && result.data.totals.skins).toBe(1);
+    expect(result.ok && "skin_of_the_week" in result.data).toBe(false);
+  });
+
+  it("derives an empty profile for a creator with no skins", async () => {
+    // The listing envelope itself can be bare: no skins or pages key.
+    fetchMock.mockImplementation(async (url: string) =>
+      url.endsWith("/api/skins/week") ? respond({ skin: null }) : respond({})
+    );
+    await expect(getCreatorProfile("new")).resolves.toEqual({
+      ok: true,
+      data: {
+        login: "new",
+        skins: [],
+        totals: {
+          skins: 0,
+          installs: 0,
+          active: 0,
+          downloads: 0,
+          votes: 0,
+          rating: 0,
+          rating_count: 0,
+          remixes: 0,
+          featured: 0,
+        },
+      },
+    });
+  });
+
+  it("follows the catalogue's pages", async () => {
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url.endsWith("/api/skins/week")) {
+        return respond({ skin: null });
+      }
+      if (url.endsWith("?page=1")) {
+        return respond({
+          skins: [hubEntry],
+          page: 0,
+          pages: 2,
+          total: 25,
+          sort: "featured",
+        });
+      }
+      return respond({
+        // A sparse second-page entry: every stat field absent.
+        skins: [
+          {
+            id: "clubanderson/two",
+            owner: "clubanderson",
+            slug: "two",
+            version: "1.0.0",
+            name: "Two",
+            dark: true,
+            tier: "community",
+            digest: "sha256:y",
+            rating: 0,
+            trending: 0,
+          },
+        ],
+        page: 1,
+        pages: 2,
+        total: 25,
+        sort: "featured",
+      });
+    });
+    const result = await getCreatorProfile("clubanderson");
+    expect(result.ok && result.data.skins.map(skin => skin.id)).toEqual([
+      "clubanderson/honey-amp",
+      "clubanderson/two",
+    ]);
+    expect(result.ok && result.data.totals.skins).toBe(2);
+    expect(result.ok && result.data.totals.installs).toBe(567);
+  });
+
+  it("stops at the page cap on a large catalogue", async () => {
+    fetchMock.mockImplementation(async (url: string) =>
+      url.endsWith("/api/skins/week")
+        ? respond({ skin: null })
+        : respond({
+            skins: [],
+            page: 0,
+            pages: 99,
+            total: 2376,
+            sort: "featured",
+          })
+    );
+    await getCreatorProfile("x");
+    const listingCalls = fetchMock.mock.calls.filter(([url]) =>
+      url.startsWith("https://hive.hivecommons.dev/api/marketplace/skins?")
+    );
+    expect(listingCalls).toHaveLength(10);
+    expect(listingCalls[listingCalls.length - 1][0]).toBe(
+      "https://hive.hivecommons.dev/api/marketplace/skins?page=10"
+    );
+  });
+
+  it("reports unavailable when the catalogue cannot be read", async () => {
+    fetchMock.mockResolvedValue(respond({ error: "index unavailable" }, 500));
+    await expect(getCreatorProfile("greg")).resolves.toEqual({
+      ok: false,
+      reason: "unavailable",
+    });
+  });
+
+  it("derives the leaderboard from the catalogue sorted by installs", async () => {
+    fetchMock.mockResolvedValue(respond(hubListing));
     await expect(getLeaderboard()).resolves.toEqual({
       ok: true,
       data: [
@@ -167,12 +612,6 @@ describe("hub reads", () => {
       ],
     });
     expect(fetchMock.mock.calls[0][0]).toBe(
-      "https://hive.hivecommons.dev/api/marketplace/skins/a/b/reviews"
-    );
-    expect(fetchMock.mock.calls[1][0]).toBe(
-      "https://hive.hivecommons.dev/api/marketplace/skins/u/greg"
-    );
-    expect(fetchMock.mock.calls[2][0]).toBe(
       "https://hive.hivecommons.dev/api/marketplace/skins?sort=installs"
     );
   });
@@ -214,7 +653,6 @@ describe("hub reads", () => {
             digest: "sha256:def",
             downloads: 0,
             installs: 0,
-            rating: 0,
             trending: 0,
           },
         ],

@@ -61,19 +61,18 @@ export const detail: SkinDetail = {
   ],
   channels: ["stable", "candidate", "edge"],
   remix: {
-    parent: { ...summary, id: "hive/cyberpunk", name: "Cyberpunk" },
-    children: [{ ...summary, id: "someone/amp-remix", name: "Amp Remix" }],
+    parent: "hive/cyberpunk@1.0.0",
+    children: ["someone/amp-remix"],
   },
 };
 
 export const reviews: SkinReview[] = [
   {
-    login: "greg",
     stars: 5,
     text: "The EQ bar is perfect.",
     created_at: "2026-12-02T08:00:00Z",
   },
-  { login: "cyril", stars: 4, created_at: "2026-12-03T08:00:00Z" },
+  { stars: 4, created_at: "2026-12-03T08:00:00Z" },
 ];
 
 export const profile: CreatorProfile = {

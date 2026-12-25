@@ -63,7 +63,8 @@ export function VoteWidget({
   }, [id]);
 
   // Reviews are public data: they render whether or not the viewer is
-  // signed in; only voting, rating and reporting need the hub session.
+  // signed in; only voting, rating and reporting need the hub session. The
+  // hub serves them anonymously, so they render without a name.
   const reviewsSection =
     reviews.length > 0 ? (
       <div>
@@ -71,11 +72,10 @@ export function VoteWidget({
         <ul className="flex flex-col gap-2">
           {reviews.map(review => (
             <li
-              key={`${review.login}-${review.created_at}`}
+              key={`${review.created_at}-${review.stars}-${review.text ?? ""}`}
               className="text-sm border-t border-line pt-2"
             >
-              <span className="text-honey">{"★".repeat(review.stars)}</span>{" "}
-              <span className="text-ink-2">{review.login}</span>
+              <span className="text-honey">{"★".repeat(review.stars)}</span>
               {review.text && <p className="text-ink-2">{review.text}</p>}
             </li>
           ))}
