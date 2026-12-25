@@ -29,6 +29,7 @@ npm run lint:md      # markdownlint for docs content
 npm run type-check    # TypeScript without emitting files
 npm test              # Vitest unit tests
 npx vitest run --coverage   # what CI runs: tests plus the coverage gate
+npm run test:mutation -- --mutate src/lib/foo.ts   # advisory Stryker mutation score of the files you changed; what the Mutation workflow runs
 npm run check-links   # internal docs links
 npm run lint          # ESLint for src/, scripts/ and netlify/
 npm run format        # Prettier; CI runs format:check, so run this before pushing
@@ -65,6 +66,14 @@ The Vitest workflow runs `npx vitest run --coverage`, which fails if coverage
 falls below the thresholds in `vitest.config.ts` (lines, functions, branches,
 statements) across `src/`, `scripts/` and `netlify/`. Add tests alongside new
 code in those directories.
+
+The Mutation workflow additionally runs Stryker (`npm run test:mutation`) on
+the source files a PR changes and reports a mutation score to the job summary.
+It is advisory (`continue-on-error`) and never blocks a merge, but a low score
+means a covered branch no test asserts — the exact gap that hid unasserted
+behaviour in the skins hub adapters (#962). Pass the files to mutate with
+`--mutate` as above; brackets in Next.js route folder names are glob syntax to
+Stryker, so quote them.
 
 To preview the docs locally while editing, run:
 
