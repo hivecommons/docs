@@ -15,8 +15,11 @@ import type {
   ListingPage,
   ListingQuery,
   ListingSort,
+  ReleaseChannel,
   SkinDetail,
   SkinReview,
+  SkinSummary,
+  SkinVersion,
 } from "./types";
 
 /** How long a good hub response stays cached (seconds). */
@@ -92,6 +95,25 @@ interface HubListEntry {
   installs: number;
   rating: number;
   trending: number;
+  active?: number;
+  votes?: number;
+  ratings?: number;
+  ratingsSum?: number;
+  publishedAt?: string;
+  yanked?: boolean;
+}
+
+/**
+ * The detail route's response (skinmarket.go handleSkinMarketplaceDetail):
+ * one raw index entry per version, plus the newest version's rating and tier.
+ */
+interface HubDetail {
+  versions?: HubListEntry[];
+  rating?: number;
+  tier?: string;
+  remixOf?: string;
+  /** "<owner>/<slug>" ids of the skins remixed from this one. */
+  remixChildren?: string[];
 }
 
 /** The listing route's response envelope. */
@@ -103,29 +125,35 @@ interface HubListing {
   sort: string;
 }
 
+/** Release channels, most stable first. */
+const CHANNELS: readonly ReleaseChannel[] = ["stable", "candidate", "edge"];
+
+/** The most stable channel a version is published on. */
+function mostStableChannel(channels: string[] = []): ReleaseChannel {
+  return CHANNELS.find(channel => channels.includes(channel)) ?? "stable";
+}
+
 /** Map a hub entry onto the storefront's SkinSummary shape. */
-function adaptListEntry(entry: HubListEntry): import("./types").SkinSummary {
+function adaptListEntry(entry: HubListEntry): SkinSummary {
   return {
     id: entry.id,
     name: entry.name,
     author: entry.author ?? "",
     description: entry.description ?? "",
     tags: entry.tags ?? [],
-    surfaces: (entry.surfaces ??
-      []) as import("./types").SkinSummary["surfaces"],
+    surfaces: (entry.surfaces ?? []) as SkinSummary["surfaces"],
     license: entry.license ?? "",
-    tier: entry.tier as import("./types").SkinSummary["tier"],
+    tier: entry.tier as SkinSummary["tier"],
     dark: entry.dark,
     version: entry.version,
-    channel: (entry.channels?.[0] ??
-      "stable") as import("./types").SkinSummary["channel"],
+    channel: mostStableChannel(entry.channels),
     stats: {
       downloads: entry.downloads,
       installs: entry.installs,
-      active: entry.installs,
-      votes: 0,
+      active: entry.active ?? entry.installs,
+      votes: entry.votes ?? 0,
       rating: entry.rating,
-      rating_count: 0,
+      rating_count: entry.ratings ?? 0,
       remixes: 0,
     },
     remix_of: entry.remixOf,
@@ -152,14 +180,122 @@ export async function listSkins(
   };
 }
 
+/** Semver order of two version strings; a release sorts after its prereleases. */
+function compareVersions(a: string, b: string): number {
+  const [coreA, preA] = a.split(/-(.*)/);
+  const [coreB, preB] = b.split(/-(.*)/);
+  const numeric = { numeric: true };
+  return (
+    coreA.localeCompare(coreB, undefined, numeric) ||
+    Number(!preA) - Number(!preB) ||
+    (preA ?? "").localeCompare(preB ?? "", undefined, numeric)
+  );
+}
+
+/** The newest version of every skin among the given entries, keyed by id. */
+function latestById(entries: HubListEntry[]): Map<string, HubListEntry> {
+  const latest = new Map<string, HubListEntry>();
+  for (const entry of entries) {
+    const current = latest.get(entry.id);
+    if (!current || compareVersions(entry.version, current.version) > 0) {
+      latest.set(entry.id, entry);
+    }
+  }
+  return latest;
+}
+
+/** Every entry in the hub catalogue, which the listing route pages. */
+async function fetchCatalogue(): Promise<HubResult<HubListEntry[]>> {
+  // A fixed sort keeps the page boundaries stable across requests.
+  const path = "/api/marketplace/skins?sort=installs";
+  const first = await hubFetchJson<HubListing>(path);
+  if (!first.ok) {
+    return first;
+  }
+  const rest = await Promise.all(
+    Array.from({ length: Math.max((first.data.pages ?? 1) - 1, 0) }, (_, i) =>
+      hubFetchJson<HubListing>(`${path}&page=${i + 2}`)
+    )
+  );
+  const entries = [...(first.data.skins ?? [])];
+  for (const page of rest) {
+    if (!page.ok) {
+      return page;
+    }
+    entries.push(...(page.data.skins ?? []));
+  }
+  return { ok: true, data: entries };
+}
+
+/**
+ * The remix parent and children as cards. The detail route only names them, so
+ * they are looked up in the catalogue; one that is not listed there is left out.
+ */
+async function getRemixTree(
+  remixOf: string | undefined,
+  childIds: string[]
+): Promise<SkinDetail["remix"]> {
+  if (!remixOf && childIds.length === 0) {
+    return { parent: null, children: [] };
+  }
+  const catalogue = await fetchCatalogue();
+  const latest = latestById(catalogue.ok ? catalogue.data : []);
+  const parent = remixOf ? latest.get(remixOf.split("@")[0]) : undefined;
+  return {
+    parent: parent ? adaptListEntry(parent) : null,
+    children: childIds.flatMap(id => {
+      const child = latest.get(id);
+      return child ? [adaptListEntry(child)] : [];
+    }),
+  };
+}
+
 /** Versions, channels, stats and the remix tree for one skin. */
-export function getSkinDetail(
+export async function getSkinDetail(
   owner: string,
   slug: string
 ): Promise<HubResult<SkinDetail>> {
-  return hubFetchJson<SkinDetail>(
+  const result = await hubFetchJson<HubDetail>(
     `/api/marketplace/skins/${encodeURIComponent(owner)}/${encodeURIComponent(slug)}`
   );
+  if (!result.ok) {
+    return result;
+  }
+  const { versions = [], rating, tier, remixOf, remixChildren } = result.data;
+  if (versions.length === 0) {
+    return { ok: false, reason: "unavailable" };
+  }
+  const newest = versions.reduce((best, entry) =>
+    compareVersions(entry.version, best.version) > 0 ? entry : best
+  );
+  const summary = adaptListEntry({
+    ...newest,
+    rating: rating ?? 0,
+    tier: tier ?? newest.tier,
+    remixOf: remixOf || undefined,
+  });
+  const childIds = remixChildren ?? [];
+  return {
+    ok: true,
+    data: {
+      ...summary,
+      stats: { ...summary.stats, remixes: childIds.length },
+      // Already newest-published first.
+      versions: versions.map(
+        (entry): SkinVersion => ({
+          version: entry.version,
+          channel: mostStableChannel(entry.channels),
+          digest: entry.digest,
+          published_at: entry.publishedAt ?? "",
+          yanked: entry.yanked ?? false,
+        })
+      ),
+      channels: CHANNELS.filter(channel =>
+        versions.some(entry => entry.channels?.includes(channel))
+      ),
+      remix: await getRemixTree(remixOf, childIds),
+    },
+  };
 }
 
 /** Ratings and 280-character reviews for one skin. */
@@ -177,13 +313,53 @@ export async function getSkinReviews(
   return { ok: true, data: result.data.reviews ?? [] };
 }
 
-/** Creator profile for /skins/u/[login]. */
-export function getCreatorProfile(
+/**
+ * Creator profile for /skins/u/[login]. The hub has no profile route, so it is
+ * derived from the whole catalogue: the creator's skins are the ones they own,
+ * and remixes are other creators' skins built on those. The hub does not say
+ * who holds Skin of the Week, so that field stays unset.
+ */
+export async function getCreatorProfile(
   login: string
 ): Promise<HubResult<CreatorProfile>> {
-  return hubFetchJson<CreatorProfile>(
-    `/api/marketplace/skins/u/${encodeURIComponent(login)}`
+  const catalogue = await fetchCatalogue();
+  if (!catalogue.ok) {
+    return catalogue;
+  }
+  // GitHub logins are case-insensitive.
+  const wanted = login.toLowerCase();
+  const isOwn = (id: string) => id.toLowerCase().startsWith(`${wanted}/`);
+  const own = [...latestById(catalogue.data).values()].filter(
+    entry => entry.owner.toLowerCase() === wanted
   );
+  const remixes = new Set(
+    catalogue.data
+      .filter(
+        entry => entry.remixOf && isOwn(entry.remixOf) && !isOwn(entry.id)
+      )
+      .map(entry => entry.id)
+  );
+  const sum = (value: (entry: HubListEntry) => number | undefined) =>
+    own.reduce((total, entry) => total + (value(entry) ?? 0), 0);
+  const ratingCount = sum(entry => entry.ratings);
+  return {
+    ok: true,
+    data: {
+      login,
+      skins: own.map(adaptListEntry),
+      totals: {
+        skins: own.length,
+        installs: sum(entry => entry.installs),
+        active: sum(entry => entry.active),
+        downloads: sum(entry => entry.downloads),
+        votes: sum(entry => entry.votes),
+        rating: ratingCount ? sum(entry => entry.ratingsSum) / ratingCount : 0,
+        rating_count: ratingCount,
+        remixes: remixes.size,
+        featured: own.filter(entry => entry.tier === "featured").length,
+      },
+    },
+  };
 }
 
 /**
