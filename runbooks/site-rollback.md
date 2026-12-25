@@ -67,8 +67,11 @@ be re-published.
 ## 4. If bad content came from a project repo
 
 Fix it in the source repo (content is synced from there), then redeploy this
-site with the `gh workflow run` command in section 3. Do not hand-edit synced
-content under `docs/`; the next sync overwrites it.
+site with steps 3 and 4 of section 3: select **Unlock to start auto
+publishing** before running the `gh workflow run` command. If the site is
+still locked from section 2 step 3, that command alone does not publish, and
+the site stays on the old deploy. Do not hand-edit synced content under
+`docs/`; the next sync overwrites it.
 
 ## 5. NPS relay function
 
