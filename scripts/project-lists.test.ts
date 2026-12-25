@@ -18,6 +18,11 @@ const readmeRepos = [
   ),
 ].map(m => m[1]);
 
+// Projects without a page on this site are linked by repository.
+const repoOnly = ["buzzsaw", "forager", "quorum-companion"].map(
+  name => `https://github.com/hivecommons/${name}`
+);
+
 describe("Hive Commons project lists", () => {
   it("README lists the projects", () => {
     expect(readmeRepos).toContain("https://github.com/hivecommons/quorum");
@@ -25,6 +30,11 @@ describe("Hive Commons project lists", () => {
 
   it.each(readmeRepos)("community intro Projects table links %s", repo => {
     expect(intro).toContain(`](${repo})`);
+  });
+
+  it.each(repoOnly)("README and llms.txt link %s", repo => {
+    expect(readmeRepos).toContain(repo);
+    expect(llms).toContain(`](${repo})`);
   });
 
   it("llms.txt names Quorum and links its docs page", () => {

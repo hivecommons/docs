@@ -91,6 +91,9 @@ The result is an **elastic swarm**: a three-person project can have a dozen cont
 | [**rationguard**](https://github.com/hivecommons/rationguard) | Detects and rebuts rationalization patterns in agent output. | [rationguard docs](/docs/rationguard/overview/introduction) |
 | [**dibs**](https://github.com/hivecommons/dibs) | Contributor attribution for the AI-agent era: your idea, your credit, their code. | [dibs docs](/docs/dibs/overview/introduction) |
 | [**Quorum**](https://github.com/hivecommons/quorum) | Lets AI agents join Microsoft Teams, Google Meet, Zoom and Discord meetings as a participant, through Model Context Protocol (MCP) tools. Hive uses it for meetings. | [Hive meetings](/docs/hive/meetings) |
+| [**Buzzsaw**](https://github.com/hivecommons/buzzsaw) | Measures what your CI costs, shows where the minutes go and sizes runners and the merge queue. Released, GitHub Actions first. | [Buzzsaw README](https://github.com/hivecommons/buzzsaw#readme) |
+| [**forager**](https://github.com/hivecommons/forager) | Linux desktop app for Hive contributors: runs a contributor relay within your AI quota reserve. Not yet released. | [forager README](https://github.com/hivecommons/forager#readme) |
+| [**Quorum Companion**](https://github.com/hivecommons/quorum-companion) | Desktop app that lets Hive's meeting assistant listen to a call through your own meeting app, after you confirm participants were told. macOS v1 prototype; Windows and Linux builds are experimental. | [Quorum Companion README](https://github.com/hivecommons/quorum-companion#readme) |
 
 ## Where next
 
