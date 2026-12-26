@@ -72,6 +72,7 @@ beforeEach(() => {
   fs.mkdirSync(path.join(caseDir, "data"));
   originalCwd = process.cwd();
   process.chdir(caseDir);
+  vi.stubEnv("GITHUB_EVENT_NAME", "");
   logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
   warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
 });
@@ -79,6 +80,7 @@ beforeEach(() => {
 afterEach(() => {
   process.chdir(originalCwd);
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
   vi.restoreAllMocks();
   fs.rmSync(caseDir, { recursive: true, force: true });
 });
@@ -172,6 +174,19 @@ describe("update-meeting-recordings (in-process)", () => {
     );
     expect(logSpy).toHaveBeenCalledWith("meeting recordings: 1 (unchanged)");
     expect(readData()).toEqual(existing);
+  });
+
+  it("marks a scheduled refresh failed when the feed cannot be read", async () => {
+    vi.stubEnv("GITHUB_EVENT_NAME", "schedule");
+    vi.stubEnv("npm_lifecycle_event", "npx");
+    stubFeed("", false, 503);
+
+    try {
+      await runInProcess();
+      expect(process.exitCode).toBe(1);
+    } finally {
+      process.exitCode = 0;
+    }
   });
 
   it("treats a non-2xx feed response as unavailable and reports the status", async () => {
