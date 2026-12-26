@@ -25,6 +25,18 @@ export interface TimedResponse<T> {
   body: T;
 }
 
+/**
+ * Thrown when a fetch exceeds its deadline. Retry helpers must not re-attempt
+ * these: each attempt already costs a full fetch timeout, and a remote slow
+ * enough to time out is not the sub-second CDN flake retrying is for.
+ */
+export class FetchTimeoutError extends Error {
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message, options);
+    this.name = "FetchTimeoutError";
+  }
+}
+
 async function fetchWithDeadline<T>(
   url: string,
   init: RequestInit,
@@ -59,9 +71,10 @@ async function fetchWithDeadline<T>(
   } catch (error) {
     if (timedOut) {
       response?.body?.cancel().catch(() => {});
-      throw new Error(`timed out after ${timeoutMs / 1000}s fetching ${url}`, {
-        cause: error,
-      });
+      throw new FetchTimeoutError(
+        `timed out after ${timeoutMs / 1000}s fetching ${url}`,
+        { cause: error }
+      );
     }
     throw error;
   } finally {
@@ -87,4 +100,69 @@ export function fetchBytesWithTimeout(
   return fetchWithDeadline(url, init, timeoutMs, fetchImpl, async r =>
     Buffer.from(await r.arrayBuffer())
   );
+}
+
+// ---------------------------------------------------------------------------
+// Transient-failure retries
+// ---------------------------------------------------------------------------
+//
+// raw.githubusercontent.com sometimes answers a prebuild sync fetch with a
+// Fastly "503 Backend.max_conn reached" that is gone again milliseconds later
+// (hivecommons/docs#975). Sync steps fail the build on a failed fetch, so one
+// such flake fails the whole "Lint and build" job. Retrying transient statuses
+// and thrown network errors a couple of times with a short backoff rides them
+// out; everything else — 4xx responses, timeouts, a genuinely down remote —
+// fails exactly as before.
+
+/** HTTP statuses a retry can plausibly fix: request-timeout and 5xx/429. */
+export function isTransientHttpStatus(status: number): boolean {
+  return status === 408 || status === 425 || status === 429 || status >= 500;
+}
+
+export interface TransientRetryOptions {
+  /** Attempts after the first; 0 disables retrying. Default 2 (3 tries). */
+  retries?: number;
+  /** Delay before the first retry in ms; doubles each attempt. Default 500. */
+  backoffMs?: number;
+  /** Injectable sleep so tests need no fake timers. Defaults to real sleep. */
+  sleep?: (ms: number) => Promise<void>;
+}
+
+export const DEFAULT_TRANSIENT_RETRIES = 2;
+export const DEFAULT_TRANSIENT_RETRY_BACKOFF_MS = 500;
+
+/**
+ * Runs `attempt` until it yields a non-transient response, retrying transient
+ * statuses and network errors. When the retries are exhausted the last
+ * transient response is returned (or the last error rethrown) so the caller
+ * reports the failure exactly as it would have without retrying.
+ */
+export async function retryTransientFetchFailures<T>(
+  attempt: () => Promise<TimedResponse<T>>,
+  opts: TransientRetryOptions = {}
+): Promise<TimedResponse<T>> {
+  const retries = Math.max(0, opts.retries ?? DEFAULT_TRANSIENT_RETRIES);
+  const backoffMs = opts.backoffMs ?? DEFAULT_TRANSIENT_RETRY_BACKOFF_MS;
+  const sleep =
+    opts.sleep ?? (ms => new Promise<void>(resolve => setTimeout(resolve, ms)));
+  let lastResponse: TimedResponse<T> | undefined;
+  let lastError: unknown;
+  for (let tries = 0; ; tries++) {
+    try {
+      const response = await attempt();
+      if (!isTransientHttpStatus(response.status)) return response;
+      lastResponse = response;
+    } catch (error) {
+      // Timeouts are final (see FetchTimeoutError); other thrown errors are
+      // network-level flakes worth one more attempt.
+      if (error instanceof FetchTimeoutError) throw error;
+      lastResponse = undefined;
+      lastError = error;
+    }
+    if (tries >= retries) {
+      if (lastResponse) return lastResponse;
+      throw lastError;
+    }
+    await sleep(backoffMs * 2 ** tries);
+  }
 }

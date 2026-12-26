@@ -6,13 +6,14 @@
  * makes compileMdx throw and drops the whole page to the raw-text fallback.
  * Escaping the braces in the source avoids that.
  *
- * Left untouched: fenced code blocks, inline code spans, JSX/HTML tags (which
- * may carry `prop={…}`; remarkStripMdxJs removes those), and `{/* … *\/}`
- * comments. The regions are swapped for NUL-delimited placeholders and
- * restored byte-for-byte by withNulPlaceholders, shared with the sanitizer's
- * own masking passes.
+ * Left untouched: fenced code blocks and code spans (as maskCodeNodes finds
+ * them, which also puts a wrapped span on one line), JSX/HTML tags (which may
+ * carry `prop={…}`; remarkStripMdxJs removes those), and `{/* … *\/}` comments.
+ * The regions are swapped for NUL-delimited placeholders and restored by
+ * withNulPlaceholders, shared with the sanitizer's own masking passes.
  */
 
+import { maskCodeNodes } from "./markdownCode";
 import { withNulPlaceholders } from "./nulPlaceholder";
 
 export function escapeStrayBraces(input: string): string {
@@ -20,15 +21,7 @@ export function escapeStrayBraces(input: string): string {
     input,
     "BRACE_PROTECT",
     (put, clean) => {
-      let s = clean;
-      // `(?![\s\S])` means end-of-input; a bare `$` under the `m` flag would
-      // match at the first newline and cut the fence short after its opening
-      // line.
-      s = s.replace(
-        /^( {0,3})(`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:\n {0,3}\2[`~]*[ \t]*(?=\n|(?![\s\S]))|(?![\s\S]))/gm,
-        m => put(m)
-      );
-      s = s.replace(/(`+)(?!`)[\s\S]*?[^`]\1(?!`)/g, m => put(m));
+      let s = maskCodeNodes(clean, put);
       s = s.replace(/\{\/\*[\s\S]*?\*\/\}/g, m => put(m));
       s = s.replace(/<\/?[A-Za-z][^<>]*>/g, m => put(m));
       return s;

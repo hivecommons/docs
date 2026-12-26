@@ -352,15 +352,18 @@ describe("sanitizeHtmlForMdx — code spans keep <placeholder> literal", () => {
   });
 
   it("falls back to escaping on a table row whose code span contains a pipe", () => {
+    // GFM only splits cells inside a table, so the row needs its header.
     const row =
+      "| CLI | Notes |\n| --- | --- |\n" +
       '| `muse` | Muse (`curl -fsSL https://x/install.sh | bash`). Use `muse exec "<prompt>"`. |';
     const result = sanitizeHtmlForMdx(row);
     expect(result).toContain("&lt;prompt&gt;");
   });
 
   it("keeps <name> literal in a table row whose code spans have no pipe", () => {
+    // GFM only splits cells inside a table, so the row needs its header.
     const result = sanitizeHtmlForMdx(
-      "| verb | `spektacular spec status <name>` |"
+      "| verb | notes |\n| --- | --- |\n| verb | `spektacular spec status <name>` |"
     );
     expect(result).toContain("status <name>`");
   });
@@ -416,14 +419,20 @@ describe("sanitizeHtmlForMdx — bare dangerous-tag mentions in inline code", ()
   });
 
   it("keeps the mention in a table row whose code spans have no pipe", () => {
-    const result = sanitizeHtmlForMdx("| rule | no `<script>` |");
+    // GFM only splits cells inside a table, so the row needs its header.
+    const result = sanitizeHtmlForMdx(
+      "| rule | note |\n| --- | --- |\n| rule | no `<script>` |"
+    );
     expect(result).toContain("no <code>&lt;script&gt;</code>");
   });
 
   it("still strips the mention on a table row whose spans contain a pipe", () => {
-    // The pipe inside `x | y` shifts the cell boundaries GFM will use, so
-    // the regex-detected `<script>` span is not trusted on this line.
-    const result = sanitizeHtmlForMdx("| no `<script>` | `x | y` |");
+    // GFM only splits cells inside a table, so the row needs its header. The
+    // pipe inside `x | y` shifts the cell boundaries GFM will use, so the
+    // regex-detected `<script>` span is not trusted on this line.
+    const result = sanitizeHtmlForMdx(
+      "| rule | note |\n| --- | --- |\n| no `<script>` | `x | y` |"
+    );
     expect(result).not.toContain("<script>");
   });
 
@@ -644,12 +653,13 @@ describe("sanitizeHtmlForMdx — bare dangerous-tag mentions in inline code", ()
 
   // hivecommons/docs#958 review, fourth round: the mask's parse and the
   // compiler can disagree about backtick pairing even when the parse is
-  // right, because later stages re-pair — escapeStrayBraces protects code
-  // spans with its own newline-crossing regex after sanitization, and the
-  // escaped-shape retry pairs a link destination the published text no
-  // longer has. Both shapes below reached the compiler as a live <script>
-  // element when the mask restored the raw backtick form; the restore is
-  // now an entity-encoded <code> element, so no pairing can publish a tag.
+  // right, because later stages re-pair — escapeStrayBraces re-masks code
+  // spans after sanitization through the same parser-based maskCodeNodes,
+  // and the escaped-shape retry pairs a link destination the published
+  // text no longer has. Both shapes below reached the compiler as a live
+  // <script> element when the mask restored the raw backtick form; the
+  // restore is now an entity-encoded <code> element, so no pairing can
+  // publish a tag.
   it("keeps the mention inert when the escaped shape pairs a destination backtick", () => {
     const result = sanitizeHtmlForMdx(
       "[x](/u`)\n[a]<b>`)\n`<script>` alert(1) `</script>`"
