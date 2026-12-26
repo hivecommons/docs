@@ -127,11 +127,22 @@ async function main() {
     const response = await fetchTextWithTimeout(FEED_URL);
     if (!response.ok)
       throw new Error(`YouTube feed returned ${response.status}`);
+    // A 200 that carries no entries (an interstitial page, a changed format)
+    // is as useless as a failed request.
+    if (!response.body.includes("<entry>"))
+      throw new Error("YouTube feed has no entries");
     fetched = parseFeed(response.body);
   } catch (error) {
     console.warn(
       `meeting recordings feed unavailable; keeping committed data: ${error instanceof Error ? error.message : String(error)}`
     );
+    // A build must survive a YouTube outage, but the scheduled refresh exists
+    // only to read this feed: a green run would hide that the page is stale.
+    if (
+      process.env.GITHUB_EVENT_NAME === "schedule" &&
+      process.env.npm_lifecycle_event !== "prebuild"
+    )
+      process.exitCode = 1;
   }
 
   const byId = new Map<string, Recording>();

@@ -24,10 +24,15 @@ function writeFeedStub(source: string): string {
   return preloadPath;
 }
 
-function runUpdate(preloadPath: string) {
+function runUpdate(preloadPath: string, extraEnv: Record<string, string> = {}) {
   return spawnSync(tsxBin, [scriptPath], {
     cwd: caseDir,
-    env: { ...process.env, NODE_OPTIONS: `--import ${preloadPath}` },
+    env: {
+      ...process.env,
+      GITHUB_EVENT_NAME: "",
+      ...extraEnv,
+      NODE_OPTIONS: `--import ${preloadPath}`,
+    },
     encoding: "utf8",
     timeout: 60_000,
   });
@@ -53,6 +58,39 @@ afterEach(() => {
 });
 
 describe("update-meeting-recordings", () => {
+  it.each([
+    ["scheduled refresh, request fails", "schedule", "npx", 503, "", 1],
+    [
+      "scheduled refresh, 200 without entries",
+      "schedule",
+      "npx",
+      200,
+      "<p/>",
+      1,
+    ],
+    ["scheduled build", "schedule", "prebuild", 503, "", 0],
+    ["pull request", "pull_request", "npx", 503, "", 0],
+  ])(
+    "exits according to who is asking: %s",
+    (_name, event, lifecycle, status, body, exitCode) => {
+      const preload = writeFeedStub(`
+        globalThis.fetch = async () => ({
+          ok: ${status === 200},
+          status: ${status},
+          text: async () => ${JSON.stringify(body)},
+        });
+      `);
+
+      const result = runUpdate(preload, {
+        GITHUB_EVENT_NAME: event,
+        npm_lifecycle_event: lifecycle,
+      });
+
+      expect(result.stderr).toContain("keeping committed data");
+      expect(result.status).toBe(exitCode);
+    }
+  );
+
   it("merges matching YouTube feed entries with committed metadata", () => {
     fs.writeFileSync(
       path.join(caseDir, "data", "meeting-recordings.json"),
