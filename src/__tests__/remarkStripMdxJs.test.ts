@@ -17,6 +17,7 @@ import {
   MDX_JS_NODE_TYPES,
 } from "@/lib/remarkStripMdxJs";
 import { MDX_SAFE_TEXT_TAGS } from "@/lib/mdxSafeTags";
+import { sanitizeHtmlForMdx } from "@/lib/sanitizeHtml";
 
 // Same shim as docs-page-render.test.ts: under vitest NODE_ENV is "test", so
 // nextra's evaluate() injects the dev JSX runtime while compileMdx emits
@@ -176,6 +177,36 @@ describe("remarkStripMdxJs", () => {
       expect(html).toContain("<span");
     });
 
+    // MDX compiles a capitalized element name to a bare component
+    // reference, which is undefined at render and throws a ReferenceError
+    // outside the page's compile try/catch — so `<Div>` must not count as
+    // an allowlisted `<div>`. The sanitizer's prose pass matches these
+    // case-insensitively and leaves the tag live, making this check the
+    // one that decides (hivecommons/docs#975 review).
+    it("renders a capitalized allowlisted name as text, not a live component reference", async () => {
+      const html = await compileAndRender(
+        'a <Div className="x">hi</Div> b\n\n<Code>flow</Code>\n\nafter',
+        [remarkStripMdxJs]
+      );
+      expect(html).not.toMatch(/<(Div|Code)[\s>]/);
+      expect(html).toContain("&lt;Div");
+      expect(html).toContain("&lt;Code");
+      expect(html).toContain("hi");
+    });
+
+    // The page pipeline runs the sanitizer before the compiler, and the
+    // sanitizer's prose pass matches tag names case-insensitively — it
+    // leaves `<Div>` live exactly as it leaves `<div>`. This test pins the
+    // hand-off: what the sanitizer lets through, this plugin must catch.
+    it("renders a capitalized allowlisted name as text through the sanitizer hand-off too", async () => {
+      const sanitized = sanitizeHtmlForMdx('a <Div className="x">hi</Div> b');
+      expect(sanitized).toContain("<Div"); // the sanitizer keeps it live
+      const html = await compileAndRender(sanitized, [remarkStripMdxJs]);
+      expect(html).not.toMatch(/<Div[\s>]/);
+      expect(html).toContain("&lt;Div");
+      expect(html).toContain("hi");
+    });
+
     it("keeps fragments", async () => {
       const html = await compileAndRender("<>text</>", [remarkStripMdxJs]);
       expect(html).toContain("text");
@@ -257,6 +288,26 @@ describe("remarkStripMdxJs", () => {
     expect(out.children.map(child => child.name)).toEqual([
       ...MDX_SAFE_TEXT_TAGS,
     ]);
+  });
+
+  // The allowlist comparison is case-sensitive: a capitalized variant of an
+  // allowlisted name is a component reference to MDX, not a host element,
+  // so it must be textified like any other disallowed element.
+  it("stripMdxJs textifies capitalized variants of allowlisted names", () => {
+    const capitalized = (name: string) => name[0].toUpperCase() + name.slice(1);
+    const tree = {
+      type: "root",
+      children: [...MDX_SAFE_TEXT_TAGS].map(name => ({
+        type: "mdxJsxTextElement",
+        name: capitalized(name), // <Div>, <Code>, <Span>, …
+        children: [],
+      })),
+    };
+    const out = stripMdxJs(tree);
+    expect(out.children.map(child => child.type)).toEqual(
+      [...MDX_SAFE_TEXT_TAGS].map(() => "text")
+    );
+    expect(out.children.some(child => "name" in child)).toBe(false);
   });
 
   it("stripMdxJs removes JS nodes recursively and tolerates nodes without children", () => {

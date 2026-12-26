@@ -15,9 +15,12 @@
  *    about where code ends and prose begins (hivecommons/docs#975 review).
  *
  * Uppercase names never appear here: MDX reads those as component
- * references rather than host elements, and the sanitizer escapes them in
- * prose, so one that reaches the compiler live is exactly as untrusted as a
- * stray `<form>`.
+ * references rather than host elements, so one that reaches the compiler
+ * live is undefined at render and errors the page. The sanitizer's prose
+ * pass matches names case-insensitively and leaves a capitalized variant
+ * (`<Div>`) live; the compile-time allowlist in `remarkStripMdxJs.ts`
+ * compares against this list case-sensitively, so such a tag is treated
+ * exactly like a stray `<form>` and becomes literal text.
  */
 export const MDX_SAFE_TEXT_TAGS = new Set([
   "a",

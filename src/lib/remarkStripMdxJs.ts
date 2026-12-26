@@ -92,7 +92,15 @@ function textifyDisallowedElement(
   file?: VFileLike
 ): NodeLike | null {
   if (typeof node.name !== "string") return null; // fragment `<>…</>`
-  if (MDX_SAFE_TEXT_TAGS.has(node.name.toLowerCase())) return null;
+  // Case-sensitive on purpose. The list holds only lowercase host-element
+  // names, and MDX reads a capitalized variant (`<Div>`, `<Code>`) as a
+  // component reference, not a host element: the compiler emits a bare
+  // identifier that is undefined at render and throws a ReferenceError
+  // outside the page's compile try/catch. The sanitizer's prose pass
+  // matches those names case-insensitively and leaves the tag live, so this
+  // check is what upholds the "no live element outside the list" invariant
+  // for them (hivecommons/docs#975 review).
+  if (MDX_SAFE_TEXT_TAGS.has(node.name)) return null;
   const start = node.position?.start?.offset;
   const end = node.position?.end?.offset;
   const value = file?.value;
