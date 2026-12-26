@@ -45,10 +45,11 @@ jobs:
           set -eo pipefail
           changed=$(git diff --name-only --diff-filter=AMR "origin/$BASE_REF...HEAD" -- \
             'src/*.ts' 'src/*.tsx' 'scripts/*.ts' 'netlify/*.ts' 'netlify/*.mts')
-          # Brackets in Next.js route folders are glob syntax to Stryker.
+          # Brackets in Next.js route folders are glob syntax to Stryker. Escapes
+          # do not survive npm run for a single file, so match the folder with *.
           files=$(printf '%s\n' "$changed" \
             | { grep -Ev '\.(test\.tsx?|d\.ts)$|__tests__|^$' || true; } \
-            | sed 's/[][]/[&]/g' | paste -sd, -)
+            | sed 's/\[[^]]*\]/*/g' | paste -sd, -)
           if [ -z "$files" ]; then
             echo "No mutable source changed." >> "$GITHUB_STEP_SUMMARY"
             exit 0
