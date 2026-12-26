@@ -880,5 +880,8 @@
   },
   {
     "source": "simple-workflow.md"
+  },
+  {
+    "source": "policy-enforcement.md"
   }
 ]

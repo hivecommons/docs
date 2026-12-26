@@ -429,6 +429,7 @@ const NAV_STRUCTURE_HIVE: Array<{ title: string; items: NavItem[] }> = [
       { 'Forge operation readiness bar': 'forge-readiness.md' },
       { 'Migrating a deployment from v5 to v6': 'migration-v5-v6.md' },
       { 'Simple workflow': 'simple-workflow.md' },
+      { 'Which policy rules the runtime enforces': 'policy-enforcement.md' },
     ]
   }
 ]
