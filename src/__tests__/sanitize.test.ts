@@ -653,12 +653,13 @@ describe("sanitizeHtmlForMdx — bare dangerous-tag mentions in inline code", ()
 
   // hivecommons/docs#958 review, fourth round: the mask's parse and the
   // compiler can disagree about backtick pairing even when the parse is
-  // right, because later stages re-pair — escapeStrayBraces protects code
-  // spans with its own newline-crossing regex after sanitization, and the
-  // escaped-shape retry pairs a link destination the published text no
-  // longer has. Both shapes below reached the compiler as a live <script>
-  // element when the mask restored the raw backtick form; the restore is
-  // now an entity-encoded <code> element, so no pairing can publish a tag.
+  // right, because later stages re-pair — escapeStrayBraces re-masks code
+  // spans after sanitization through the same parser-based maskCodeNodes,
+  // and the escaped-shape retry pairs a link destination the published
+  // text no longer has. Both shapes below reached the compiler as a live
+  // <script> element when the mask restored the raw backtick form; the
+  // restore is now an entity-encoded <code> element, so no pairing can
+  // publish a tag.
   it("keeps the mention inert when the escaped shape pairs a destination backtick", () => {
     const result = sanitizeHtmlForMdx(
       "[x](/u`)\n[a]<b>`)\n`<script>` alert(1) `</script>`"

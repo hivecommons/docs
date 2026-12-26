@@ -304,10 +304,11 @@ export function preservedBareTagMentionRanges(
 // is the entity-encoded tag — never the original backtick span. The mask's
 // parse decides backtick pairing on the text it sees, but the compiler sees
 // the text later stages produce, and those can re-pair: escapeStrayBraces
-// (page.tsx) protects code spans with its own newline-crossing regex after
-// sanitization, and the escaped-shape retry pairs the shape the angle-escape
-// will publish, not the shape a surviving link destination or expression
-// keeps. A byte-for-byte restore could therefore hand a raw `<script>` to
+// (page.tsx) re-masks code spans after sanitization through the same
+// parser-based maskCodeNodes (which joins a wrapped span to one line), and
+// the escaped-shape retry pairs the shape the angle-escape will publish,
+// not the shape a surviving link destination or expression keeps. A
+// byte-for-byte restore could therefore hand a raw `<script>` to
 // the compiler outside any code span (#958 review). Restoring with no
 // backticks and no raw angle brackets makes every later pairing divergence
 // able to affect appearance only: whatever pairs around it, an entity can
