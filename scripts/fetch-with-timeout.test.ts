@@ -262,6 +262,20 @@ describe("retryTransientFetchFailures", () => {
     });
     expect(sleeps).toEqual([100, 200]);
   });
+
+  it("sleeps for real between attempts when no sleep is injected", async () => {
+    vi.useFakeTimers();
+    const attempt = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: false, status: 503, body: "" })
+      .mockResolvedValueOnce({ ok: true, status: 200, body: "ok" });
+    const p = retryTransientFetchFailures(attempt);
+    await vi.advanceTimersByTimeAsync(499);
+    expect(attempt).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+    await expect(p).resolves.toMatchObject({ status: 200 });
+    expect(attempt).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("parseTimeoutMs", () => {

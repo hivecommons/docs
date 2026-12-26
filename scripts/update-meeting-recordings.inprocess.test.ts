@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
  * which exercises the real CLI but leaves v8 coverage blind to the script.
  *
  * These cases import the module in-process (vi.resetModules() per case) after
- * pointing cwd at a throwaway directory and stubbing fetch, so the same
+ * pointing process.cwd() at a throwaway directory and stubbing fetch, so the same
  * behaviour is attributed to the script in the coverage report.
  */
 
@@ -28,7 +28,6 @@ const FEED_URL =
 const CHANNEL_ID = "UCIA3fKJFv2nLoG6vKK65xLg";
 
 let caseDir: string;
-let originalCwd: string;
 let logSpy: ReturnType<typeof vi.spyOn>;
 let warnSpy: ReturnType<typeof vi.spyOn>;
 
@@ -70,14 +69,13 @@ beforeEach(() => {
   fs.mkdirSync(workRoot, { recursive: true });
   caseDir = fs.mkdtempSync(path.join(workRoot, "case-"));
   fs.mkdirSync(path.join(caseDir, "data"));
-  originalCwd = process.cwd();
-  process.chdir(caseDir);
+  // Not process.chdir(): Stryker runs tests in worker threads, which lack it.
+  vi.spyOn(process, "cwd").mockReturnValue(caseDir);
   logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
   warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
 });
 
 afterEach(() => {
-  process.chdir(originalCwd);
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   fs.rmSync(caseDir, { recursive: true, force: true });
