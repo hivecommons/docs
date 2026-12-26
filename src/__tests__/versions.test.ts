@@ -31,6 +31,8 @@ describe("getProjectFromPath", () => {
     ["/docs/crux", "crux"],
     ["/docs/crux/getting-started", "crux"],
     ["/docs/spektacular/api", "spektacular"],
+    ["/docs/buzzsaw", "buzzsaw"],
+    ["/docs/quorum/reference/contract", "quorum"],
   ] as const)("maps %s to project %s", (pathname, id) => {
     expect(getProjectFromPath(pathname).id).toBe(id);
   });

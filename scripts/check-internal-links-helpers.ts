@@ -86,6 +86,8 @@ export const PROJECT_FOR_NAV: Record<string, string> = {
   DIBS: "docs/dibs",
   CRUX: "docs/crux",
   SPEKTACULAR: "docs/spektacular",
+  BUZZSAW: "docs/buzzsaw",
+  QUORUM: "docs/quorum",
   // Shared sections (Community, …) live under docs/content/<section>/ and
   // are served at /docs/<section>/<slug>.
   GENERAL: "docs",

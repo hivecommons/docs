@@ -1,5 +1,5 @@
 // Multi-project versions config for the Hive Commons docs site
-// Supports hive, hotshot, pluk, rationguard, promptargs, dibs, crux, and spektacular with independent versioning
+// Supports hive, hotshot, pluk, rationguard, promptargs, dibs, crux, spektacular, buzzsaw, and quorum with independent versioning
 //
 // Versioning Strategy:
 // - Each project has its own version scheme
@@ -27,7 +27,9 @@ export type ProjectId =
   | "promptargs"
   | "crux"
   | "dibs"
-  | "spektacular";
+  | "spektacular"
+  | "buzzsaw"
+  | "quorum";
 
 // Version info structure
 export interface VersionInfo {
@@ -139,6 +141,24 @@ const SPEKTACULAR_VERSIONS: Record<string, VersionInfo> = {
   },
 };
 
+// buzzsaw versions
+const BUZZSAW_VERSIONS: Record<string, VersionInfo> = {
+  latest: {
+    label: "main (Latest)",
+    branch: "main",
+    isDefault: true,
+  },
+};
+
+// quorum versions
+const QUORUM_VERSIONS: Record<string, VersionInfo> = {
+  latest: {
+    label: "main (Latest)",
+    branch: "main",
+    isDefault: true,
+  },
+};
+
 // All projects configuration
 export const PROJECTS: Record<ProjectId, ProjectConfig> = {
   hive: {
@@ -205,6 +225,22 @@ export const PROJECTS: Record<ProjectId, ProjectConfig> = {
     contentPath: "docs/content/spektacular",
     versions: SPEKTACULAR_VERSIONS,
   },
+  buzzsaw: {
+    id: "buzzsaw",
+    name: "Buzzsaw",
+    basePath: "buzzsaw",
+    currentVersion: "main",
+    contentPath: "docs/content/buzzsaw",
+    versions: BUZZSAW_VERSIONS,
+  },
+  quorum: {
+    id: "quorum",
+    name: "Quorum",
+    basePath: "quorum",
+    currentVersion: "main",
+    contentPath: "docs/content/quorum",
+    versions: QUORUM_VERSIONS,
+  },
 };
 
 // Get project from URL pathname
@@ -229,6 +265,12 @@ export function getProjectFromPath(pathname: string): ProjectConfig {
   }
   if (pathname.startsWith("/docs/spektacular")) {
     return PROJECTS.spektacular;
+  }
+  if (pathname.startsWith("/docs/buzzsaw")) {
+    return PROJECTS.buzzsaw;
+  }
+  if (pathname.startsWith("/docs/quorum")) {
+    return PROJECTS.quorum;
   }
   return PROJECTS.hive;
 }

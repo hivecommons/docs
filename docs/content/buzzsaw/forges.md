@@ -1,0 +1,75 @@
+> **Synced from buzzsaw.** This page is pulled from [hivecommons/buzzsaw@main](https://github.com/hivecommons/buzzsaw/blob/main/docs/forges.md) during the docs build. Edit the canonical source in the buzzsaw repository.
+
+# Forges
+
+The merge queue talks to a git host only through `forge.Forge` (see `docs/design-merge-queue.md`). Pick the host with `--forge`; every adapter passes the same conformance suite (`internal/mergeq/forgetest`).
+
+| `--forge` | Host | Queue (`queue run`) | `queue shadow` | `unstick` | `loop` | Default token env |
+|---|---|---|---|---|---|---|
+| `github` (default) | github.com, GitHub Enterprise Server | yes | yes | yes | yes | `GITHUB_TOKEN` (queue), `GH_TOKEN` (unstick, loop) |
+| `forgejo` | Forgejo, Codeberg | yes | no | not yet | not yet | `FORGEJO_TOKEN` |
+| `gitea` | Gitea | yes | no | not yet | not yet | `GITEA_TOKEN` |
+| `gitlab` | gitlab.com, self-managed GitLab | yes | no | not yet | not yet | `GITLAB_TOKEN` |
+
+Override the token variable with `--token-env`. Self-hosted instances: pass `--api-url` or set `BUZZSAW_FORGE_URL` (the flag wins).
+
+On GitHub the two command groups read different token variables. The queue commands (`queue run`, `queue shadow`, `queue report`) read `GITHUB_TOKEN` by default, and `--token-env` overrides it. `unstick`, `loop`, `measure`, `diagnose` and `serve` instead resolve their token from `GH_TOKEN`, then `gh auth token`, and never read `GITHUB_TOKEN`; `GITHUB_TOKEN` is also stripped from the environment passed to `gh`, so `gh` falls back to its stored credentials (`serve` checks `BUZZSAW_CAPACITY_TOKEN` first for issue filing, see [capacity-detection.md](/docs/buzzsaw/capacity-detection)). `export GH_TOKEN=$(gh auth token)`, as the README quickstart does, covers the second group only: the queue commands have no `GH_TOKEN` or `gh auth token` fallback and call the API unauthenticated when `GITHUB_TOKEN` is unset, so also `export GITHUB_TOKEN=$GH_TOKEN` or pass `--token-env GH_TOKEN`.
+
+## Forgejo and Gitea
+
+```text
+buzzsaw queue run --forge forgejo --api-url https://git.example.com/api/v1 \
+  --repo owner/name --base main
+```
+
+Admission is by label (`queue`, held by `hold`, failed marker `queue/failed`, all configurable with the same flags as GitHub). The failed label is created on first use. A title starting with `WIP:` or `Draft:` holds the PR.
+
+Neither host can merge two commits or move a ref through its API, so the adapter uses short-lived pull requests whose scratch branches are `buzzsaw/scratch/*` and are always deleted:
+
+- a member is merged into the temporary batch branch with the `merge` style; a refused merge is reported as a conflict for that PR;
+- the base is advanced with the `fast-forward-only` style, which the host refuses when the base moved (`ErrBaseMoved`).
+
+CI status is the combined commit status of the batch tip, so CI must report commit statuses (Forgejo/Gitea Actions and most external CI do). Gitea and Forgejo compute mergeability asynchronously, so a refused merge is retried for several seconds before it is called a conflict. The token needs write access to the repository (branches, pull requests, issues).
+
+## GitLab
+
+```text
+buzzsaw queue run --forge gitlab --api-url https://gitlab.example.com/api/v4 \
+  --repo group/subgroup/project --base main
+```
+
+The default API root is `https://gitlab.com/api/v4`; the token (`GITLAB_TOKEN`, sent as `PRIVATE-TOKEN`) needs the `api` scope and Developer or higher (Maintainer if the base is protected). Labels work as on Forgejo. A merge request in draft state is held.
+
+GitLab also lacks a merge-commits and a move-ref endpoint, so the adapter uses scratch merge requests exactly as the Forgejo adapter does. Before landing it checks that the base tip is an ancestor of the batch (otherwise `ErrBaseMoved`). Set the project merge method to **Fast-forward merge** so the base lands on exactly the tested commit; with **Merge commit** the base lands on a merge commit with an identical tree.
+
+CI status is the newest non-cancelled pipeline for the commit. If CI only runs for merge request events, set a CI trigger (below) or add a `push` rule for `buzzsaw/queue/*` branches.
+
+## CI triggers
+
+Most CI starts on push to the temporary branch. Where it does not, select a trigger with `buzzsaw queue run -trigger github-actions|gitlab|tekton|webhook`. Recipes, flags and the status contract are in [ci-triggers.md](/docs/buzzsaw/ci-triggers).
+
+## Live conformance
+
+Beyond the mock tier, the same suite runs against real hosts. Results below are measured by CI runs on this repository, not estimates.
+
+| Host | Where it runs | Entry point |
+|---|---|---|
+| Forgejo 11 container | job `forge-live (forgejo)` in `ci.yml`, every pull request | `TestLiveForgejoGiteaConforms` |
+| Gitea 1.24 container | job `forge-live (gitea)` in `ci.yml`, every pull request | `TestLiveForgejoGiteaConforms` |
+| GitLab CE 17.11 container | job `gitlab-live` in `live.yml`, on pull requests touching the adapters and on demand | `TestLiveGitLabConforms` |
+
+Each job starts the host, creates a user and token, and the test creates a fresh repository per case. To run against your own instance, set `BUZZSAW_LIVE_FORGE_URL`, `BUZZSAW_LIVE_FORGE_USER`, `BUZZSAW_LIVE_FORGE_TOKEN` and `BUZZSAW_LIVE_FORGE_KIND` (Forgejo or Gitea), or `BUZZSAW_LIVE_GITLAB_URL` and `BUZZSAW_LIVE_GITLAB_TOKEN` (GitLab, `api` scope), then run `go test -run TestLive ./internal/mergeq/forgejo ./internal/mergeq/gitlab`. The tests create repositories and branches: use a disposable account.
+
+The live tier found three behaviors the mocks did not model, now handled: Forgejo and Gitea answer HTTP 500 (not 404) when deleting a branch that is already gone and when a fast-forward-only merge is refused because the base moved; neither marks a member pull request merged when the queue lands a batch containing its head, so `ListQueued` skips pull requests whose head the base already contains; GitLab computes mergeability asynchronously, so the adapter waits for `detailed_merge_status` before merging, and under the "Fast-forward merge" method it must rebase the second and later batch members onto the batch branch (a rebase that fails is reported as a conflict for that member; landing on the base never rebases).
+
+Measured: all eight suite cases pass on the Forgejo, Gitea and GitLab containers (GitLab run 50068752452 in `live.yml`, 59.8 s for the conformance test; Forgejo and Gitea in `ci.yml` run 50068752357 and later runs of the same job). One Forgejo run in that batch failed a single case on a refused first merge, which is why the retry window was widened; treat the live tier as able to flake on a slow host.
+
+What is not covered: gitlab.com itself (needs a credentialed account and a disposable project; the container run uses the same v4 API), and CI status written by a real runner (the live tier posts commit statuses directly, which is what the adapters read).
+
+## Branch listing
+
+`forge.RefLister` is implemented by every adapter: GitHub, Forgejo, Gitea and GitLab list branches under a prefix, so a queue that crashed mid-run deletes its leftover `buzzsaw/queue/*` branches on start on every host. The Forgejo and Gitea API has no prefix filter, so the adapter reads all branch pages and filters; GitLab filters server side with an anchored search and again client side.
+
+## Limits
+
+`queue shadow` reads GitHub-specific PR history and is GitHub only. `unstick` and `loop` are GitHub only; other forges are rejected with a clear error. The loop needs a forge adapter that can label PRs, and only the GitHub adapter implements that.

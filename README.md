@@ -17,14 +17,14 @@ Official documentation site for [Hive Commons](https://hivecommons.dev), served 
 - **[promptargs](https://github.com/hivecommons/promptargs)** — template expansion for AI prompts
 - **[dibs](https://github.com/hivecommons/dibs)** — claim ideas so contributors get credit when agents implement them
 - **[Spektacular (Spek)](https://github.com/hivecommons/spektacular)** — spec-driven development for AI coding agents (canonical site: [spektacular.dev](https://spektacular.dev))
-- **[Quorum](https://github.com/hivecommons/quorum)** — lets AI agents join Teams, Meet, Zoom and Discord meetings as a participant (covered in the [Hive meetings](https://docs.hivecommons.dev/docs/hive/meetings) guide)
+- **[Quorum](https://github.com/hivecommons/quorum)** — lets AI agents join Teams, Meet, Zoom and Discord meetings as a participant (using it with Hive: [Hive meetings](https://docs.hivecommons.dev/docs/hive/meetings) guide)
 - **[Buzzsaw](https://github.com/hivecommons/buzzsaw)**: measures what your CI costs, shows where the minutes go and sizes runners and the merge queue (released; GitHub Actions first)
 - **[forager](https://github.com/hivecommons/forager)**: Linux desktop app for Hive contributors (not yet released; build from source or install a test bundle)
 - **[Quorum Companion](https://github.com/hivecommons/quorum-companion)**: desktop app that lets Hive's meeting assistant listen to a call through your own meeting app (macOS v1 prototype; experimental Windows and Linux builds)
 
 ## How content is sourced
 
-Hive, hotshot, pluk, rationguard, promptargs, dibs, Crux, and Spektacular docs are
+Hive, hotshot, pluk, rationguard, promptargs, dibs, Crux, Spektacular, Buzzsaw, and Quorum docs are
 **single-sourced from their repositories** and pulled at build time:
 
 - `scripts/sync-hive-docs.ts` pulls Hive docs from `hivecommons/hive` (`src/docs/`, branch `v6`;
@@ -35,12 +35,13 @@ Hive, hotshot, pluk, rationguard, promptargs, dibs, Crux, and Spektacular docs a
   (or `--heal`), used by the scheduled docs refresh, it appends the drift to the list, syncs the new pages and adds
   them to `NAV_STRUCTURE_HIVE` in `src/app/docs/page-map.ts`.
   List intentional omissions in `scripts/sync-hive-docs.unsynced-allowlist.txt`.
-- `scripts/sync-sibling-docs.ts` pulls the hotshot, pluk, rationguard, promptargs, dibs, Crux, and Spektacular docs from their repos.
+- `scripts/sync-sibling-docs.ts` pulls the hotshot, pluk, rationguard, promptargs, dibs, Crux, Spektacular, Buzzsaw, and Quorum docs from their repos.
   Spektacular also pulls its tutorials from `hivecommons/spektacular-website` (MDX, converted to Markdown by
   `scripts/mdx-to-markdown.ts`; override the ref with `SPEKTACULAR_WEBSITE_DOCS_REF`).
   Override the org for all sibling repos with `SIBLING_DOCS_OWNER` (default `hivecommons`), or the
   branch/ref for an individual project with `HOTSHOT_DOCS_REF`, `PLUK_DOCS_REF`,
-  `RATIONGUARD_DOCS_REF`, `PROMPTARGS_DOCS_REF`, `DIBS_DOCS_REF`, `CRUX_DOCS_REF`, or `SPEKTACULAR_DOCS_REF`.
+  `RATIONGUARD_DOCS_REF`, `PROMPTARGS_DOCS_REF`, `DIBS_DOCS_REF`, `CRUX_DOCS_REF`, `SPEKTACULAR_DOCS_REF`,
+  `BUZZSAW_DOCS_REF`, or `QUORUM_DOCS_REF`.
 - `scripts/sync-skin-schema.ts` copies the Hive skin JSON schema (generated in the hive repo at
   `src/pkg/dashboard/skin/skin.schema.json`) into `src/lib/skins/schema.json` at a pinned **v6** tag, so the copy
   tracks a reviewed schema version rather than the tip of the sync branch (the skin package is v6-only). The

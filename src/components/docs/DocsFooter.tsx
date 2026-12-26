@@ -334,6 +334,30 @@ export default function Footer() {
                     dibs
                   </Link>
                 </li>
+                <li>
+                  <Link
+                    href="/docs/buzzsaw/overview/introduction"
+                    className={`text-xs sm:text-sm transition-colors duration-200 inline-block ${
+                      isDark
+                        ? 'text-ink-3 hover:text-ink'
+                        : 'text-ink-2 hover:text-ink'
+                    }`}
+                  >
+                    Buzzsaw
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="/docs/quorum/overview/introduction"
+                    className={`text-xs sm:text-sm transition-colors duration-200 inline-block ${
+                      isDark
+                        ? 'text-ink-3 hover:text-ink'
+                        : 'text-ink-2 hover:text-ink'
+                    }`}
+                  >
+                    Quorum
+                  </Link>
+                </li>
               </ul>
             </div>
 

@@ -17,6 +17,8 @@ function getProjectFromSlug(slug: string[]): ProjectId {
     if (slug[0] === 'dibs') return 'dibs'
     if (slug[0] === 'crux') return 'crux'
     if (slug[0] === 'spektacular') return 'spektacular'
+    if (slug[0] === 'buzzsaw') return 'buzzsaw'
+    if (slug[0] === 'quorum') return 'quorum'
   }
   return 'hive'
 }

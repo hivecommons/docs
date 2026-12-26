@@ -74,6 +74,20 @@
         "branch": "main",
         "isDefault": true
       }
+    },
+    "buzzsaw": {
+      "latest": {
+        "label": "main (Latest)",
+        "branch": "main",
+        "isDefault": true
+      }
+    },
+    "quorum": {
+      "latest": {
+        "label": "main (Latest)",
+        "branch": "main",
+        "isDefault": true
+      }
     }
   },
   "projects": {
@@ -115,6 +129,16 @@
     "spektacular": {
       "name": "Spektacular",
       "basePath": "spektacular",
+      "currentVersion": "main"
+    },
+    "buzzsaw": {
+      "name": "Buzzsaw",
+      "basePath": "buzzsaw",
+      "currentVersion": "main"
+    },
+    "quorum": {
+      "name": "Quorum",
+      "basePath": "quorum",
       "currentVersion": "main"
     }
   },
@@ -164,6 +188,18 @@
       "href": "/docs/spektacular/overview/introduction",
       "description": "Spec-driven development for AI coding agents (canonical site: spektacular.dev)",
       "secondary": true
+    },
+    {
+      "title": "Buzzsaw",
+      "href": "/docs/buzzsaw/overview/introduction",
+      "description": "Measure CI cost and size runners and the merge queue",
+      "secondary": true
+    },
+    {
+      "title": "Quorum",
+      "href": "/docs/quorum/overview/introduction",
+      "description": "Let AI agents join live meetings as a participant",
+      "secondary": true
     }
   ],
   "editBaseUrls": {
@@ -174,7 +210,9 @@
     "promptargs": "https://github.com/hivecommons/promptargs/edit/main",
     "spektacular": "https://github.com/hivecommons/spektacular/edit/main",
     "crux": "https://github.com/hivecommons/crux/edit/main",
-    "dibs": "https://github.com/hivecommons/dibs/edit/main"
+    "dibs": "https://github.com/hivecommons/dibs/edit/main",
+    "buzzsaw": "https://github.com/hivecommons/buzzsaw/edit/main",
+    "quorum": "https://github.com/hivecommons/quorum/edit/main"
   },
-  "updatedAt": "2026-12-13T17:18:25.878Z"
+  "updatedAt": "2026-12-26T22:39:08.248Z"
 }

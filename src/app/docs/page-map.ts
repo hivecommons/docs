@@ -24,6 +24,10 @@ export function getContentPath(projectId: ProjectId): string {
       return path.join(process.cwd(), 'docs', 'content', 'crux')
     case 'spektacular':
       return path.join(process.cwd(), 'docs', 'content', 'spektacular')
+    case 'buzzsaw':
+      return path.join(process.cwd(), 'docs', 'content', 'buzzsaw')
+    case 'quorum':
+      return path.join(process.cwd(), 'docs', 'content', 'quorum')
     case 'hive':
     default:
       return path.join(process.cwd(), 'docs', 'content', 'hive')
@@ -47,6 +51,10 @@ export function getBasePath(projectId: ProjectId): string {
       return 'docs/crux'
     case 'spektacular':
       return 'docs/spektacular'
+    case 'buzzsaw':
+      return 'docs/buzzsaw'
+    case 'quorum':
+      return 'docs/quorum'
     case 'hive':
     default:
       return 'docs/hive'
@@ -537,6 +545,64 @@ const NAV_STRUCTURE_SPEKTACULAR: Array<{ title: string; items: NavItem[] }> = [
   }
 ]
 
+// Buzzsaw Navigation Structure (synced from hivecommons/buzzsaw)
+const NAV_STRUCTURE_BUZZSAW: Array<{ title: string; items: NavItem[] }> = [
+  {
+    title: 'Overview',
+    items: [
+      { 'Introduction': 'readme.md' },
+      { 'Roadmap': 'roadmap.md' },
+    ]
+  },
+  {
+    title: 'Guides',
+    items: [
+      { 'Using Buzzsaw with Hive': 'using-buzzsaw-with-hive.md' },
+      { 'Forges': 'forges.md' },
+      { 'CI triggers': 'ci-triggers.md' },
+      { 'Unstick': 'unstick.md' },
+      { 'Loop': 'loop.md' },
+    ]
+  },
+  {
+    title: 'Reference',
+    items: [
+      { 'Sizing model': 'sizing-model.md' },
+      { 'Cache economics': 'cache-economics.md' },
+      { 'Capacity detection': 'capacity-detection.md' },
+      { 'Review readiness': 'review-readiness.md' },
+      { 'Review time': 'review-time.md' },
+      { 'Event log': 'event-log.md' },
+      { 'Service objectives': 'slo.md' },
+      { 'Results': 'results.md' },
+    ]
+  }
+]
+
+// Quorum Navigation Structure (synced from hivecommons/quorum)
+const NAV_STRUCTURE_QUORUM: Array<{ title: string; items: NavItem[] }> = [
+  {
+    title: 'Overview',
+    items: [
+      { 'Introduction': 'readme.md' },
+      { 'Roadmap': 'roadmap.md' },
+    ]
+  },
+  {
+    title: 'Guides',
+    items: [
+      { 'Self-hosted audio services': 'selfhost.md' },
+    ]
+  },
+  {
+    title: 'Reference',
+    items: [
+      { 'Contract': 'contract.md' },
+      { 'Data handling': 'data-handling.md' },
+    ]
+  }
+]
+
 // Shared sections that appear once, below the projects, in every sidebar.
 // Files live in docs/content/<section>/ (not synced from any project) and
 // are routed at /docs/<section>/... — see GENERAL_SECTION_DIRS.
@@ -577,6 +643,10 @@ function getProjectNavStructure(projectId: ProjectId): Array<{ title: string; it
       return NAV_STRUCTURE_CRUX
     case 'spektacular':
       return NAV_STRUCTURE_SPEKTACULAR
+    case 'buzzsaw':
+      return NAV_STRUCTURE_BUZZSAW
+    case 'quorum':
+      return NAV_STRUCTURE_QUORUM
     case 'hive':
     default:
       return NAV_STRUCTURE_HIVE

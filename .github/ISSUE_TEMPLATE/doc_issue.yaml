@@ -13,7 +13,7 @@ body:
         you could contribute to.
 
         Most project pages (Hive, Crux, hotshot, pluk, rationguard,
-        promptargs, dibs and Spektacular) are synced from each project's own
+        promptargs, dibs, Spektacular, Buzzsaw and Quorum) are synced from each project's own
         repository at build time — see [How content is
         sourced](https://github.com/hivecommons/docs#how-content-is-sourced).
         Fixes to that content land in the project repository; this

@@ -44,6 +44,8 @@ const PROJECT_IDS: ProjectId[] = [
   "promptargs",
   "dibs",
   "spektacular",
+  "buzzsaw",
+  "quorum",
 ];
 
 const COMMUNITY_PAGES: Array<[name: string, slug: string, file: string]> = [
