@@ -267,8 +267,18 @@ describe("retryTransientFetchFailures", () => {
     vi.useFakeTimers();
     const attempt = vi
       .fn()
-      .mockResolvedValueOnce({ ok: false, status: 503, body: "" })
-      .mockResolvedValueOnce({ ok: true, status: 200, body: "ok" });
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 503,
+        statusText: "Service Unavailable",
+        body: "",
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        statusText: "OK",
+        body: "ok",
+      });
     const p = retryTransientFetchFailures(attempt);
     await vi.advanceTimersByTimeAsync(499);
     expect(attempt).toHaveBeenCalledTimes(1);

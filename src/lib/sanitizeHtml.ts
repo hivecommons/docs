@@ -71,10 +71,6 @@ function escapeAngle(s: string): string {
     .replace(/"/g, "&quot;");
 }
 
-// Re-exported for the compile-time allowlist enforcement that shares it
-// (remarkStripMdxJs); the definition and its rationale live in mdxSafeTags.
-export { MDX_SAFE_TEXT_TAGS };
-
 // Fenced code blocks and inline code spans are literal in MDX, so `<name>`
 // placeholders inside them must survive untouched; escaping them renders as
 // a visible `&lt;name&gt;` in the published page.
