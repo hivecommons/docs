@@ -23,6 +23,7 @@ const netlifyToml = read("netlify.toml");
 const runSyncStep = read("scripts", "run-sync-step.ts");
 const meetingRecordings = read("scripts", "update-meeting-recordings.ts");
 const searchRoute = read("src", "app", "api", "search", "route.ts");
+const docsPage = read("src", "app", "docs", "[...slug]", "page.tsx");
 const relaySource = read("netlify", "nps-relay", "relay.ts");
 const packageJson = JSON.parse(read("package.json")) as {
   scripts: { prebuild: string };
@@ -118,6 +119,14 @@ describe("runbooks/site-rollback.md matches the deploy", () => {
     // The runbook reads it "in the function logs (route `search`)": the
     // search route must still label its metrics `search`.
     expect(searchRoute).toContain('recordApiRequest("search"');
+  });
+
+  it("names the docs-page compile-failure log line and its route", () => {
+    expect(runbook).toContain("`docs page MDX compilation failed`");
+    expect(docsPage).toContain("'docs page MDX compilation failed'");
+    // The runbook reads it "in the function logs (route `docs`)": the docs
+    // page must still label its log route `docs`.
+    expect(docsPage).toContain("route: 'docs'");
   });
 
   it("names the NPS function shipped with the site and its secret", () => {

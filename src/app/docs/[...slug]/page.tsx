@@ -10,6 +10,7 @@ import { rewriteRelativeDocLinks } from '@/lib/rewriteDocLinks'
 import { DESIGN_RECORD_ATTRIBUTE, DESIGN_RECORD_VALUE, isDesignRecordPage } from '@/lib/designRecord'
 import { canonicalUpstreamUrl } from '@/lib/canonicalUpstream'
 import { remarkStripMdxJs } from '@/lib/remarkStripMdxJs'
+import { logger } from '@/lib/logger'
 import { buildPageMap, canonicalRouteForFile, docsContentPath, getContentPath, isGeneralSectionFile } from '../page-map'
 import { CURRENT_VERSION, type ProjectId } from '@/config/versions'
 import { MeetingsPage } from '@/components/community/MeetingsPage'
@@ -418,8 +419,14 @@ export default async function DocPage({ params }: Props) {
     })
 
     evaluated = evaluate(compiled, components)
-  } catch {
-    // If MDX compilation fails, fall back to plain text rendering
+  } catch (error) {
+    // If MDX compilation fails, fall back to plain text rendering. The page
+    // still answers 200, so this line is the only sign that it is broken.
+    logger.error('docs page MDX compilation failed', {
+      route: 'docs',
+      file: path.posix.join(sourceBaseDir(filePath, projectId), path.posix.basename(filePath)),
+      error: error instanceof Error ? error.message : String(error),
+    })
     compilationFailed = true
   }
 
