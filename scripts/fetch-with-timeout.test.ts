@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  FetchTimeoutError,
   fetchBytesWithTimeout,
   fetchTextWithTimeout,
   parseTimeoutMs,
+  retryTransientFetchFailures,
 } from "./fetch-with-timeout";
 
 // A fetch that never resolves but rejects when its signal aborts.
@@ -126,6 +128,139 @@ describe("fetchBytesWithTimeout", () => {
     );
     await vi.advanceTimersByTimeAsync(5000);
     await assertion;
+  });
+});
+
+describe("FetchTimeoutError", () => {
+  it("is thrown for a fetch that exceeds its deadline", async () => {
+    vi.useFakeTimers();
+    const p = fetchTextWithTimeout("https://x.test/slow", {}, 5000, hanging);
+    const assertion = expect(p).rejects.toBeInstanceOf(FetchTimeoutError);
+    await vi.advanceTimersByTimeAsync(5000);
+    await assertion;
+  });
+});
+
+describe("retryTransientFetchFailures", () => {
+  const noSleep = async () => {};
+
+  it("returns the first non-transient response without retrying", async () => {
+    const attempt = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      statusText: "OK",
+      body: "fine",
+    }));
+    await expect(
+      retryTransientFetchFailures(attempt, { sleep: noSleep })
+    ).resolves.toEqual({
+      ok: true,
+      status: 200,
+      statusText: "OK",
+      body: "fine",
+    });
+    expect(attempt).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not retry non-transient statuses such as 404", async () => {
+    const attempt = vi.fn(
+      async () =>
+        new Response("missing", { status: 404, statusText: "Not Found" })
+    );
+    const res = await retryTransientFetchFailures(
+      () =>
+        attempt().then(r => ({
+          ok: r.ok,
+          status: r.status,
+          statusText: r.statusText,
+          body: "x",
+        })),
+      { sleep: noSleep }
+    );
+    expect(res.status).toBe(404);
+    expect(attempt).toHaveBeenCalledTimes(1);
+  });
+
+  it("retries a transient 503 and returns the next response", async () => {
+    // The Fastly "Backend.max_conn reached" flake from hivecommons/docs#975.
+    const attempt = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: false,
+        status: 503,
+        statusText: "Service Unavailable",
+        body: "",
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        status: 200,
+        statusText: "OK",
+        body: "recovered",
+      });
+    await expect(
+      retryTransientFetchFailures(attempt, { sleep: noSleep })
+    ).resolves.toEqual({
+      ok: true,
+      status: 200,
+      statusText: "OK",
+      body: "recovered",
+    });
+    expect(attempt).toHaveBeenCalledTimes(2);
+  });
+
+  it("returns the last transient response when retries are exhausted", async () => {
+    const attempt = vi.fn(async () => ({
+      ok: false,
+      status: 503,
+      statusText: "Service Unavailable",
+      body: "",
+    }));
+    const res = await retryTransientFetchFailures(attempt, {
+      retries: 2,
+      sleep: noSleep,
+    });
+    expect(res.status).toBe(503);
+    expect(attempt).toHaveBeenCalledTimes(3);
+  });
+
+  it("retries thrown network errors but rethrows the last one", async () => {
+    const attempt = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("ECONNRESET"))
+      .mockRejectedValueOnce(new Error("ECONNRESET again"));
+    await expect(
+      retryTransientFetchFailures(attempt, { retries: 1, sleep: noSleep })
+    ).rejects.toThrow("ECONNRESET again");
+    expect(attempt).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not retry a timeout error", async () => {
+    const attempt = vi
+      .fn()
+      .mockRejectedValue(new FetchTimeoutError("timed out"));
+    await expect(
+      retryTransientFetchFailures(attempt, { sleep: noSleep })
+    ).rejects.toThrow("timed out");
+    expect(attempt).toHaveBeenCalledTimes(1);
+  });
+
+  it("backs off, doubling the delay after each attempt", async () => {
+    const sleeps: number[] = [];
+    const sleep = async (ms: number) => {
+      sleeps.push(ms);
+    };
+    const attempt = vi.fn(async () => ({
+      ok: false,
+      status: 503,
+      statusText: "Service Unavailable",
+      body: "",
+    }));
+    await retryTransientFetchFailures(attempt, {
+      retries: 2,
+      backoffMs: 100,
+      sleep,
+    });
+    expect(sleeps).toEqual([100, 200]);
   });
 });
 

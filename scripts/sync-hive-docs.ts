@@ -4,7 +4,10 @@ import {
   rewriteLinkTarget as rewriteSharedLinkTarget,
   rewriteMarkdownLinks,
 } from "./link-rewrite";
-import { fetchTextWithTimeout } from "./fetch-with-timeout";
+import {
+  fetchTextWithTimeout,
+  retryTransientFetchFailures,
+} from "./fetch-with-timeout";
 import { hardenInstallCommands } from "./harden-install-commands";
 import { normalizeFences } from "./markdown-fences";
 import { scrubLegacyBranding } from "./scrub-legacy-branding";
@@ -209,7 +212,11 @@ function applyLocalHiveOverlays(content: string, source: string): string {
 }
 
 async function fetchText(url: string): Promise<string> {
-  const response = await fetchTextWithTimeout(url);
+  // raw.githubusercontent.com occasionally flakes with a transient 503
+  // ("Backend.max_conn reached", #975); retry those before failing the build.
+  const response = await retryTransientFetchFailures(() =>
+    fetchTextWithTimeout(url)
+  );
   if (!response.ok) {
     throw new Error(
       `failed to fetch ${url}: ${response.status} ${response.statusText}`
@@ -409,9 +416,11 @@ export function formatDriftReport(opts: {
 async function listUpstreamDocs(): Promise<string[]> {
   const url = `https://api.github.com/repos/${owner}/${repo}/git/trees/${branch}?recursive=1`;
   const token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN;
-  const response = await fetchTextWithTimeout(url, {
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-  });
+  const response = await retryTransientFetchFailures(() =>
+    fetchTextWithTimeout(url, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    })
+  );
   if (!response.ok) {
     throw new Error(
       `failed to list ${url}: ${response.status} ${response.statusText}`
