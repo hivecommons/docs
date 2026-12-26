@@ -33,6 +33,13 @@ be re-published.
    found and are missing from `/api/search`, which still answers 200. A nav
    entry whose file was renamed or not synced is the usual cause; fix it in
    the source repo (section 4).
+5. Search the function logs for `docs page MDX compilation failed` (route
+   `docs`). Its `file` names the content file whose MDX did not compile; the
+   page still answers 200 with its raw source, so this line is the only sign
+   that it is broken. Pages render per request, so the line repeats once per
+   view. Content resynced daily from a project repo is the usual cause — a
+   resync can break a page with no change authored here; fix it in the source
+   repo (section 4).
 
 ## 2. Mitigate: restore the last good deploy
 

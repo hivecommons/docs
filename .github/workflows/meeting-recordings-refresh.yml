@@ -64,7 +64,11 @@ jobs:
 
             The hive sweep merges this PR once CI is green.
       - name: Trigger Netlify rebuild
-        if: env.NETLIFY_BUILD_HOOK_URL != ''
+        # Run even when the feed read failed: the script exits 1 on a scheduled
+        # run so the failure is visible, but a red run must not skip the daily
+        # site rebuild — on a day with no merges this hook is the only thing
+        # that reruns the prebuild docs syncs.
+        if: ${{ !cancelled() && env.NETLIFY_BUILD_HOOK_URL != '' }}
         env:
           NETLIFY_BUILD_HOOK_URL: ${{ secrets.NETLIFY_BUILD_HOOK_URL }}
         run: curl --fail -sS -X POST "$NETLIFY_BUILD_HOOK_URL"
