@@ -1,0 +1,1 @@
+- Fix the CONTRIBUTING instruction for mutation testing bracketed Next.js route files: quoting the path mutates nothing, so use `*` for the bracketed folder.
