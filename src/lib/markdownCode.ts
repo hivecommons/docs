@@ -15,6 +15,15 @@ import { gfm } from "micromark-extension-gfm";
 
 export const MARKDOWN_FENCE = /`{3,}[\s\S]*?`{3,}|~{3,}[\s\S]*?~{3,}/g;
 
+// MARKDOWN_FENCE also matches a mid-line backtick run, which the grammar
+// reads as a code-span delimiter, not a fence. The nesting guard below must
+// not use it as-is: a mid-line ``` … ``` pair would hide the list markers
+// between them from the check, and the parse would then overflow on the
+// nested list those markers build (hivecommons/docs#975 review). This
+// pattern only matches runs that start a line, as a fence must.
+const LINE_START_FENCE =
+  /(?:^|\n)[ \t]{0,3}(?:`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:^|\n)[ \t]{0,3}(?:`{3,}|~{3,})[^\n]*/g;
+
 // Deeply nested lists and blockquotes are quadratic in the markdown parser
 // (a 5000-marker block costs tens of seconds) and eventually overflow its
 // recursion, while a legitimate block never nests anywhere near this deep:
@@ -69,17 +78,29 @@ interface PositionedNode {
  *
  * A document that is a nesting hazard is returned unmasked. Callers then
  * escape its code too, which can show an entity in a code span but never
- * leaves a stray `<` or `{` for the compiler.
+ * leaves a stray `<` or `{` for the compiler. A document whose parse itself
+ * overflows is returned unmasked for the same reason: the caller's escape
+ * pass may show an entity, but the page renders instead of erroring.
  */
 export function maskCodeNodes(
   doc: string,
   put: (text: string) => string
 ): string {
   // Indentation inside a fence (ASCII diagrams) is not nesting.
-  if (blockIsNestingHazard(doc.replace(MARKDOWN_FENCE, ""))) return doc;
+  if (blockIsNestingHazard(doc.replace(LINE_START_FENCE, ""))) return doc;
 
+  let parsed: PositionedNode;
+  try {
+    parsed = fromMarkdown(doc, MDX_MARKDOWN) as unknown as PositionedNode;
+  } catch {
+    // The guard's heuristics cannot foresee every shape the grammar parses
+    // recursively (a fence it does not recognize hiding the markers, say);
+    // an overflowing parse must degrade to the unmasked fallback, not throw
+    // out of the sanitize pass the page calls outside its try/catch.
+    return doc;
+  }
   const nodes: PositionedNode[] = [];
-  const stack = [fromMarkdown(doc, MDX_MARKDOWN) as unknown as PositionedNode];
+  const stack = [parsed];
   while (stack.length > 0) {
     const node = stack.pop() as PositionedNode;
     if (node.type === "code" || node.type === "inlineCode") {

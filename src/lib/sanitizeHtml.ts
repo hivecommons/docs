@@ -12,6 +12,7 @@ import { gfm } from "micromark-extension-gfm";
 import { mdxFromMarkdown } from "mdast-util-mdx";
 import { mdxjs } from "micromark-extension-mdxjs";
 
+import { MDX_SAFE_TEXT_TAGS } from "./mdxSafeTags";
 import {
   MARKDOWN_FENCE,
   blockIsNestingHazard,
@@ -70,38 +71,9 @@ function escapeAngle(s: string): string {
     .replace(/"/g, "&quot;");
 }
 
-const MDX_SAFE_TEXT_TAGS = new Set([
-  "a",
-  "blockquote",
-  "br",
-  "code",
-  "details",
-  "div",
-  "em",
-  "h1",
-  "h2",
-  "h3",
-  "h4",
-  "h5",
-  "h6",
-  "hr",
-  "img",
-  "kbd",
-  "li",
-  "ol",
-  "p",
-  "pre",
-  "span",
-  "strong",
-  "summary",
-  "table",
-  "tbody",
-  "td",
-  "th",
-  "thead",
-  "tr",
-  "ul",
-]);
+// Re-exported for the compile-time allowlist enforcement that shares it
+// (remarkStripMdxJs); the definition and its rationale live in mdxSafeTags.
+export { MDX_SAFE_TEXT_TAGS };
 
 // Fenced code blocks and inline code spans are literal in MDX, so `<name>`
 // placeholders inside them must survive untouched; escaping them renders as

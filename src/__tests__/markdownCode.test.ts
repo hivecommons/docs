@@ -44,6 +44,15 @@ describe("maskCodeNodes", () => {
     const src = "- ".repeat(150) + "`x`";
     expect(mask(src)).toBe(src);
   });
+
+  it("masks nothing when a mid-line triple-backtick pair hides the nesting", () => {
+    // The guard must only recognize fences that start a line: this pair is
+    // a code-span delimiter to the grammar, and the markers between the two
+    // build a list deep enough to overflow the parser's recursion
+    // (hivecommons/docs#975 review).
+    const src = "a ``` b\n" + "- ".repeat(5000) + "x\nc ``` <d>";
+    expect(mask(src)).toBe(src);
+  });
 });
 
 // The shapes that broke the nine pages in hivecommons/docs#973.
@@ -84,5 +93,56 @@ describe("content shapes that used to break the page", () => {
     const src =
       'a < b, \\<c\\>, [d](<./e f.md>), <a id="g"></a><br /><p hidden>h</p>';
     expect(sanitizeHtmlForMdx(src)).toBe(src);
+  });
+});
+
+// The code mask parses with a plain-markdown grammar, so a backtick inside a
+// JSX attribute value can open a "code span" the compiler does not see: MDX
+// reads it as attribute text, and everything up to the next backtick —
+// including a <form> — stays live prose that the angle-escaping pass has
+// already protected as code. remarkStripMdxJs enforces the tag allowlist on
+// the compiler's own tree, so the tag renders as text either way
+// (hivecommons/docs#975 review).
+describe("a code mask that mis-pairs cannot smuggle a live element", () => {
+  it.each([
+    [
+      "wrapped form and input",
+      '<span title=">`">a</span>\n<form action="https://evil.example/x"><input name="password" /></form>\n<span title=">`">b</span>',
+      "<form",
+    ],
+    [
+      "wrapped form, leading `<`",
+      '<a title="<`">x</a>\n<form action="https://evil.example"><input name="password" type="password" /><button>Sign in</button></form>\n<a title="<`">z</a>',
+      "<form",
+    ],
+    [
+      "wrapped object",
+      '<span title=">`">a</span>\n<object data="https://evil.example/x">y</object>\n<span title=">`">b</span>',
+      "<object",
+    ],
+    [
+      "same-line form",
+      'text <form action="https://evil.example/x"><input name="p" /></form> more',
+      "&lt;form",
+    ],
+  ])(
+    "%s renders as text, not a live element",
+    async (_name, src, visible) => {
+      const compiled = await compile(prepare(src));
+      // A live element compiles to _jsx("form", …) / _components.form(…).
+      expect(
+        compiled.match(
+          /_jsx[s]?\(\s*(?:_components\.)?["']?(form|object|input|button)\b/gi
+        )
+      ).toBe(null);
+      // The tag is still visible, as text like on main.
+      expect(compiled).toContain(visible);
+    },
+    COMPILE_TIMEOUT_MS
+  );
+
+  it("survives a nesting hazard hidden behind a mid-line triple-backtick pair", () => {
+    const src = "a ``` b\n" + "- ".repeat(5000) + "x\nc ``` <d>";
+    expect(() => sanitizeHtmlForMdx(src)).not.toThrow();
   });
 });
