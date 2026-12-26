@@ -47,7 +47,7 @@ type Case = {
   sourceCreated?: string;
   edited?: string;
   comments?: Comment[];
-  permission?: string;
+  role?: string;
   env?: Record<string, string>;
 };
 
@@ -81,7 +81,14 @@ function run(c: Case = {}) {
       `#!/usr/bin/env bash
 printf '%s\\n' "$*" >> "$FAKE/calls"
 case "$*" in
-  *collaborators*) printf '%s\\n' "$PERMISSION" ;;
+  *collaborators*"--jq .role_name") printf '%s\\n' "$ROLE" ;;
+  *collaborators*"--jq .permission")
+    # The legacy field folds maintain into write and triage into read.
+    case "$ROLE" in
+      maintain) echo write ;;
+      triage) echo read ;;
+      *) printf '%s\\n' "$ROLE" ;;
+    esac ;;
   *graphql*) printf '%s\\n' "$EDITED" ;;
   *"/issues/comments/"*) cat "$FAKE/source.json" ;;
   *"/comments?per_page"*) cat "$FAKE/comments.json" ;;
@@ -99,7 +106,7 @@ esac
         FAKE: dir,
         RUNNER_TEMP: dir,
         GITHUB_REPOSITORY: "hivecommons/docs",
-        PERMISSION: c.permission ?? "maintain",
+        ROLE: c.role ?? "maintain",
         EDITED: c.edited ?? "",
         APPLY_ISSUE: ISSUE,
         APPLY_ISSUE_REPO: ISSUE_REPO,
@@ -234,19 +241,20 @@ describe("hive workflow applier: Verify the approval", () => {
   });
 
   it.each(["write", "triage", "read", "none"])(
-    "refuses an approver with %s permission",
-    permission => {
-      const { status, out } = run({ permission });
+    "refuses an approver with the %s role",
+    role => {
+      const { status, out } = run({ role });
       expect(status).not.toBe(0);
-      expect(out).toContain(
-        `maintainer has '${permission}' on hivecommons/docs`
-      );
+      expect(out).toContain(`maintainer has '${role}' on hivecommons/docs`);
     }
   );
 
-  it("accepts an approver with admin permission", () => {
-    expect(run({ permission: "admin" }).status).toBe(0);
-  });
+  it.each(["admin", "maintain"])(
+    "accepts an approver with the %s role",
+    role => {
+      expect(run({ role }).status).toBe(0);
+    }
+  );
 
   it("refuses an issue repo outside the hivecommons org before calling GitHub", () => {
     const { status, out, calls } = run({
