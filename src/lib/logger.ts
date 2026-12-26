@@ -17,6 +17,8 @@ export type LogFields = {
   error?: string;
   /** A bounded numeric count, for example how many records an operation dropped. */
   count?: number;
+  /** A content file that exists in this repository, never a raw request path. */
+  file?: string;
 };
 
 function write(level: "info" | "error", message: string, fields: LogFields) {
