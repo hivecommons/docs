@@ -74,8 +74,12 @@ the source files a PR changes and reports a mutation score to the job summary.
 It is advisory (`continue-on-error`) and never blocks a merge, but a low score
 means a covered branch no test asserts — the exact gap that hid unasserted
 behaviour in the skins hub adapters (#962). Pass the files to mutate with
-`--mutate` as above; brackets in Next.js route folder names are glob syntax to
-Stryker, so quote them.
+`--mutate` as above. Brackets in Next.js route folder names are glob syntax to
+Stryker, and quoting the path does not change that: replace each bracketed folder
+name with `*`, for example `--mutate 'src/app/docs/*/page.tsx'` for
+`src/app/docs/[...slug]/page.tsx`. The `*` also matches sibling folders that hold
+the same file name. A `did not result in any files` warning means that pattern
+mutated nothing.
 
 To preview the docs locally while editing, run:
 
