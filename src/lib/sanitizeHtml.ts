@@ -12,6 +12,11 @@ import { gfm } from "micromark-extension-gfm";
 import { mdxFromMarkdown } from "mdast-util-mdx";
 import { mdxjs } from "micromark-extension-mdxjs";
 
+import {
+  MARKDOWN_FENCE,
+  blockIsNestingHazard,
+  maskCodeNodes,
+} from "./markdownCode";
 import { withNulPlaceholders } from "./nulPlaceholder";
 
 // Apply a regex removal repeatedly until the output is stable.
@@ -101,7 +106,6 @@ const MDX_SAFE_TEXT_TAGS = new Set([
 // Fenced code blocks and inline code spans are literal in MDX, so `<name>`
 // placeholders inside them must survive untouched; escaping them renders as
 // a visible `&lt;name&gt;` in the published page.
-const MARKDOWN_FENCE = /`{3,}[\s\S]*?`{3,}|~{3,}[\s\S]*?~{3,}/g;
 const MARKDOWN_INLINE_CODE = /`[^`\n]*`/g;
 const TABLE_ROW = /^\s*\|/;
 
@@ -280,25 +284,6 @@ function collectBareTagMentionRanges(
 // (the overwhelming majority on a real page) skip the parse entirely.
 const DANGEROUS_TAG_TEXT = /<\/?(?:script|style|iframe)>/i;
 
-// Deeply nested lists and blockquotes are quadratic in the markdown parser
-// (a 5000-marker block costs tens of seconds) and eventually overflow its
-// recursion, while a legitimate block never nests anywhere near this deep:
-// such blocks skip the parse and keep main's strip-everything behaviour.
-const MARKER_OR_QUOTE = /(?:[-*+]|\d{1,9}[.)])[ \t]|>(?=[ \t>]|$)/g;
-const MAX_MARKER_RUN_PER_LINE = 100;
-const MAX_LEADING_INDENT = 100;
-
-function blockIsNestingHazard(block: string): boolean {
-  return block
-    .split("\n")
-    .some(
-      line =>
-        (line.length >= MAX_LEADING_INDENT &&
-          line.slice(0, MAX_LEADING_INDENT).trim() === "") ||
-        (line.match(MARKER_OR_QUOTE) ?? []).length >= MAX_MARKER_RUN_PER_LINE
-    );
-}
-
 // Docs pages render per request (`force-dynamic`) from content that only
 // changes on deploy, and each sanitize call parses the document twice, so
 // remember the ranges per input text: the first request pays for the parse
@@ -458,19 +443,48 @@ function rewriteUrlAttributes(withPlaceholders: string): string {
   return rewritten;
 }
 
+// A tag the MDX compiler accepts as JSX: a name in MDX_SAFE_TEXT_TAGS and,
+// on an opening tag, only attributes that are bare, quoted or `{...}` (the
+// last are dropped by remarkStripMdxJs).
+const SAFE_TAG_NAMES = [...MDX_SAFE_TEXT_TAGS].join("|");
+const JSX_BRACES = String.raw`\{(?:[^{}]|\{[^{}]*\})*\}`;
+const JSX_ATTRIBUTE = String.raw`\s+(?:${JSX_BRACES}|[a-z_][\w-]*(?::[\w-]+)?(?:\s*=\s*(?:"[^"]*"|'[^']*'|${JSX_BRACES}))?)`;
+
+// Every `<` in prose, plus the forms in which one may stay: a backslash
+// escape, an `[x](<url>)` destination, and a well-formed safe tag. `<`
+// before whitespace is already literal in MDX. Runs after MDX_AMBIGUOUS_TAG
+// for what that pattern does not recognize but MDX still reads as the start
+// of a tag: `<=4`, `<10s`, `<sha|tag>`, `<owner/repo>`, an unclosed `<name`.
+const PROSE_ANGLE = new RegExp(
+  [
+    String.raw`\\[\s\S]`,
+    String.raw`\[[^\[\]<\n]*\]\(<[^<>\n]*>\)`,
+    String.raw`<\/(?:${SAFE_TAG_NAMES})\s*>`,
+    String.raw`<(?:${SAFE_TAG_NAMES})(?:${JSX_ATTRIBUTE})*\s*\/?>`,
+    String.raw`<(?![ \t\r\n])`,
+  ].join("|"),
+  "gi"
+);
+
 function escapeMdxAmbiguousAngles(content: string): string {
-  return withCodeProtected(content, escapeAnglesOutsideCode);
+  if (!content.includes("<")) return content;
+  return withNulPlaceholders(
+    content,
+    "MDX_CODE_NODE",
+    (put, clean) => maskCodeNodes(clean, put),
+    escapeAnglesOutsideCode
+  );
 }
 
 function escapeAnglesOutsideCode(withPlaceholders: string): string {
-  const escaped = withPlaceholders
+  return withPlaceholders
     .replace(/<((?:https?:\/\/|mailto:)[^>\s]+)>/g, "[$1]($1)")
     .replace(MDX_AMBIGUOUS_TAG, (match, tagName: string) => {
       return MDX_SAFE_TEXT_TAGS.has(tagName.toLowerCase())
         ? match
         : escapeAngle(match);
-    });
-  return escaped;
+    })
+    .replace(PROSE_ANGLE, match => (match === "<" ? "&lt;" : match));
 }
 
 /**

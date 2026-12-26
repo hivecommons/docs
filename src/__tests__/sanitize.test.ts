@@ -352,7 +352,9 @@ describe("sanitizeHtmlForMdx — code spans keep <placeholder> literal", () => {
   });
 
   it("falls back to escaping on a table row whose code span contains a pipe", () => {
+    // GFM only splits cells inside a table, so the row needs its header.
     const row =
+      "| CLI | Notes |\n| --- | --- |\n" +
       '| `muse` | Muse (`curl -fsSL https://x/install.sh | bash`). Use `muse exec "<prompt>"`. |';
     const result = sanitizeHtmlForMdx(row);
     expect(result).toContain("&lt;prompt&gt;");
