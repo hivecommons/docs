@@ -70,15 +70,20 @@ statements) across `src/`, `scripts/` and `netlify/`. Add tests alongside new
 code in those directories.
 
 The Mutation workflow additionally runs Stryker (`npm run test:mutation`) on
-the source files a PR changes and reports a mutation score to the job summary.
-It is advisory (`continue-on-error`) and never blocks a merge, but a low score
+the source lines a PR changes and reports a mutation score to the job summary.
+It passes `--mutate` the changed line ranges (`src/lib/foo.ts:10-24`), so an
+edit to a large file does not mutate all of it. It is advisory and never blocks
+a merge: the Stryker step is `continue-on-error` with a 20-minute bound, so a
+run that times out or crashes still concludes success and reports `mutation
+score not measured` as a warning and in the job summary (#983). A low score
 means a covered branch no test asserts — the exact gap that hid unasserted
 behaviour in the skins hub adapters (#962). Pass the files to mutate with
 `--mutate` as above. Brackets in Next.js route folder names are glob syntax to
 Stryker, and quoting the path does not change that: replace each bracketed folder
 name with `*`, for example `--mutate 'src/app/docs/*/page.tsx'` for
 `src/app/docs/[...slug]/page.tsx`. The `*` also matches sibling folders that hold
-the same file name. A `did not result in any files` warning means that pattern
+the same file name, and Stryker refuses a line range on a glob, so the workflow
+mutates such a file whole. A `did not result in any files` warning means that pattern
 mutated nothing.
 
 To preview the docs locally while editing, run:
