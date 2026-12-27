@@ -8,8 +8,16 @@ issues, the reviewer reviews pull requests, and so on. A ClankeR (Contributor
 Relay) is a worker you run yourself, on a laptop or in a cluster, that connects
 to a hive and does one of those roles under your GitHub login. It connects in
 one of two ways: as a **relay**, which keeps a websocket open and is handed
-tasks, or as a **farm worker**, which polls the hive over HTTP, claims one item
-at a time and releases it when done.
+tasks, or as a **lane worker**, which polls the hive over HTTP, claims one
+item at a time and releases it when done. Since
+[#26319](https://github.com/hivecommons/hive/issues/26319) the reviewer and
+the issue roles run either way; the ci, adjudication and cadence lanes are
+served by the lane worker alone (a relay asking for one is refused). The
+lane worker is the one this page starts; a scanner worker pool is the whole
+scanner fleet once widened to every source (below — its default is every
+source wherever the worker's own turn is confined, and leaves issue work to
+a relay only where it is not: a custom launch command, a host the sandbox
+cannot run on, the operator's opt-out).
 
 This page is the short path: get one reviewer and one scanner working, then
 scale. Every setting is explained in full in
@@ -73,9 +81,18 @@ printf '%s\n' 'HIVE_URL=https://<your-hive-url>' 'HIVE_SCANNER_REST_SOURCES=*' \
 ```
 
 `read -rs` takes the token from the keyboard, not the command line, so it never
-lands in the shell history. `HIVE_SCANNER_REST_SOURCES=*` lets the scanner
-worker take every kind of scanner work. Leave it out if you also run scanner
-relays (see [Relays](#relays-instead-of-farm-workers)).
+lands in the shell history. `HIVE_SCANNER_REST_SOURCES=*` lets this lone
+scanner worker take every kind of scanner work, issues included, on a host
+where the worker's own sandbox did not engage (no bubblewrap, another agent
+binary, a custom launch command) — there the default without the pin is the
+lane-only list (rework, the board's fixing rows, stale-claim takeovers),
+leaving issue work to a relay pool
+(see [Relays](#relays-instead-of-lane-workers)); the hub's one-issue and
+one-fixer rules keep the two from double-pulling either way. Where the
+worker's default launch runs confined (Claude's native OS sandbox, the same
+posture the relay's local mode gives) or behind the contributor container
+or the broker, the default is already every source and the pin changes
+nothing.
 
 **4. Check that the hive admits you, then start one worker of each.**
 
@@ -104,9 +121,9 @@ later `finished owner/name#N`. A working scanner logs `claimed owner/name#N ...
 from lane 'scanner'` and later `finished owner/name#N (outcome=...)`. A worker
 with nothing to do polls again after its poll interval.
 
-### Relays instead of farm workers
+### Relays instead of lane workers
 
-Any role can run as a relay instead of a farm worker, `reviewer` included.
+Any role can run as a relay instead of a lane worker, `reviewer` included.
 Register once, then start the relay with the role:
 
 ```bash
@@ -115,8 +132,9 @@ just contribute-setup claude
 HIVE_AGENT_ROLE=scanner just contribute-hive claude local
 ```
 
-`bin/clanker-run.sh` starts several of both kinds at once and gives each its
-own instance name:
+`bin/clanker-run.sh` starts several runners at once and gives each its own
+instance name (the reviewer as farm workers, the scanner and other issue roles
+as relays):
 
 ```bash
 bin/clanker-run.sh --role reviewer --count 2 --role scanner --count 2
@@ -124,10 +142,19 @@ bin/clanker-run.sh --status --role reviewer --count 2 --role scanner --count 2
 bin/clanker-run.sh --stop --all
 ```
 
-A scanner relay is handed issues and pull request fixes. Pull requests the hive
-has returned to their author for rework are offered only over HTTP, so a fleet
-of scanner relays usually runs a few `bin/scanner-worker.sh` workers beside
-them, with `HIVE_SCANNER_REST_SOURCES` left at its default.
+A scanner relay is handed issues and pull request fixes; the lane worker's
+poll defaults to the lane-only sources wherever its turn runs behind no
+boundary (a custom launch command, a host the sandbox cannot run on, the
+opt-out), so a mixed fleet shares one queue — the relay takes the issues
+(its local mode sandboxes the turn on public issue text) and the worker
+takes rework, the board's fixing rows and stale-claim takeovers, while the
+hub's one-issue and one-fixer rules keep them off the same item. Wherever
+the worker's own turn is confined (its default launch now runs Claude's
+native OS sandbox, the same posture the relay's local mode gives) or already
+behind a deployment boundary (the contributor container, the broker), its
+default is every source and the two channels collapse into one. A worker
+pool with no relay beside it sets `HIVE_SCANNER_REST_SOURCES=*` to take
+every source (the k8s template pins it, because a pod runs no relay).
 
 ### Different roles under one login
 
@@ -136,7 +163,8 @@ One login can run several relays at once, each in its own role, for example a
 
 - Each relay asks for its own role with `HIVE_AGENT_ROLE`.
 - Each relay has its own name on the hive: a named relay saved with
-  `hivectl hives add <hive> --relay <name> --backend <backend> --model <model>`,
+  `hivectl hives add <hive> --relay <name> --backend <backend> --model <model>`
+  (no `--model` for `bob`, which picks its own),
   or a different `HIVE_SESSION` label per relay.
 - On the hive, the owner sets **Acting as** on the contributor's card to
   **relay decides**. A role chosen there applies to every relay of that login

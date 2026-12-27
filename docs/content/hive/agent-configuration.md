@@ -511,7 +511,7 @@ Presets map onto modes (`advisory` denies issue and PR creation, `issues-only` d
 - **Empty or omitted** keeps the CLI's default tool set. Nothing changes for existing configurations.
 - An allowlist composes with `preset` and `rules`: the preset and deny rules still govern the tools that remain.
 
-What an allowlist cannot do on its own: it removes tools, but a remaining `Bash` can still run any command, including a `gh api` the policy text forbids. Hold a lane to its kick on the GitHub side with [`read_surface.block_issue_listing`](/docs/hive/policy-enforcement#blocking-issue-listing-for-a-lane) and [`write_surface.enforce`](https://github.com/hivecommons/hive/blob/v6/src/docs/github-write-surface.md#enforcing-the-write-surface); see [policy-enforcement.md](/docs/hive/policy-enforcement) for which policy rules the runtime enforces and which are advice.
+What an allowlist cannot do on its own: it removes tools, but a remaining `Bash` can still run any command, including a `gh api` the policy text forbids. Hold a lane to its kick on the GitHub side with [`read_surface.block_issue_listing`](/docs/hive/policy-enforcement#blocking-issue-listing-for-a-lane), [`read_surface.block_pr_listing`](/docs/hive/policy-enforcement#blocking-pull-request-listing-for-a-lane) and [`write_surface.enforce`](https://github.com/hivecommons/hive/blob/v6/src/docs/github-write-surface.md#enforcing-the-write-surface); see [policy-enforcement.md](/docs/hive/policy-enforcement) for which policy rules the runtime enforces and which are advice.
 
 #### MCP connections
 

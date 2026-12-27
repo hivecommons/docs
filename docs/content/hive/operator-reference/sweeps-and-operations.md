@@ -79,10 +79,21 @@ keeps one `<!-- hive:pr-supersession-sweep -->` notice per PR, edited in place.
   The notice names the files the merged PR did not touch. Once the notice is
   on the PR, the sweep re-escalates only when the notice changes (a different
   merged PR or reason); clearing the label for an unchanged notice sticks.
+- **A draft is swept like any other PR.** A hold label (`hold`,
+  `do-not-merge/hold`, a configured hold label) or an exempt label stops the
+  sweep from writing on a superseded PR; the detection is still recorded and
+  the activity monitor row asks the operator, with **Close as superseded by
+  #N** as its lead action. `do-not-merge/work-in-progress` is not such a
+  hold: prow puts it on every draft, and it says the PR must not merge, not
+  that it must stay open after a merged PR closed its issue. Before
+  hivecommons/hive#27304 it counted as one, so a superseded draft got no
+  notice and no close and waited for an operator who was never asked. Now it
+  gets the notice like any other PR; whether the hive then closes it or a
+  person decides follows `supersession_sweep.close_contributor_prs` below.
 - **Human-authored PRs** get the notice and are surfaced to operators in the
   dashboard Review Queue and inbox (below); they are never closed automatically
   unless `supersession_sweep.close_contributor_prs` is set (and the repo is at L6).
-  With it set, the sweep closes the PR only when **all** of these hold: every
+  With it set, the sweep closes the PR, a draft included, only when **all** of these hold: every
   file it touches was also touched by the merged PR; it is
   `size/XS`–`size/M` (or under 100 changed lines when unlabeled);
   the author has no unresolved review threads; review threads could be read;
@@ -121,7 +132,7 @@ keeps one `<!-- hive:pr-supersession-sweep -->` notice per PR, edited in place.
 
 | Key | Default | Meaning |
 |---|---|---|
-| `supersession_sweep.close_contributor_prs` | `false` | Allows closing superseded human-authored PRs after the grace window. Off: they get the notice and a Review Queue close/keep-open decision, but are never closed automatically. |
+| `supersession_sweep.close_contributor_prs` | `false` | Allows closing superseded human-authored PRs after the grace window. Off: they get the notice and a Review Queue close/keep-open decision, but are never closed automatically. On, at ACMM L6, it also covers drafts and other PRs wearing `do-not-merge/work-in-progress`, which the sweep skipped before hivecommons/hive#27304; a hold label or another exempt label still keeps the PR open for a person. |
 | `supersession_sweep.grace_period` | `24h` (`DefaultSupersessionGracePeriod`) when 0/unset | How long a human-authored PR stays open after the grace-window notice. Changing it rewrites the notice and restarts the window. |
 
 ## Stage labels (`governor.labels.stage`)
@@ -947,7 +958,7 @@ that level, the power the write-back exists to govern?
 | Claims (`prclaims.go`, `claimed_by_label.go`, `cmd/hive/claimswire.go`, `claimescalation.go`) | claim ledger changes | `claimed-by:*` labels, claim/escalation comments | claimed issues | `claim_comment` → L4 + label (hive-claimed issues are own items) |
 | Issue close / task-list / decomposed parents (`issue_close.go`, `task_list_sweep.go`, `decomposed_parents.go`, `close_on_merge.go`, `tracking_issue.go`) | merges, sweeps | close, body edits (checkbox ticks), `Refs` rewrites | issues linked from hive PRs | `issue_close`, `parent_issue_edit` → L5 + label; hive-filed issues are own items |
 | Gate comments (`pkg/scheduler/clarity_gate.go`, `prior_art_gate.go`, `triage.go`, `verdict_blocker.go`, `pr_blocked_depends_on.go`, `issue_recheck_soak.go`) | scheduler intake | clarity/prior-art/triage questions, `blocked` labels | issues admitted by the issue filter | `gate_comment` → L5 + label; items carrying the intake label are opted in |
-| Blocked repair (`pkg/github/issue_blocked.go`) | blocked sweep (every 5 min) and the blocked reconcile after each stage-label sync | `needs-human` added, `blocked` removed, one `<!-- hive:unblocked -->` note asking a maintainer to name the dependency or re-queue the issue | open issues whose `blocked` the hive's own bot applied and that name nothing they wait on (no blocked-on marker, deadline, ops-tracking marker or native "blocked by" link; not a review-backlog item) | `blocked_repair` → L1, no opt-in label and no backfill guard, because the hive already wrote the label being repaired; a pause, `per_repo.mode` `off` / `issues-only` / `labels-only` and a raised `min_level` still refuse it. Refused: the issue keeps `blocked` and the hold is logged once per issue and reason |
+| Blocked repair (`pkg/github/issue_blocked.go`) | blocked sweep (every 5 min) and the blocked reconcile after each stage-label sync | `needs-human` added, `blocked` removed, one `<!-- hive:unblocked -->` note asking a maintainer to name the dependency or re-queue the issue; when the blocked verdict named an open issue or PR the write-back gate refused to record as `gate_comment` (an issue a person filed, without the opt-in label), that blocker is recorded instead — a native "blocked by" link for an issue, one `<!-- hive:blocked-on pr=owner/repo#N -->` marker comment for a PR, `blocked` kept — and nobody is asked (a restart loses the memory of a refused blocker; a closed or unreadable one still asks) | open issues whose `blocked` the hive's own bot applied and that name nothing they wait on (no blocked-on marker, deadline, ops-tracking marker or native "blocked by" link; not a review-backlog item) | `blocked_repair` → L1, no opt-in label and no backfill guard, because the hive already wrote the label being repaired; a pause, `per_repo.mode` `off` / `issues-only` / `labels-only` and a raised `min_level` still refuse it. Refused: the issue keeps `blocked` and the hold is logged once per issue and reason |
 | Park re-check (`pkg/github/issue_park_recheck.go`) | hard-suppress reconcile cadence (`issues.hard_suppress_reconcile_interval`, default 30m) | one `<!-- hive:park-recheck -->` note listing the work a decision park waits on that has since merged or closed, edited in place as more moves; never a label change | open issues at the needs-decision label | `needs_decision_comment` → L5 + opt-in label. On a park the hive applied itself (every label parking the issue on a person is the hive's: the label event the park is dated from and the newest `labeled` event of each hard-suppress label on the issue were made by the hive's own accounts, as when a contributor relay parks an issue; a park resting on a person's `needs-spec` or re-added park label is not): L5, no opt-in label and no backfill guard, because the hive's label is already on the issue, and the note lists only changes the park text names or pull requests merged in the project's own repositories; a pause, `per_repo.mode` `off` / `issues-only` / `labels-only`, `own_only` and a raised `min_level` still refuse it. Refused: no note, and the hold is logged once per issue and reason (`park re-check note held by writeback gate`) |
 | Welcome / outreach (`pkg/gfi`, `gfi_forge.go`, `pr_clanker_requested.go`) | good-first-issue selection | welcome comment, `good first issue` label | issues hive advertises | `welcome_comment` → L5 with label, L6 without |
 | Issue filing (`pkg/upstreamwatch/github_filer.go`, `advisory.go`, scanner/deps/regression agents, `dedupe_advisory_close.go`) | agents, advisory digest, upstream watch | **new** issues hive authors, pinned advisory issue + comments | `project.repos` | `issue_file` → L3, no label (this is what listing a repo opts in to; `per_repo.mode: issues-only` keeps only this) |

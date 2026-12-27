@@ -63,6 +63,17 @@ attempted:
 Both the agent/UID/`CanMerge` check and this target-binding check must pass
 before the merge is attempted.
 
+**A pull request parked on a person is refused.** The watcher reads the PR's
+live labels and refuses the request while it wears `needs-human`,
+`stage/085-needs-decision` or `stage/045-needs-decision`, whoever authored it
+and however green it is. The refusal is terminal: nothing is retried and no
+branch update is pushed. A person releases the park by lifting the label,
+directly or through the [maintainer commands](/docs/hive/operations/automation-and-review/maintainer-commands), and a
+new request is then judged as usual. A `needs-human` PR is also left out of
+the merge-eligible list; a red or conflicting one is still reported as such,
+so that its author can repair it
+([#27116](https://github.com/hivecommons/hive/issues/27116)).
+
 **The hive does not force-merge.** GitHub still enforces whatever write
 permissions, branch protection, rulesets, required reviews, allowed merge
 methods, and required checks apply to the App token. A PR GitHub refuses fails
@@ -2082,8 +2093,9 @@ evaluation recorded for that exact head to the verdict (`ci_reporting_stall`),
 and the dashboard puts the ask in the your-turn inbox (`ci_reporting_stalled`),
 on the Overview card's Other reason row and in the Activity monitor's Waiting
 on you list, naming the check, run and attempt and the `gh run rerun` command
-for the job. It reads only that observation, never reason text. Hive-authored,
-trusted-bot and trusted-author PRs do not take this path. That is display only:
+for the job. It reads only that observation, never reason text. A
+hive-authored, trusted-bot or trusted-author PR whose verdict is eligible
+gets the same ask while its CI reads pending. That is display only:
 the stage, the gates and the verdict's bucket, state and reason are unchanged,
 and the hive still re-runs nothing. Do not rerun all CI or rebase to hide reporting failure.
 The existing filesystem mutation ledger only serializes users sharing that
@@ -3335,7 +3347,10 @@ A PR merges through this tier only when all of the following hold:
   contradiction, so the hive reports it on its own dashboard as a config
   error (alert `config-review-verdict-without-dispatch`) at boot, after
   every `hive.yaml` reload and after every config save, naming both
-  settings and the fix; the held rows read "waiting for a review that is
+  settings and the fix, but only while the lane evaluates some repository
+  (auto-merge on for it, or switched off at L6 and staged observe-only):
+  below ACMM level 6 the lane skips every repository and holds nothing, so
+  the alert stays down there (hivecommons/hive#27108); the held rows read "waiting for a review that is
   switched off" with the same fix, and the review-stall fleet report keeps
   firing until the pair is resolved. Neither setting is changed for the
   owner (hivecommons/hive#25484). A `requires_human` verdict a
@@ -3575,10 +3590,13 @@ find a runner for a job, it cancels the job, writes the annotation "The job was
 not acquired by Runner of type hosted even after multiple attempts" on it, and
 ends the run `failure`. Nobody cancelled that run and none of its code ran. With
 `auto_merge.ci_rerun.enabled: true` the stage pass re-runs the failed jobs of
-such a run, within the same `max_per_head` bound, when every job of the run that
+such a run, up to 8 times (or `max_per_head`, if that is higher), when every job of the run that
 neither passed, was skipped nor ended `neutral` is `cancelled`, has no runner
-and no steps, and carries that annotation. A run on the same head that timed
-out or ended `stale` is re-run with it, within the same bound. Any other
+and no steps, and carries that annotation. The first re-run starts at once; each
+later one waits until 3 hours after the last attempt ended, because a shortage
+of a runner type can last for hours. The row reads `ci-rerun:running` while it
+waits. A run on the same head that timed out or ended `stale` is re-run with it,
+within the `max_per_head` bound. Any other
 `failure` run on the head stops it, because that one needs a fix. Where GitHub
 refuses this re-run, or the write-back gate is closed, the row stays a failed
 optional run (`ci-failed-run:`) for a person and is not parked as
