@@ -53,6 +53,17 @@ describe("maskCodeNodes", () => {
     const src = "a ``` b\n" + "- ".repeat(5000) + "x\nc ``` <d>";
     expect(mask(src)).toBe(src);
   });
+
+  it(
+    "masks nothing when the parse overflows past the nesting guard",
+    () => {
+      // A backtick in the info string means the first line opens no fence, but
+      // the guard still strips the block as one and never sees the quotes.
+      const src = "``` a`b\n" + "> ".repeat(20_000) + "x\n```\n\n`y`";
+      expect(mask(src)).toBe(src);
+    },
+    COMPILE_TIMEOUT_MS
+  );
 });
 
 // The shapes that broke the nine pages in hivecommons/docs#973.
