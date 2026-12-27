@@ -290,6 +290,8 @@ describe("PROJECT_FOR_NAV", () => {
       DIBS: "docs/dibs",
       CRUX: "docs/crux",
       SPEKTACULAR: "docs/spektacular",
+      BUZZSAW: "docs/buzzsaw",
+      QUORUM: "docs/quorum",
       GENERAL: "docs",
     });
   });

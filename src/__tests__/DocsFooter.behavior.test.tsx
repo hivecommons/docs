@@ -121,6 +121,8 @@ describe("DocsFooter content", () => {
       "promptargs",
       "spektacular",
       "dibs",
+      "buzzsaw",
+      "quorum",
     ]) {
       expect(linkByHref(`/docs/${project}/overview/introduction`)).toHaveLength(
         1

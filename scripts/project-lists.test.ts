@@ -19,7 +19,7 @@ const readmeRepos = [
 ].map(m => m[1]);
 
 // Projects without a page on this site are linked by repository.
-const repoOnly = ["buzzsaw", "forager", "quorum-companion"].map(
+const repoOnly = ["forager", "quorum-companion"].map(
   name => `https://github.com/hivecommons/${name}`
 );
 
@@ -37,10 +37,13 @@ describe("Hive Commons project lists", () => {
     expect(llms).toContain(`](${repo})`);
   });
 
-  it("llms.txt names Quorum and links its docs page", () => {
-    expect(llms).toContain("Spektacular and Quorum");
+  it.each([
+    ["Buzzsaw", "buzzsaw"],
+    ["Quorum", "quorum"],
+  ])("llms.txt names %s and links its docs section", (name, id) => {
+    expect(llms).toContain("Spektacular, Buzzsaw and Quorum");
     expect(llms).toContain(
-      "- [Quorum](https://docs.hivecommons.dev/docs/hive/meetings):"
+      `- [${name}](https://docs.hivecommons.dev/docs/${id}/overview/introduction):`
     );
   });
 });

@@ -27,6 +27,8 @@ const ENV_KEYS = [
   "PROMPTARGS_DOCS_REF",
   "DIBS_DOCS_REF",
   "SPEKTACULAR_DOCS_REF",
+  "BUZZSAW_DOCS_REF",
+  "QUORUM_DOCS_REF",
 ] as const;
 
 let caseDir: string;

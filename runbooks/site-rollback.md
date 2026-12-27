@@ -17,7 +17,7 @@ be re-published.
    smoke check runs after the deploy.
 3. Decide whether the cause is site code in this repo or content synced at
    build time from a project repo (hive, hotshot, pluk, rationguard,
-   promptargs, dibs, Crux, Spektacular). Every sync step in `prebuild` runs
+   promptargs, dibs, Crux, Spektacular, Buzzsaw, Quorum). Every sync step in `prebuild` runs
    through `scripts/run-sync-step.ts`. Netlify sets `DOCS_SYNC_OPTIONAL=1` in
    `netlify.toml`, so on Netlify a failed sync (an unreachable project repo)
    **does not fail the deploy**: the build keeps the committed copies and the

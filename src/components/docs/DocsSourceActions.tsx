@@ -19,6 +19,8 @@ const STATIC_EDIT_BASE_URLS: Record<ProjectId, string> = {
   dibs: 'https://github.com/hivecommons/dibs/edit/main',
   crux: 'https://github.com/hivecommons/crux/edit/main',
   spektacular: 'https://github.com/hivecommons/spektacular/edit/main',
+  buzzsaw: 'https://github.com/hivecommons/buzzsaw/edit/main',
+  quorum: 'https://github.com/hivecommons/quorum/edit/main',
 };
 
 // Prevent path traversal

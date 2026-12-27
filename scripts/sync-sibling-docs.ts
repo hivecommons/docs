@@ -1,5 +1,5 @@
 /**
- * Sync hotshot, pluk, rationguard, promptargs, dibs, Crux, and Spektacular docs from their GitHub repos into docs/content/.
+ * Sync hotshot, pluk, rationguard, promptargs, dibs, Crux, Spektacular, Buzzsaw, and Quorum docs from their GitHub repos into docs/content/.
  *
  * Same single-sourcing model as scripts/sync-hive-docs.ts: the repos own the
  * markdown; this script pulls it at build time (prebuild) so the site never
@@ -167,6 +167,49 @@ export const PROJECTS: ProjectSync[] = [
         sitePath: "/tutorials/unknown-criteria/",
         assetsRoot: "public",
       },
+    ],
+  },
+  {
+    // User-facing pages only: design notes, release notes, the release
+    // procedure and one-off studies stay in the repo (hivecommons/docs#981).
+    project: "buzzsaw",
+    owner: SIBLING_OWNER,
+    repo: "buzzsaw",
+    branch: process.env.BUZZSAW_DOCS_REF || "main",
+    files: [
+      { source: "README.md", target: "readme.md", required: true },
+      { source: "ROADMAP.md", target: "roadmap.md" },
+      {
+        source: "docs/using-buzzsaw-with-hive.md",
+        target: "using-buzzsaw-with-hive.md",
+      },
+      { source: "docs/forges.md", target: "forges.md" },
+      { source: "docs/ci-triggers.md", target: "ci-triggers.md" },
+      { source: "docs/unstick.md", target: "unstick.md" },
+      { source: "docs/loop.md", target: "loop.md" },
+      { source: "docs/sizing-model.md", target: "sizing-model.md" },
+      { source: "docs/cache-economics.md", target: "cache-economics.md" },
+      { source: "docs/capacity-detection.md", target: "capacity-detection.md" },
+      { source: "docs/review-readiness.md", target: "review-readiness.md" },
+      { source: "docs/review-time.md", target: "review-time.md" },
+      { source: "docs/event-log.md", target: "event-log.md" },
+      { source: "docs/slo.md", target: "slo.md" },
+      { source: "docs/results.md", target: "results.md" },
+    ],
+  },
+  {
+    // The hive-operated deployment READMEs (deploy/hive-oke, deploy/lke) are
+    // left out: they describe one operator's clusters (hivecommons/docs#981).
+    project: "quorum",
+    owner: SIBLING_OWNER,
+    repo: "quorum",
+    branch: process.env.QUORUM_DOCS_REF || "main",
+    files: [
+      { source: "README.md", target: "readme.md", required: true },
+      { source: "docs/contract.md", target: "contract.md" },
+      { source: "docs/data-handling.md", target: "data-handling.md" },
+      { source: "deploy/selfhost/README.md", target: "selfhost.md" },
+      { source: "docs/roadmap.md", target: "roadmap.md" },
     ],
   },
 ];

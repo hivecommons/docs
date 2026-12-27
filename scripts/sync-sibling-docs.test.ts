@@ -14,6 +14,8 @@ const SIBLING_PROJECTS = [
   "dibs",
   "crux",
   "spektacular",
+  "buzzsaw",
+  "quorum",
 ];
 
 function project(id: string): ProjectSync {
@@ -43,6 +45,31 @@ describe("PROJECTS", () => {
         ["ROADMAP.md", "roadmap.md"],
       ]
     );
+  });
+
+  it("syncs Buzzsaw's user-facing pages but not design or release notes", () => {
+    const sources = project("buzzsaw").files.map(f => f.source);
+    expect(sources).toEqual(
+      expect.arrayContaining([
+        "README.md",
+        "ROADMAP.md",
+        "docs/using-buzzsaw-with-hive.md",
+        "docs/forges.md",
+        "docs/sizing-model.md",
+        "docs/unstick.md",
+      ])
+    );
+    expect(sources.filter(s => /design-|release/.test(s))).toEqual([]);
+  });
+
+  it("syncs Quorum's public pages but not the hive-operated deployments", () => {
+    expect(project("quorum").files.map(f => [f.source, f.target])).toEqual([
+      ["README.md", "readme.md"],
+      ["docs/contract.md", "contract.md"],
+      ["docs/data-handling.md", "data-handling.md"],
+      ["deploy/selfhost/README.md", "selfhost.md"],
+      ["docs/roadmap.md", "roadmap.md"],
+    ]);
   });
 
   it("requires a readme for every project", () => {

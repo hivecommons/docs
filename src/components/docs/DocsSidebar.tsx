@@ -39,6 +39,8 @@ const PRIMARY_PROJECTS = [
   { id: 'promptargs', label: 'promptargs', href: '/docs/promptargs/overview/introduction' },
   { id: 'dibs', label: 'dibs', href: '/docs/dibs/overview/introduction' },
   { id: 'spektacular', label: 'Spektacular', href: '/docs/spektacular/overview/introduction' },
+  { id: 'buzzsaw', label: 'Buzzsaw', href: '/docs/buzzsaw/overview/introduction' },
+  { id: 'quorum', label: 'Quorum', href: '/docs/quorum/overview/introduction' },
 ] as const;
 
 // Key prefix for project-level collapse state (avoids collision with nav item keys)

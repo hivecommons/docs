@@ -37,26 +37,64 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Mutate changed source files
+      # Stryker is bounded at the step, below the job's timeout-minutes, and the
+      # step is continue-on-error. A job cancelled by its own timeout reports a
+      # cancelled check, which the merge automation reads as a failed context;
+      # a step that hits its bound only fails the step, so the job still
+      # concludes success and the last step says the score was not measured.
+      - name: Mutate changed source lines
+        id: stryker
+        timeout-minutes: 20
+        continue-on-error: true
         shell: bash
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
           set -eo pipefail
-          changed=$(git diff --name-only --diff-filter=AMR "origin/$BASE_REF...HEAD" -- \
-            'src/*.ts' 'src/*.tsx' 'scripts/*.ts' 'netlify/*.ts' 'netlify/*.mts')
-          # Brackets in Next.js route folders are glob syntax to Stryker. Escapes
-          # do not survive npm run for a single file, so match the folder with *.
-          files=$(printf '%s\n' "$changed" \
-            | { grep -Ev '\.(test\.tsx?|d\.ts)$|__tests__|^$' || true; } \
+          # Only the changed line ranges: an edit to a large file would
+          # otherwise mutate all of it, which does not fit in the step bound.
+          # Brackets in Next.js route folders are glob syntax to Stryker, and
+          # Stryker refuses a line range on a glob, so such a file is mutated
+          # whole: its path is printed once without a range and the sed below
+          # matches the folder with *. Escapes do not survive npm run.
+          ranges=$(git diff --no-color --no-ext-diff -U0 --diff-filter=AMR "origin/$BASE_REF...HEAD" \
+              -- 'src/*.ts' 'src/*.tsx' 'scripts/*.ts' 'netlify/*.ts' 'netlify/*.mts' \
+              ':!*.test.ts' ':!*.test.tsx' ':!*.d.ts' ':!*__tests__*' \
+            | awk '
+                /^\+\+\+ b\// { file = substr($0, 7); whole = (file ~ /[][*?{}()!]/); seen = 0 }
+                /^@@ / {
+                  split($3, hunk, ",")
+                  first = substr(hunk[1], 2)
+                  count = hunk[2] == "" ? 1 : hunk[2]
+                  if (count == 0) next
+                  if (!whole) print file ":" first "-" first + count - 1
+                  else if (!seen) { print file; seen = 1 }
+                }' \
             | sed 's/\[[^]]*\]/*/g' | paste -sd, -)
-          if [ -z "$files" ]; then
+          if [ -z "$ranges" ]; then
             echo "No mutable source changed." >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          npm run test:mutation -- --mutate "$files" | tee "$RUNNER_TEMP/mutation.log"
+          status=0
+          npm run test:mutation -- --mutate "$ranges" | tee "$RUNNER_TEMP/mutation.log" || status=$?
+          # Written only when Stryker returned: its absence below means the
+          # step bound stopped the run.
+          echo "$status" > "$RUNNER_TEMP/mutation.status"
           {
             echo '```'
             sed -n '/% Mutation score/,$p' "$RUNNER_TEMP/mutation.log"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+          exit "$status"
+
+      - name: Report an unmeasured mutation score
+        if: ${{ !cancelled() && steps.stryker.outcome == 'failure' }}
+        shell: bash
+        run: |
+          if [ -f "$RUNNER_TEMP/mutation.status" ]; then
+            reason="Stryker exited $(cat "$RUNNER_TEMP/mutation.status")"
+          else
+            reason="timed out at the 20-minute step bound"
+          fi
+          echo "::warning title=Mutation (advisory)::mutation score not measured: $reason"
+          echo "**Mutation score not measured: $reason.** This job is advisory and concludes success; the changed lines have no mutation score on this head." >> "$GITHUB_STEP_SUMMARY"

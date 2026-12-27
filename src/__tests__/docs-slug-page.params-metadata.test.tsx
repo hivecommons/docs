@@ -316,6 +316,8 @@ describe("SlugLayout", () => {
         ["dibs", "dibs"],
         ["crux", "crux"],
         ["spektacular", "spektacular"],
+        ["buzzsaw", "buzzsaw"],
+        ["quorum", "quorum"],
         ["anything-else", "hive"],
       ] as const) {
         renderToStaticMarkup(
