@@ -7,6 +7,17 @@ import { scrubLegacyBranding } from "../../scripts/scrub-legacy-branding";
 import { convertMdxToMarkdown } from "../../scripts/mdx-to-markdown";
 import { splitFencedSegments } from "../../scripts/markdown-fences";
 
+// Forms sanitizeHtmlForMdx removes from prose and must keep in code.
+const REMOVED_IN_PROSE = [
+  '<meta name="theme-color" content="#000">',
+  '<link rel="stylesheet" href="a.css">',
+  '<base href="https://example.dev/">',
+  "<![CDATA[ cdata text ]]>",
+  '<?xml version="1.0"?>',
+  "<!DOCTYPE html>",
+  "H<sub>2</sub>O",
+];
+
 // Every construct the markdown transforms touch, placed where a transform must
 // leave it alone: inside backtick fences, tilde fences and inline code.
 const FIXTURE = [
@@ -14,7 +25,10 @@ const FIXTURE = [
   "",
   'Inline `<button class="ham-lead-act" style="x:y">` and `![a](rel.png)` and `[x](rel.md)`.',
   "",
+  ...REMOVED_IN_PROSE.map(form => `Inline \`${form}\` form.`),
+  "",
   "```html",
+  ...REMOVED_IN_PROSE,
   '<button class="ham-lead-act" style="color:red" align="left" width="10">',
   '<img src="rel.png" width="5"><br>',
   "<hr>",
@@ -27,6 +41,7 @@ const FIXTURE = [
   "~~~md",
   '<div class="a" frameborder="0">![a](rel.png)</div> <br>',
   "[x](./rel.md) <name>",
+  ...REMOVED_IN_PROSE,
   "~~~",
   "",
   "Prose after.",
@@ -76,6 +91,40 @@ describe("fenced and inline code survive every markdown transform", () => {
     expect(out).toContain('className="a"');
     expect(out).not.toContain("style=");
     expect(out).toContain("<br />");
+  });
+
+  it.each(REMOVED_IN_PROSE)(
+    "sanitizeHtmlForMdx removes %s from prose next to the same form in code",
+    form => {
+      const out = sanitizeHtmlForMdx(`Before ${form} after \`${form}\`.`);
+      const kept = form.startsWith("H<sub>") ? "H2O" : "";
+      expect(out).toBe(`Before ${kept} after \`${form}\`.`);
+    }
+  );
+
+  it("sanitizeHtmlForMdx keeps a removed form in a span that wraps", () => {
+    expect(sanitizeHtmlForMdx("Use `<meta\nname=x>` here.")).toBe(
+      "Use `<meta name=x>` here."
+    );
+  });
+
+  it.each(["<meta", "<link", "<base", "<![CDATA[", "<?php", "<!DOCTYPE"])(
+    "an unclosed %s in prose is escaped and does not delete the code after it",
+    opener => {
+      const code = "```html\n<p>a</p> ]]> ?>\n```";
+      const out = sanitizeHtmlForMdx(
+        `An unclosed ${opener} here.\n\n${code}\n\nEnd > ]]> ?> of page.`
+      );
+      expect(out).toContain(code);
+      expect(out).toContain(`&lt;${opener.slice(1)} here.`);
+    }
+  );
+
+  // A line-based scan pairs the first two backticks and takes the tag for
+  // code; the escaped backtick means the parser does not.
+  it("sanitizeHtmlForMdx removes a tag that only looks like code", () => {
+    const out = sanitizeHtmlForMdx("Tick \\` <meta charset=x> ` end.");
+    expect(out).not.toContain("meta");
   });
 
   it("sanitizeHtmlForMdx still strips scripts and event handlers", () => {

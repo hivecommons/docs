@@ -435,6 +435,42 @@ const PROSE_ANGLE = new RegExp(
   "gi"
 );
 
+// Markup removed from prose: <meta>, <link> and <base> tags, CDATA sections,
+// processing instructions, DOCTYPE declarations, and <sub> tags (their text
+// stays). No pattern matches across a NUL, the delimiter of a code
+// placeholder, so an unclosed `<meta` or `<?` in prose cannot delete the code
+// after it. A form left behind that way is escaped by
+// escapeMdxAmbiguousAngles, so it is never live.
+const NON_CONTENT_MARKUP = [
+  /<meta\b[^>\u0000]*>/gi,
+  /<link\b[^>\u0000]*>/gi,
+  /<base\b[^>\u0000]*>/gi,
+  /<!\[CDATA\[[^\u0000]*?\]\]>/g,
+  /<\?[^\u0000]*?\?>/g,
+  /<!DOCTYPE[^>\u0000]*>/gi,
+  /<\/?sub>/gi,
+];
+const NON_CONTENT_MARKUP_START = /<(?:meta|link|base|!|\?|\/?sub>)/i;
+
+// Code is located with maskCodeNodes, as in escapeMdxAmbiguousAngles, and not
+// with withCodeProtected, whose line-based backtick pairing can take a live
+// tag for code. The escape pass locates code again afterwards because a
+// removal can change how the remaining backticks pair.
+function removeNonContentMarkup(content: string): string {
+  // Skip the parse on pages with nothing to remove.
+  if (!NON_CONTENT_MARKUP_START.test(content)) return content;
+  return withNulPlaceholders(
+    content,
+    "MDX_CODE_NODE",
+    (put, clean) => maskCodeNodes(clean, put),
+    masked =>
+      NON_CONTENT_MARKUP.reduce(
+        (text, pattern) => text.replace(pattern, ""),
+        masked
+      )
+  );
+}
+
 function escapeMdxAmbiguousAngles(content: string): string {
   if (!content.includes("<")) return content;
   return withNulPlaceholders(
@@ -666,23 +702,8 @@ export function sanitizeHtmlForMdx(content: string): string {
   // Rewrite href/src attributes with disallowed URL schemes to inert fragments
   sanitized = neutralizeDangerousUrlAttributes(sanitized);
 
-  // Remove <meta>, <link>, <base> tags
-  sanitized = sanitized.replace(/<meta\b[^>]*\/?>/gi, "");
-  sanitized = sanitized.replace(/<link\b[^>]*\/?>/gi, "");
-  sanitized = sanitized.replace(/<base\b[^>]*\/?>/gi, "");
-
-  // Remove CDATA sections
-  sanitized = sanitized.replace(/<!\[CDATA\[[\s\S]*?\]\]>/g, "");
-
-  // Remove processing instructions
-  sanitized = sanitized.replace(/<\?[\s\S]*?\?>/g, "");
-
-  // Remove DOCTYPE declarations
-  sanitized = sanitized.replace(/<!DOCTYPE[^>]*>/gi, "");
-
-  // Remove <sub> and other problematic inline tags that may have issues
-  sanitized = sanitized.replace(/<sub>/gi, "");
-  sanitized = sanitized.replace(/<\/sub>/gi, "");
+  // Remove tags and declarations that have no place in a docs page body
+  sanitized = removeNonContentMarkup(sanitized);
 
   sanitized = escapeMdxAmbiguousAngles(sanitized);
 
