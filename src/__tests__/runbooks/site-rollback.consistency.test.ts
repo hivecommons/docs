@@ -90,6 +90,11 @@ describe("runbooks/site-rollback.md matches the deploy", () => {
     expect(deployWorkflow).toContain("Build with Netlify");
   });
 
+  it("names the warning annotation the sync wrapper raises", () => {
+    expect(runbook).toContain("`Docs sync fell back` warning annotation");
+    expect(runSyncStep).toContain("::warning title=Docs sync fell back::");
+  });
+
   it("runs every prebuild sync step through run-sync-step.ts", () => {
     // "Every sync step in `prebuild` runs through
     // `scripts/run-sync-step.ts`." The config generator at the end is not a

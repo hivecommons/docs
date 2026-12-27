@@ -27,4 +27,22 @@ describe("run-sync-step", () => {
     expect(warn).toHaveBeenCalled();
     warn.mockRestore();
   });
+
+  it("annotates the Actions run when it falls back to committed content", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    runSyncStep(
+      "a.ts",
+      { DOCS_SYNC_OPTIONAL: "1", GITHUB_ACTIONS: "true" },
+      fake(1)
+    );
+    expect(log).toHaveBeenCalledWith(
+      "::warning title=Docs sync fell back::a.ts failed (exit 1); DOCS_SYNC_OPTIONAL=1 so using committed content"
+    );
+    log.mockClear();
+    runSyncStep("a.ts", { DOCS_SYNC_OPTIONAL: "1" }, fake(1));
+    expect(log).not.toHaveBeenCalled();
+    warn.mockRestore();
+    log.mockRestore();
+  });
 });

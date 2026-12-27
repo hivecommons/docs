@@ -1,7 +1,9 @@
 /**
  * Runs one prebuild sync step (a tsx script) and propagates its exit code.
  * Failures fail the build unless DOCS_SYNC_OPTIONAL=1 is set, in which case the
- * committed content is kept and a warning is printed (local/offline use only).
+ * committed content is kept and a warning is printed. Netlify builds and the
+ * production deploy set it, so under GitHub Actions the warning is also raised
+ * as a run annotation: the job stays green while the site keeps older content.
  */
 import { spawnSync } from "node:child_process";
 
@@ -25,9 +27,11 @@ export function runSyncStep(
   });
   const status = result.status ?? 1;
   if (status !== 0 && isSyncOptional(env)) {
-    console.warn(
-      `${script} failed (exit ${status}); DOCS_SYNC_OPTIONAL=1 so using committed content`
-    );
+    const message = `${script} failed (exit ${status}); DOCS_SYNC_OPTIONAL=1 so using committed content`;
+    console.warn(message);
+    if (env.GITHUB_ACTIONS === "true") {
+      console.log(`::warning title=Docs sync fell back::${message}`);
+    }
     return 0;
   }
   return status;

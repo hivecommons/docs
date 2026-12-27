@@ -24,7 +24,8 @@ be re-published.
    deploy goes green with that content. When the symptom is stale or missing
    synced content, search the run's **Build with Netlify** step log for
    `DOCS_SYNC_OPTIONAL=1 so using committed content`, which names the sync
-   script that failed. CI's build (`.github/workflows/build.yml`) does not set
+   script that failed. A **Deploy production** run also lists each fallback as
+   a `Docs sync fell back` warning annotation on its summary page. CI's build (`.github/workflows/build.yml`) does not set
    the flag, so there a failed sync fails the build. Only the
    meeting-recordings refresh always falls back to committed data.
 4. Search the function logs for `search index skipped unreadable pages`
