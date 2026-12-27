@@ -41,7 +41,9 @@ A green run does not prove every page was refreshed. `sync-sibling-docs`
 keeps going when an optional page cannot be read.
 
 1. Search the `npm run sync-sibling-docs` step log:
-   - `skipped`: the committed copy was kept. Re-run the workflow.
+   - `skipped`: nothing was changed. If a copy exists under `docs/content/`,
+     re-run the workflow. If the page is already gone, check that the source
+     path in `PROJECTS` still exists upstream.
    - `removed stale`: the source returned 404, so the mirror was deleted and
      the deletion is in the pull request. If the page was moved rather than
      retired, update `PROJECTS` before that pull request merges, or restore
