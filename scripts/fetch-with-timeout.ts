@@ -110,7 +110,7 @@ export function fetchBytesWithTimeout(
 // Fastly "503 Backend.max_conn reached" that is gone again milliseconds later
 // (hivecommons/docs#975). Sync steps fail the build on a failed fetch, so one
 // such flake fails the whole "Lint and build" job. Retrying transient statuses
-// and thrown network errors a couple of times with a short backoff rides them
+// and thrown network errors a few times with a short backoff rides them
 // out; everything else — 4xx responses, timeouts, a genuinely down remote —
 // fails exactly as before.
 
@@ -120,7 +120,7 @@ export function isTransientHttpStatus(status: number): boolean {
 }
 
 export interface TransientRetryOptions {
-  /** Attempts after the first; 0 disables retrying. Default 2 (3 tries). */
+  /** Attempts after the first; 0 disables retrying. Default 3 (4 tries). */
   retries?: number;
   /** Delay before the first retry in ms; doubles each attempt. Default 500. */
   backoffMs?: number;
@@ -128,7 +128,7 @@ export interface TransientRetryOptions {
   sleep?: (ms: number) => Promise<void>;
 }
 
-export const DEFAULT_TRANSIENT_RETRIES = 2;
+export const DEFAULT_TRANSIENT_RETRIES = 3;
 export const DEFAULT_TRANSIENT_RETRY_BACKOFF_MS = 500;
 
 /**

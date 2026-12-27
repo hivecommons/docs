@@ -208,6 +208,25 @@ describe("retryTransientFetchFailures", () => {
     expect(attempt).toHaveBeenCalledTimes(2);
   });
 
+  it("outlasts a 503 that persists through three tries by default", async () => {
+    const busy = {
+      ok: false,
+      status: 503,
+      statusText: "Service Unavailable",
+      body: "",
+    };
+    const attempt = vi
+      .fn()
+      .mockResolvedValueOnce(busy)
+      .mockResolvedValueOnce(busy)
+      .mockResolvedValueOnce(busy)
+      .mockResolvedValueOnce({ ...busy, ok: true, status: 200 });
+    await expect(
+      retryTransientFetchFailures(attempt, { sleep: noSleep })
+    ).resolves.toMatchObject({ status: 200 });
+    expect(attempt).toHaveBeenCalledTimes(4);
+  });
+
   it("returns the last transient response when retries are exhausted", async () => {
     const attempt = vi.fn(async () => ({
       ok: false,
