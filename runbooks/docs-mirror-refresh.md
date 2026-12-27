@@ -1,0 +1,52 @@
+# Docs mirrors not updating
+
+Use this when a page synced from a project repo is out of date or has
+disappeared, or the **Refresh docs/content mirrors** workflow
+(`.github/workflows/hive-docs-refresh.yml`) fails.
+
+The workflow runs daily: `npm run sync-hive-docs`, then
+`npm run sync-sibling-docs`, then opens a pull request from the
+`bot/hive-docs-refresh` branch when the mirrors changed. A failed run leaves
+the committed copies under `docs/content/` as they are. A site build syncs
+again from the project repos, so production can be newer than the committed
+copies, and falls back to them when a sync fails (see
+[site-rollback.md](site-rollback.md), section 1).
+
+## The scheduled run failed
+
+1. Open the run's log and find the failed step.
+   - `npm run sync-hive-docs`: `failed to fetch` or `failed to list` names the
+     URL and HTTP status. It reads `hivecommons/hive`.
+   - `npm run sync-sibling-docs`: `sync-sibling-docs:` followed by
+     `not found (HTTP ...)` means a required page (a project's `README.md`)
+     could not be read. The status is the real cause: it is printed for rate
+     limits and server errors too, not only for a missing file.
+   - The App token or pull request step: the mirrors synced, but the pull
+     request was not opened. Check the `HIVE_APP_ID` variable and the
+     `HIVE_APP_PRIVATE_KEY` secret.
+2. Re-run it. Fetches already retry rate limits and server errors, so a
+   second failure is unlikely to be a blip:
+
+   ```sh
+   gh workflow run hive-docs-refresh.yml -R hivecommons/docs --ref main
+   ```
+
+3. If a source file moved or was renamed, fix the file list in a DCO-signed PR
+   (`git commit -s`): `scripts/sync-hive-docs.files.json` for hive pages,
+   `PROJECTS` in `scripts/sync-sibling-docs.ts` for the others.
+
+## The run is green but a page is stale or gone
+
+A green run does not prove every page was refreshed. `sync-sibling-docs`
+keeps going when an optional page cannot be read.
+
+1. Search the `npm run sync-sibling-docs` step log:
+   - `skipped`: the committed copy was kept. Re-run the workflow.
+   - `removed stale`: the source returned 404, so the mirror was deleted and
+     the deletion is in the pull request. If the page was moved rather than
+     retired, update `PROJECTS` before that pull request merges, or restore
+     the page if it already has.
+2. Check for an open pull request from `bot/hive-docs-refresh`: the committed
+   mirrors change only after it merges.
+3. If the content itself is wrong, fix it in the project repo. Hand edits
+   under `docs/content/` are overwritten by the next sync.

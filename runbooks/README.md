@@ -9,6 +9,7 @@ Start here when the docs site (docs.hivecommons.dev) is broken after a deploy.
 | Hives report NPS responses not arriving, the hub cannot pull from `/api/nps`, or the hub pull secret needs rotating | [nps-relay.md](nps-relay.md)                     |
 | `/skins` pages say "Live ... unavailable", or sign in, votes, ratings or publishing fail on the skins storefront    | [skins-storefront.md](skins-storefront.md)       |
 | The meetings page is missing a recording, or **Refresh meeting recordings** fails                                   | [meeting-recordings.md](meeting-recordings.md)   |
+| A page synced from a project repo is stale or gone, or **Refresh docs/content mirrors** fails                       | [docs-mirror-refresh.md](docs-mirror-refresh.md) |
 | An incident is resolved and needs a blameless postmortem                                                            | [postmortem-template.md](postmortem-template.md) |
 
 ## Claims tests
@@ -28,6 +29,8 @@ silently (hivecommons/docs#966; the earlier drift in #765, #870 and after
   `src/__tests__/runbooks/api-alerts.consistency.test.ts`
 - [meeting-recordings.md](meeting-recordings.md) —
   `src/__tests__/runbooks/meeting-recordings.consistency.test.ts`
+- [docs-mirror-refresh.md](docs-mirror-refresh.md) —
+  `src/__tests__/runbooks/docs-mirror-refresh.consistency.test.ts`
 - [nps-relay.md](nps-relay.md) — `netlify/nps-relay/runbook.consistency.test.ts`
 - [skins-storefront.md](skins-storefront.md) —
   `src/__tests__/skins/runbook.consistency.test.ts`
