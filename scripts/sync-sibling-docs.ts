@@ -20,6 +20,7 @@ import path from "path";
 import {
   fetchBytesWithTimeout,
   fetchTextWithTimeout,
+  retryTransientFetchFailures,
 } from "./fetch-with-timeout";
 import { hardenInstallCommands } from "./harden-install-commands";
 import { rewriteMarkdownLinks } from "./link-rewrite";
@@ -526,7 +527,9 @@ async function fetchFile(
   r: RepoRef,
   source: string
 ): Promise<{ status: number; body: string | null }> {
-  const res = await fetchTextWithTimeout(rawUrl(r, source));
+  const res = await retryTransientFetchFailures(() =>
+    fetchTextWithTimeout(rawUrl(r, source))
+  );
   return { status: res.status, body: res.ok ? res.body : null };
 }
 
@@ -534,7 +537,9 @@ async function fetchBinary(
   r: RepoRef,
   source: string
 ): Promise<{ status: number; body: Buffer | null }> {
-  const res = await fetchBytesWithTimeout(rawUrl(r, source));
+  const res = await retryTransientFetchFailures(() =>
+    fetchBytesWithTimeout(rawUrl(r, source))
+  );
   return { status: res.status, body: res.ok ? res.body : null };
 }
 
@@ -643,7 +648,7 @@ async function main() {
       const { status, body } = await fetchFile(r, f.source);
       if (body === null) {
         const msg = `sync-sibling-docs: ${r.owner}/${r.repo}@${r.branch}/${f.source} not found`;
-        if (f.required) throw new Error(msg);
+        if (f.required) throw new Error(`${msg} (HTTP ${status})`);
         const stale = path.join(outDir, f.target);
         // Only a definite 404 means the upstream source is gone; a 429/5xx
         // must keep the committed copy rather than unpublish a live page.

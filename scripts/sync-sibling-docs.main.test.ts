@@ -196,6 +196,24 @@ describe("sync-sibling-docs main()", () => {
     expect(fs.existsSync(outPath("rationguard", "readme.md"))).toBe(false);
   });
 
+  it("retries a transient status on a required readme instead of failing", async () => {
+    stubFetch(allReadmes());
+    const stubbed = globalThis.fetch;
+    let flaked = false;
+    globalThis.fetch = (async (input: string | URL | Request) => {
+      if (!flaked && String(input).endsWith("/pluk/main/README.md")) {
+        flaked = true;
+        return new Response("", { status: 503 });
+      }
+      return stubbed(input);
+    }) as typeof fetch;
+    await runSync();
+
+    expect(flaked).toBe(true);
+    expect(exitSpy).not.toHaveBeenCalled();
+    expect(fs.existsSync(outPath("pluk", "readme.md"))).toBe(true);
+  });
+
   it("skips optional pages that 404 with a warning and writes the rest", async () => {
     stubFetch(allReadmes());
     const { out, warn } = await runSync();
