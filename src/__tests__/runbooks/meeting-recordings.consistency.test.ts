@@ -30,6 +30,25 @@ describe("runbooks/meeting-recordings.md", () => {
     }
   });
 
+  it("names the steps that can fail after the feed read", () => {
+    for (const step of [
+      "Mint hive App token",
+      "Open PR with recording feed snapshot",
+      "Trigger Netlify rebuild",
+    ]) {
+      expect(runbook).toContain(`\`${step}\``);
+      expect(workflow).toContain(`name: ${step}`);
+    }
+    for (const setting of [
+      "HIVE_APP_ID",
+      "HIVE_APP_PRIVATE_KEY",
+      "NETLIFY_BUILD_HOOK_URL",
+    ]) {
+      expect(runbook).toContain(`\`${setting}\``);
+      expect(workflow).toContain(setting);
+    }
+  });
+
   it("lists the title phrases the script matches", () => {
     for (const phrase of [
       "community meeting",

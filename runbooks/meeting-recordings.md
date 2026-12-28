@@ -28,6 +28,20 @@ channel's YouTube feed and opens a pull request when the data changed.
 
 A site build (`prebuild`) logs the same line and carries on by design.
 
+## The run failed after reading the feed
+
+If the log does not have that line, look at which step failed.
+
+- `Mint hive App token` or `Open PR with recording feed snapshot`: the feed was
+  read, but the pull request was not opened or updated. Check the `HIVE_APP_ID`
+  variable and the `HIVE_APP_PRIVATE_KEY` secret, then run the workflow as
+  above.
+- `Trigger Netlify rebuild`: the request to `NETLIFY_BUILD_HOOK_URL` failed, so
+  the daily site rebuild was not started. On a day with no merges, nothing else
+  reruns the docs syncs a site build does. Check that the
+  `NETLIFY_BUILD_HOOK_URL` secret matches a build hook of the Netlify site,
+  then run the workflow as above.
+
 ## The run is green but a recording is missing
 
 1. Only videos whose title contains `community meeting`, `community call` or
