@@ -638,6 +638,17 @@ async function renderPage(
   return rewriteLinks(body, p, f);
 }
 
+/**
+ * A page that could not be fetched leaves the run green, so under GitHub
+ * Actions also raise it as an annotation on the run summary.
+ */
+function warnNotRefreshed(message: string): void {
+  console.warn(message);
+  if (process.env.GITHUB_ACTIONS === "true") {
+    console.log(`::warning title=Sibling docs page not refreshed::${message}`);
+  }
+}
+
 async function main() {
   for (const p of PROJECTS) {
     const outDir = path.join(process.cwd(), "docs", "content", p.project);
@@ -655,9 +666,9 @@ async function main() {
         if (status === 404 && fs.existsSync(stale)) {
           pruneAssets(p, stale, outDir);
           fs.rmSync(stale);
-          console.warn(`${msg} — removed stale ${p.project}/${f.target}`);
+          warnNotRefreshed(`${msg} — removed stale ${p.project}/${f.target}`);
         } else {
-          console.warn(`${msg} — skipped`);
+          warnNotRefreshed(`${msg} — skipped`);
         }
         continue;
       }

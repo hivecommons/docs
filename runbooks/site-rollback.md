@@ -30,7 +30,9 @@ be re-published.
    own failure and exit 0 (`sync-skin-schema.ts`, `sync-builtin-skins.ts`,
    `sync-widget-sources.ts`, `sync-skin-goldens.ts`, `sync-sibling-docs.ts`);
    those fall back internally and show up only in the **Build with Netlify**
-   log, so a run with no annotation is not proof the content is fresh. CI's
+   log, so a run with no annotation is not proof the content is fresh. The
+   exception is a sibling page that could not be fetched, which raises a
+   `Sibling docs page not refreshed` annotation. CI's
    build (`.github/workflows/build.yml`) does not set the flag, so there a
    failed sync fails the build. Only the
    meeting-recordings refresh always falls back to committed data.

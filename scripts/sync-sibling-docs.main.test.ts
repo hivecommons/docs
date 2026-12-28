@@ -19,6 +19,7 @@ const scriptPath = path.join(repoRoot, "scripts", "sync-sibling-docs.ts");
 const workRoot = path.join(repoRoot, ".test-work", "sync-sibling-docs");
 
 const ENV_KEYS = [
+  "GITHUB_ACTIONS",
   "SIBLING_DOCS_OWNER",
   "SPEKTACULAR_WEBSITE_DOCS_REF",
   "HOTSHOT_DOCS_REF",
@@ -235,6 +236,30 @@ describe("sync-sibling-docs main()", () => {
     expect(out).toContain(
       "synced pluk/readme.md <- hivecommons/pluk/README.md"
     );
+  });
+
+  it("annotates skipped and removed pages on a GitHub Actions run", async () => {
+    process.env.GITHUB_ACTIONS = "true";
+    const stale = outPath("hotshot", "linux.md");
+    fs.mkdirSync(path.dirname(stale), { recursive: true });
+    fs.writeFileSync(stale, "stale upstream copy\n");
+    stubFetch(allReadmes());
+    const { out } = await runSync();
+
+    const prefix = "::warning title=Sibling docs page not refreshed::";
+    expect(out).toContain(
+      `${prefix}sync-sibling-docs: hivecommons/hotshot@main/linux/README.md not found — removed stale hotshot/linux.md`
+    );
+    expect(out).toContain(
+      `${prefix}sync-sibling-docs: hivecommons/spektacular@main/docs/knowledge-base.md not found — skipped`
+    );
+  });
+
+  it("raises no annotation outside GitHub Actions", async () => {
+    stubFetch(allReadmes());
+    const { out } = await runSync();
+
+    expect(out).not.toContain("::warning");
   });
 
   it("removes a previously synced optional page once its upstream source 404s", async () => {

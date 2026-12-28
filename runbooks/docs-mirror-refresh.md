@@ -40,7 +40,9 @@ copies, and falls back to them when a sync fails (see
 A green run does not prove every page was refreshed. `sync-sibling-docs`
 keeps going when an optional page cannot be read.
 
-1. Search the `npm run sync-sibling-docs` step log:
+1. A page that could not be fetched is listed on the run's summary page as a
+   `Sibling docs page not refreshed` warning annotation (GitHub shows only the
+   first few per step). The `npm run sync-sibling-docs` step log has them all:
    - `skipped`: nothing was changed. If a copy exists under `docs/content/`,
      re-run the workflow. If the page is already gone, check that the source
      path in `PROJECTS` still exists upstream.

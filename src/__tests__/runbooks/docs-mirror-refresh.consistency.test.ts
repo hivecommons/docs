@@ -45,6 +45,12 @@ describe("runbooks/docs-mirror-refresh.md", () => {
     }
   });
 
+  it("quotes the annotation title the sibling sync raises", () => {
+    const title = "Sibling docs page not refreshed";
+    expect(runbook).toContain(`\`${title}\``);
+    expect(siblingSync).toContain(`::warning title=${title}::`);
+  });
+
   it("still describes what an unreadable page does", () => {
     // Required pages fail the run; optional ones are removed on 404 only.
     expect(siblingSync).toContain("if (f.required) throw new Error(");
