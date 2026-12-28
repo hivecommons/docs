@@ -29,7 +29,7 @@
     "test:mutation": "stryker run"
   },
   "dependencies": {
-    "@netlify/blobs": "^11.1.14",
+    "@netlify/blobs": "^11.1.15",
     "@theguild/remark-mermaid": "^0.3.0",
     "dotenv": "^18.0.10",
     "lucide-react": "^1.96.0",
