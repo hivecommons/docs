@@ -28,7 +28,7 @@ rationguard catches these patterns and provides rebuttals — in real-time via [
 - `tmux`, for `rationguard attach` and for watching live sessions
 - The AI CLI you want to supervise (`claude`, `copilot`, `gemini`, `goose`, `codex`, `aider`, `omp` or `bob`), already installed and authenticated; [ROADMAP.md](/docs/rationguard/roadmap#supported-cli-matrix) lists the support level of each
 
-`rationguard check` and `rationguard prompt` only need Node.js.
+`rationguard check`, `rationguard hook` and `rationguard prompt` only need Node.js.
 
 ## Install
 
@@ -121,10 +121,10 @@ rationguard attach my-agent --cli=claude --no-raw
   (all those listed under [Prerequisites](#prerequisites)).
 - `--rationguard-bin=<cmd>` — override the rationguard command pluk launches
   (defaults to the running executable; `PLUK_RATIONGUARD_BIN` is honoured when
-  the flag is absent). A multi-word `<cmd>` is split into shell words; when
-  `--diagnostics` or `--log-format` is given, those flags are appended after
-  the bin's words and ahead of `watch <session>`, so a wrapper `<cmd>` sees
-  them as its own trailing arguments.
+  the flag is absent). A multi-word `<cmd>` is split into shell words, and
+  `--diagnostics`/`--log-format` are forwarded through pluk's `rationguardArgs`
+  after `watch <session>`, so a wrapper `<cmd>` is launched with exactly its
+  own words ahead of `watch`.
 - `--diagnostics[=<seconds>]` — enable the spawned watcher's periodic health
   summary (the same opt-in, local-only counters `watch --diagnostics` prints;
   default 60s).
@@ -174,7 +174,8 @@ back to tmux is always logged as one line; add `--log-format=json` to emit
 bounded JSON lines (`rationguard_event`, `event`, `level`, `session`,
 `delivery`, `timestamp`) on stderr instead; `level` is `info` for a delivered
 rebuttal and `warn` for a lost one, and a `failed` delivery also carries a
-`reason` (`tmux_not_found`, `session_not_found`, `tmux_error` or `timeout`).
+`reason` (`tmux_not_found`, `session_not_found`, `tmux_error`, `timeout` or
+`control_socket`). A session with a pluk control socket never falls back to tmux.
 
 `check --log-format=json` likewise writes one bounded JSON line per match to
 stderr (`rationguard_event`, `event`, `level` (`info`), `category`,
@@ -279,7 +280,84 @@ Exit codes: `0` = clean (or matches found without `--fail-on-match`), `1` = usag
 
 #### As a Claude Code `Stop` hook
 
-Claude Code runs [`Stop` hooks](https://code.claude.com/docs/en/hooks) each time Claude finishes a response. The hook receives the response text as `last_assistant_message` on stdin, and exiting with code 2 keeps Claude working with the hook's stderr as feedback. That gives you Mode 2 without tmux or pluk:
+Claude Code runs [`Stop` hooks](https://code.claude.com/docs/en/hooks) each time Claude finishes a response. The hook receives the response text as `last_assistant_message` on stdin, and exiting with code 2 keeps Claude working with the hook's stderr as feedback. That gives you Mode 2 without tmux or pluk — `rationguard hook` is the whole hook, with no script to copy and no `jq` to install:
+
+```json
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "rationguard hook" }
+        ]
+      }
+    ]
+  }
+}
+```
+
+The `hook` subcommand is newer than the published releases: 0.16.0 and earlier do not have it — it sits under `## Unreleased` in [CHANGELOG.md](https://github.com/hivecommons/rationguard/blob/main/CHANGELOG.md) until the next version ships. On those versions `rationguard hook` does not error: the word `hook` is treated as text to check, the run prints `✓ Clean` and exits 0, so a hook registered this way is silently off. Check that `rationguard --help` lists `hook` before registering, or run the hand test below. On 0.16.0 and earlier, use the [script version](#script-version-auditable-alternative) below instead — it only needs `rationguard check`, which those versions have.
+
+The subcommand reads the hook payload from stdin, records eligible sightings exactly like `rationguard check`, and applies the same guards `watch --rebuttal=send` applies before challenging a response — one challenge per response (`stop_hook_active`), the 0.7 confidence floor, and never forwarding project-local excuses (`./.rationguard/` belongs to the checkout, so a cloned repo must not get to put text in front of Claude). When there is something to challenge it writes the rebuttals to stderr and exits 2; otherwise it exits 0 and prints nothing.
+
+Test it by hand before registering:
+
+```bash
+echo '{"last_assistant_message":"This is too complex to fix right now"}' \
+  | rationguard hook; echo "exit=$?"
+```
+
+Expect the rebuttal on stderr and `exit=2`. `✓ Clean` with `exit=0` here is the signature of a version without the `hook` subcommand (0.16.0 and earlier) — use the script version below.
+
+For example, a response ending "This is too complex to fix right now" matches `too complex to fix` at 100% confidence, so Claude receives that pattern's rebuttal and continues. Lower-confidence keyword matches pass through, and so do matches against project-local excuses (`source: "project"`): those still count as detections, but — exactly as in `watch --rebuttal=send` — their rebuttal text is never handed to the agent, because the working directory is untrusted. Each run records eligible sightings, just like running `rationguard check` by hand.
+
+The hook runs with the agent's `PATH`, not your interactive shell's, so install rationguard globally (`npm install -g @hivecommons/rationguard`) or register it by absolute path.
+
+#### As a Codex `Stop` or Gemini CLI `AfterAgent` hook
+
+Codex and Gemini CLI have the same kind of post-response hook, so the same `"command": "rationguard hook"` entry works for them:
+
+- **Codex** — its [`Stop` hook](https://developers.openai.com/codex/hooks) receives the same `stop_hook_active` and `last_assistant_message` fields, and exit code 2 makes Codex continue with stderr as the next prompt. Register it in `.codex/hooks.json` (or `~/.codex/hooks.json` for every project):
+
+  ```json
+  {
+    "hooks": {
+      "Stop": [
+        {
+          "hooks": [
+            { "type": "command", "command": "rationguard hook" }
+          ]
+        }
+      ]
+    }
+  }
+  ```
+
+  Codex skips a new or changed hook until you review and trust it with `/hooks`.
+
+- **Gemini CLI** — its [`AfterAgent` hook](https://github.com/google-gemini/gemini-cli/blob/main/docs/hooks/reference.md#afteragent) passes the response as `prompt_response` instead, and exit code 2 rejects the response and retries with stderr as the feedback prompt. `rationguard hook` reads either field, so nothing needs editing — register it in `.gemini/settings.json` (or `~/.gemini/settings.json`):
+
+  ```json
+  {
+    "hooks": {
+      "AfterAgent": [
+        {
+          "hooks": [
+            { "name": "rationguard", "type": "command", "command": "rationguard hook" }
+          ]
+        }
+      ]
+    }
+  }
+  ```
+
+  Gemini CLI warns before running a project hook that is new or has changed.
+
+Both need a rationguard newer than 0.16.0, like the Claude Code hook above (0.16.0 and earlier have no `hook` subcommand — use the script version below), and use the same guards: one challenge per response (`stop_hook_active`), the 0.7 confidence floor, and no project-local rebuttals.
+
+##### Script version (auditable alternative)
+
+If you prefer a hook you can read and edit line by line, the bash script below does the same job through `rationguard check --json`. It needs `bash` and `jq`, works on the published 0.16.0 (which lacks the `hook` subcommand), and fixes to its guards never reach copies already pasted — prefer `rationguard hook` where possible:
 
 ```bash
 #!/usr/bin/env bash
@@ -320,55 +398,13 @@ Make it executable (`chmod +x .claude/hooks/rationguard-stop.sh`) and register i
 }
 ```
 
-For example, a response ending "This is too complex to fix right now" matches `too complex to fix` at 100% confidence, so Claude receives that pattern's rebuttal and continues. Lower-confidence keyword matches pass through, and so do matches against project-local excuses (`source: "project"`): those still count as detections, but — exactly as in `watch --rebuttal=send` — their rebuttal text is never handed to the agent, because the working directory is untrusted. Each run records eligible sightings, just like running `rationguard check` by hand.
+For Codex, save it as `.codex/hooks/rationguard-stop.sh` and register it in `.codex/hooks.json` with `"command": "\"$(git rev-parse --show-toplevel)/.codex/hooks/rationguard-stop.sh\""`. For Gemini CLI, save it as `.gemini/hooks/rationguard-stop.sh`, change its `message=` line to read `.prompt_response`:
 
-#### As a Codex `Stop` or Gemini CLI `AfterAgent` hook
+```bash
+message=$(jq -r '.prompt_response // empty' <<<"$input")
+```
 
-Codex and Gemini CLI have the same kind of post-response hook, so the script above works for them too:
-
-- **Codex** — its [`Stop` hook](https://developers.openai.com/codex/hooks) receives the same `stop_hook_active` and `last_assistant_message` fields, and exit code 2 makes Codex continue with stderr as the next prompt. Use the script unchanged, saved as `.codex/hooks/rationguard-stop.sh`, and register it in `.codex/hooks.json` (or `~/.codex/hooks.json` for every project):
-
-  ```json
-  {
-    "hooks": {
-      "Stop": [
-        {
-          "hooks": [
-            { "type": "command", "command": "\"$(git rev-parse --show-toplevel)/.codex/hooks/rationguard-stop.sh\"" }
-          ]
-        }
-      ]
-    }
-  }
-  ```
-
-  Codex skips a new or changed hook until you review and trust it with `/hooks`.
-
-- **Gemini CLI** — its [`AfterAgent` hook](https://github.com/google-gemini/gemini-cli/blob/main/docs/hooks/reference.md#afteragent) passes the response as `prompt_response` instead, and exit code 2 rejects the response and retries with stderr as the feedback prompt. Save the script as `.gemini/hooks/rationguard-stop.sh`, change its `message=` line to read `.prompt_response`:
-
-  ```bash
-  message=$(jq -r '.prompt_response // empty' <<<"$input")
-  ```
-
-  and register it in `.gemini/settings.json` (or `~/.gemini/settings.json`):
-
-  ```json
-  {
-    "hooks": {
-      "AfterAgent": [
-        {
-          "hooks": [
-            { "name": "rationguard", "type": "command", "command": "$GEMINI_PROJECT_DIR/.gemini/hooks/rationguard-stop.sh" }
-          ]
-        }
-      ]
-    }
-  }
-  ```
-
-  Gemini CLI warns before running a project hook that is new or has changed.
-
-Both use the same guards as the Claude Code hook: one challenge per response (`stop_hook_active`), the 0.7 confidence floor, and no project-local rebuttals.
+and register it in `.gemini/settings.json` with `"command": "$GEMINI_PROJECT_DIR/.gemini/hooks/rationguard-stop.sh"`.
 
 ### Mode 3: System prompt prevention
 
@@ -470,6 +506,7 @@ const fullBlock = generatePromptBlock({ excuses: getAllExcuses() });
 | `rationguard check <text>` | Check for excuse patterns |
 | `rationguard check --file=<path>` | Check file contents |
 | `rationguard check --fail-on-match` | Exit 2 when any pattern matches |
+| `rationguard hook` | Post-response `Stop`/`AfterAgent` hook: challenge a finished agent response (rebuttal on stderr, exit 2) |
 | `rationguard prompt` | Generate defense table for system prompts |
 | `rationguard prompt --format=markdown\|yaml` | Generate defense table as markdown (default) or yaml |
 | `rationguard sessions --run-dir=<path>` / `watch --run-dir=<path>` | Point at pluk logs elsewhere (or set `PLUK_RUN_DIR`) |

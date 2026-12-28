@@ -29,10 +29,13 @@ the project is headed next.
 
 ## Near term
 
-1. **Trust and abuse controls:** improve spam resistance for public idea intake,
-   including clearer moderation states and rate/quality signals for idea contributors.
-   See the [proposed idea-intake trust design](https://github.com/hivecommons/dibs/blob/main/docs/idea-intake-trust.md);
-   implementation follows in separate issues.
+1. **Trust and abuse controls:** improve spam resistance for public idea intake.
+   Moderation states shipped ([#790](https://github.com/hivecommons/dibs/issues/790)):
+   new and materially edited ideas await admin review before they are listed,
+   offered, matched, or settled, with a revision-bound review trail — see
+   [the idea-intake trust design](https://github.com/hivecommons/dibs/blob/main/docs/idea-intake-trust.md). Per-ideator rate
+   limits shipped too ([#789](https://github.com/hivecommons/dibs/issues/789)).
+   Still open from that design: the actionable-detail quality hint.
 2. **Forge and repo coverage:** define what it takes to support issue hosts other than GitHub
    targets while growing the repository registry beyond hive-managed projects.
 3. **Credit-wall integrations:** the [consumer API reference](/docs/dibs/credit-wall-api)
