@@ -62,7 +62,7 @@ docs/content prose must be a `config.*` template macro (outside fenced code
 blocks and code spans). Wrap any other token in backticks in the source
 repository to escape it; do not edit `docs/content/` directly.
 
-The Internal Links CI gate re-syncs Hive docs with `npm run sync-hive-docs` and sibling-project docs with `npm run sync-sibling-docs` before running `npm run check-links`, so a local `check-links` alone validates only the committed snapshot. To reproduce the gate exactly, run the sync scripts first (both require network access; they fall back to the committed content offline).
+The Internal Links CI gate re-syncs Hive docs with `npm run sync-hive-docs` and sibling-project docs with `npm run sync-sibling-docs` before running `npm run check-links`, so a local `check-links` alone validates only the committed snapshot. To reproduce the gate exactly, run the sync scripts first (both require network access and fail without it; to check the committed snapshot offline, skip them and run `npm run check-links` alone).
 
 The Vitest workflow runs `npx vitest run --coverage`, which fails if coverage
 falls below the thresholds in `vitest.config.ts` (lines, functions, branches,
