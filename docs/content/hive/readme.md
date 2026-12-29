@@ -130,7 +130,7 @@ A terminal agent is a power tool: you hold it, aim it, and it stops when you sto
 - **[Simple workflow](/docs/hive/simple-workflow):** the five rules of `hub.workflow_mode: simple`, what it switches off, and the one loop guard.
 - **[Deploy and scale ClankeRs as hive agents](/docs/hive/clanker-deploy-and-scale):** quick start for one reviewer and one scanner, the knobs that bound throughput, how to operate and stop a fleet, and a troubleshooting table.
 - **[Clanker autoscaler](/docs/hive/clanker-autoscaler):** the process that sizes a fleet of ClankeR worker Deployments on Kubernetes: the single-owner rule (no KEDA `ScaledObject` or HPA on a Deployment it manages), hold on a bad read, the utilisation gate, bounded scale-up steps, and every knob with its default.
-- **[Contributor MCP trust tiers](/docs/hive/contributor-mcp-trust):** the trust tiers, claim and filing caps, kill switch, rate limits and audit log the contributor MCP will enforce on external agents once its claim/submit tools (#25286) wire the policy in; nothing calls it yet.
+- **[Contributor MCP trust tiers](/docs/hive/contributor-mcp-trust):** the trust tiers, claim and filing caps, kill switch, rate limits and audit log the contributor MCP holds external agents to.
 
 ## How it works
 

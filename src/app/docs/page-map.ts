@@ -394,6 +394,7 @@ const NAV_STRUCTURE_HIVE: Array<{ title: string; items: NavItem[] }> = [
       { 'Migrating a deployment from v5 to v6': 'migration-v5-v6.md' },
       { 'Simple workflow': 'simple-workflow.md' },
       { 'Which policy rules the runtime enforces': 'policy-enforcement.md' },
+      { 'When the hive asks a person': 'one-decision-rule.md' },
     ]
   }
 ]

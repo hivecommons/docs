@@ -22,15 +22,13 @@ Meet, Teams and Zoom go through a shared [Vexa](https://github.com/Vexa-ai/vexa)
 
 ## Running quorum without hive
 
-> **This README describes `main`, which is ahead of release v0.7.5.** The v0.7.5 bundle posts **no join notice**, so participants are not told by quorum that an AI assistant joined: tell them yourself. It also has no `GET /readyz`, reports no `capabilities` on `GET /healthz`, has no `meeting.schedule`, `schedule.list`, `schedule.cancel`, `meeting.list` or `chat.read`, and it ignores `QUORUM_JOIN_NOTICE`, `QUORUM_MAX_MEETINGS`, `QUORUM_TRANSCRIBE_MODEL` and `QUORUM_TTS_MODEL` (it sends `whisper-1` and `tts-1`), and `QUORUM_DISCORD_COMMAND_NAME` (the command stays `/hive`). It also ignores `QUORUM_EGRESS_PROXY`, without an error: **its outbound connections are direct, not through the proxy**. For the documentation that matches a release, read the [README at that tag](https://github.com/hivecommons/quorum/blob/v0.7.5/README.md).
-
 Hive is quorum's first consumer, not a requirement. The same server runs standalone: any MCP client that speaks streamable HTTP can drive it, against the quorum operator's own Vexa (and, if used, Discord, transcription and TTS) credentials. The surface is the one [docs/contract.md](/docs/quorum/contract) fixes: `POST /mcp` with a bearer token for the tools, `GET /events` for the live stream, `GET /healthz` and `GET /metrics`. Contract sections 2 and 3 (Spektacular, the hive meeting API) belong to hive and do not apply.
 
 **Participant privacy.** With no hive to post a consent notice, quorum's own join notice is the floor: the first time a meeting goes live, a line telling participants an AI assistant joined and transcribes is posted in the meeting chat (`QUORUM_JOIN_NOTICE` replaces its text, or suppresses it when a consumer posts its own). The post is best effort and its reach is the platform's: on Meet (and on Discord, in the voice channel's text chat) it is posted; on Teams only when the Vexa deployment serves Teams chat (the fork does; plain upstream answers 422 — see [docs/vexa-compatibility.md](https://github.com/hivecommons/quorum/blob/main/docs/vexa-compatibility.md)); on Zoom no Vexa serves in-meeting chat, so the notice is only logged as not posted and an operator who needs participants told must give the notice another way (for example the meeting invite). What data a meeting generates, how long each hop keeps it, and what `meeting.delete` cannot erase — the TTS clip cache among it — is mapped in [docs/data-handling.md](/docs/quorum/data-handling).
 
 Which Vexa to point quorum at is recorded in [docs/vexa-compatibility.md](https://github.com/hivecommons/quorum/blob/main/docs/vexa-compatibility.md): a self-hosted [upstream Vexa](https://github.com/Vexa-ai/vexa) is the supported choice — it serves every tool except spoken replies (`say`, `say.tone`) and in-meeting chat outside Google Meet, which need the [hivecommons/vexa](https://github.com/hivecommons/vexa) fork until its patches are upstreamed; editing a posted chat line (`chat.edit`) is served by no Vexa. The tools a deployment lacks answer `platform_unavailable` (`say.tone` answers `{played:false}`), never hang or corrupt a transcript.
 
-1. **Get the server.** Node 22 or later and the [release bundle](#release-bundle). Discord additionally needs `@snazzah/davey` installed next to the bundle, as above.
+1. **Get the server.** Node 22.19 or later and the [release bundle](#release-bundle). Discord additionally needs `@snazzah/davey` installed next to the bundle, as above.
 2. **Write the credentials to files** quorum can read: the bearer token your client will present (`QUORUM_TOKEN_FILE`), the tenant Vexa API key (`QUORUM_VEXA_API_KEY_FILE`, with `QUORUM_VEXA_URL` pointing at your Vexa deployment — see [docs/vexa-compatibility.md](https://github.com/hivecommons/quorum/blob/main/docs/vexa-compatibility.md) for what each choice serves), and for Discord or spoken replies the Discord bot token and the transcription and TTS tokens (`QUORUM_DISCORD_TOKEN_FILE`, `QUORUM_TRANSCRIBE_TOKEN_FILE`, `QUORUM_TTS_TOKEN_FILE`). The [Configuration](#configuration) table below is the same whichever consumer drives the server; secrets are only ever read from files, on use.
 3. **Pick `QUORUM_LISTEN`.** Loopback (the default) when the client runs on the same host. Quorum serves plain HTTP where the bearer token is the only authentication — it never terminates TLS itself — so an off-loopback listener belongs behind a TLS-terminating reverse proxy or tunnel before any client reaches it over a network you do not fully trust; quorum logs a warning saying so when it listens off loopback. See [Putting quorum on a network](#putting-quorum-on-a-network).
 4. **Run it as a service.** With the bundle at `/opt/quorum` and the secret files under `/etc/quorum` (root-owned, readable by the service user):
@@ -227,7 +225,7 @@ node dist/quorum.mjs probe --vexa-url http://127.0.0.1:18056 --vexa-key-file "$k
 
 ## Release bundle
 
-Each release attaches `quorum.mjs` (one ESM file, Node 22 or later, on Linux amd64 and arm64) and `quorum.mjs.sha256`:
+Each release attaches `quorum.mjs` (one ESM file, Node 22.19 or later, on Linux amd64 and arm64) and `quorum.mjs.sha256`:
 
 ```bash
 curl -fsSLO https://github.com/hivecommons/quorum/releases/latest/download/quorum.mjs
@@ -271,6 +269,8 @@ npm run build         # tsc, then dist/quorum.mjs and its checksum
 npm run smoke         # runs dist/quorum.mjs from an empty directory
 npm run check:tools    # every tools/ logic module has a test importing it, or an allowlist entry
 ```
+
+`npm run lint` ends with a file-size ratchet over `src/` (#419): a TypeScript file there may not pass 800 lines, and the files already over it when the gate landed — the three platform adapters — are grandfathered at their recorded counts in [`.file-size-ratchet.txt`](https://github.com/hivecommons/quorum/blob/main/.file-size-ratchet.txt), so they may shrink but not grow. Violations are warning-only for one release, then the check starts failing. When a split or a cleanup leaves a grandfathered file smaller, lower or drop its baseline line in the same pull request; the check prints the exact line to change.
 
 To try quorum by hand without Vexa, run the bundled fake gateway. It accepts any bot, walks it through joining, lobby and live, then sends a transcript line every few seconds and a chat line now and then:
 
