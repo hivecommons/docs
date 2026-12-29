@@ -72,7 +72,7 @@ The result is an **elastic swarm**: a three-person project can have a dozen cont
 
 **We already use AI PR reviewers (Copilot, cubic).** Keep them. Hive's main job is the maintenance work that then gets reviewed (triage, fixes, CI repair, deps, CVEs). It also ships its own [Reviewer agent](/docs/hive/acmm-policy-matrix) that reads your repo's conventions and leaves a verdict on each PR — it advises, it never merges on its own, and it sits alongside the reviewers you already run.
 
-**Our AI policy needs an "Assisted-by" trailer.** [`governor.attribution_trailer`](/docs/hive/governor) (default on) stamps AI-assistance attribution on every commit.
+**Our AI policy needs AI use disclosed.** [`governor.attribution_trailer`](/docs/hive/governor) (default on) ends each agent pull request description with a footer that names the agent, backend and model. It is not a commit trailer.
 
 **Who already runs Hive?** Hive's [ADOPTERS.md](https://github.com/hivecommons/hive/blob/v5/ADOPTERS.md) lists the organizations that use it, each marked Production, Pre-production or Evaluation. If you run Hive, add your organization with a pull request against that file.
 
