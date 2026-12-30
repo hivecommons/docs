@@ -178,6 +178,15 @@ describe("runbooks/site-rollback.md matches the deploy", () => {
     expect(searchRoute).toContain('recordApiRequest("search"');
   });
 
+  it("says the search-index skip line names its files, and the route caps that list", () => {
+    // "Its `files` lists those pages (up to 10, as `project/path`)": an
+    // operator acts on the named pages, so the line must keep listing them
+    // and the runbook must keep stating the cap the code enforces.
+    expect(runbook).toContain("its `files` lists those");
+    expect(searchRoute).toContain("MAX_SKIPPED_LOG_FILES = 10");
+    expect(searchRoute).toContain("files,");
+  });
+
   it("names the docs-page compile-failure log line and its route", () => {
     expect(runbook).toContain("`docs page MDX compilation failed`");
     expect(docsPage).toContain("'docs page MDX compilation failed'");
