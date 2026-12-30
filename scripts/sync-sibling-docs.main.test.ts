@@ -594,12 +594,12 @@ describe("sync-sibling-docs main()", () => {
 
 describe("introduceSpekStyle", () => {
   it("leaves non-spektacular projects untouched", () => {
-    const src = "Spektacular turns it into a plan.";
+    const src = "Spektacular always runs against a project.";
     expect(introduceSpekStyle("pluk", "readme.md", src)).toBe(src);
   });
 
   it("leaves spektacular targets with no replacement table untouched", () => {
-    const src = "Spektacular turns it into a plan.";
+    const src = "Spektacular always runs against a project.";
     expect(introduceSpekStyle("spektacular", "knowledge-base.md", src)).toBe(
       src
     );
@@ -607,16 +607,16 @@ describe("introduceSpekStyle", () => {
 
   it("rewrites prose on the spektacular readme while keeping command names", () => {
     const src = [
-      "Spektacular turns it into a plan.",
+      "Spektacular always runs against a project.",
       "the central `spec`, `plan`, and `changelog` stores",
-      "Spec names are normalised. Spec names are normalised.",
+      "Spektacular's files go inside. Spektacular's files go inside.",
     ].join("\n");
     const out = introduceSpekStyle("spektacular", "readme.md", src);
-    expect(out).toContain("Spek turns it into a plan.");
+    expect(out).toContain("Spek always runs against a project.");
     expect(out).toContain("the central `spec`, `plan`, and `changelog` stores");
     // replaceAll: every occurrence is rewritten, not just the first.
     expect(out).toBe(
-      "Spek turns it into a plan.\nthe central `spec`, `plan`, and `changelog` stores\nSpek names are normalised. Spek names are normalised."
+      "Spek always runs against a project.\nthe central `spec`, `plan`, and `changelog` stores\nSpek's files go inside. Spek's files go inside."
     );
   });
 
@@ -633,12 +633,12 @@ describe("introduceSpekStyle", () => {
     introduceSpekStyle(
       "spektacular",
       "readme.md",
-      "Spektacular turns it into a plan."
+      "Spektacular always runs against a project."
     );
     // A reworded upstream passage leaves its pair as a silent no-op: report
     // the rotted `from` so the table can be repaired.
     expect(warnSpy).toHaveBeenCalledWith(
-      'sync-sibling-docs: spektacular/readme.md: style replacement no longer matches upstream: "Spec names are normalised"'
+      'sync-sibling-docs: spektacular/readme.md: style replacement no longer matches upstream: "git repository that Spektacular clones"'
     );
     // Identity "pin" entries (from === to) rot the same way: their passage is
     // gone, so the intentional keep needs reviewing against the new prose.
@@ -647,36 +647,20 @@ describe("introduceSpekStyle", () => {
     );
     // The pair that still matches is applied, not reported.
     const warned = joinCalls(warnSpy);
-    expect(warned).not.toContain('"Spektacular turns it into"');
+    expect(warned).not.toContain('"Spektacular always runs against a project"');
   });
 
   it("does not warn for non-spektacular projects or table-less targets", () => {
     introduceSpekStyle(
       "pluk",
       "readme.md",
-      "Spektacular turns it into a plan."
+      "Spektacular always runs against a project."
     );
     introduceSpekStyle(
       "spektacular",
       "knowledge-base.md",
-      "Spektacular turns it into a plan."
+      "Spektacular always runs against a project."
     );
     expect(warnSpy).not.toHaveBeenCalled();
-  });
-
-  it("does not warn for a later pair whose from only exists after an earlier rewrite", () => {
-    // The readme applies "Spektacular turns it into" before "You write a
-    // markdown specification; Spek turns it into": matching must run against
-    // the running result, not the original content, or this pair would be
-    // reported as rotted even though the pass rewrites it.
-    const out = introduceSpekStyle(
-      "spektacular",
-      "readme.md",
-      "You write a markdown specification; Spektacular turns it into a plan."
-    );
-    expect(out).toBe("You write a markdown spek; Spek turns it into a plan.");
-    expect(joinCalls(warnSpy)).not.toContain(
-      '"You write a markdown specification; Spek turns it into"'
-    );
   });
 });

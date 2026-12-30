@@ -230,61 +230,10 @@ export function introduceSpekStyle(
   const replacementsByTarget: Record<string, Array<[string, string]>> = {
     "readme.md": [
       [
-        "# Spektacular\n\nAgent-agnostic CLI tool for spec-driven development, providing skills and integrations for coding agents (Claude, Bob, Codex) to plan and implement work from a written spec.",
-        "# Spektacular\n\n> Spektacular — Spek for short. The specs it produces are called speks.\n\nAgent-agnostic CLI tool for spec-driven development, providing skills and integrations for coding agents (Claude, Bob, Codex) to plan and implement work from a written spek.",
-      ],
-      [
-        "## What is Spektacular?\n\nSpektacular is a self-contained Go binary",
-        "## What is Spektacular?\n\nSpek is a self-contained Go binary",
-      ],
-      ["Spektacular turns it into", "Spek turns it into"],
-      [
-        "You write a markdown spec (requirements",
-        "You write a markdown spek (requirements",
-      ],
-      [
-        "Spektacular is a single self-contained Go binary.",
-        "Spek is a single self-contained Go binary.",
-      ],
-      ["run the Spektacular workflows", "run the Spek workflows"],
-      [
         "Spec, plan, and implement each run",
         "Spec, plan, and implement each run",
-      ],
-      ["Spektacular hands the agent", "Spek hands the agent"],
-      [
-        "referenced by the spec that needs it, so specs stay readable",
-        "referenced by the spek that needs it, so speks stay readable",
-      ],
-      [
-        "Spektacular follows a three-stage workflow",
-        "Spek follows a three-stage workflow",
-      ],
-      [
-        "You write a markdown specification; Spek turns it into",
-        "You write a markdown spek; Spek turns it into",
       ],
       ["scaffolds one from a template", "scaffolds one from a template"],
-      ["reading Spektacular's state files", "reading Spek's state files"],
-      [
-        "across the spec file, the plan directory and the changelog record",
-        "across the spek file, the plan directory and the changelog record",
-      ],
-      ["Spec names are normalised", "Spek names are normalised"],
-      ["Specs are plain markdown", "Speks are plain markdown"],
-      ["full walkthrough and spec format", "full walkthrough and spek format"],
-      ["Spektacular ships with three", "Spek ships with three"],
-      [
-        "so the Spektacular agent rules take effect",
-        "so the Spek agent rules take effect",
-      ],
-      [
-        "backing the spec, plan, and knowledge stores",
-        "backing the spek, plan, and knowledge stores",
-      ],
-      ["By default Spektacular reads", "By default Spek reads"],
-      ["In a Spektacular-initialised repo", "In a Spek-initialised repo"],
-      ["A repo's Spektacular files", "A repo's Spek files"],
       [
         "Spektacular always runs against a project",
         "Spek always runs against a project",
@@ -294,7 +243,6 @@ export function introduceSpekStyle(
         "git repository that Spektacular clones",
         "git repository that Spek clones",
       ],
-      ["coding agent Spektacular drives", "coding agent Spek drives"],
       [
         "location of each repo's Spektacular files",
         "location of each repo's Spek files",
