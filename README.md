@@ -87,6 +87,13 @@ Pushes to `main` are deployed to production by
 Navigation is defined in `src/app/docs/page-map.ts`; project registry in
 `src/config/versions.ts`.
 
+One page feature is a Netlify build-time toggle: the Kapa.ai "Ask AI" widget
+stays off unless `NEXT_PUBLIC_KAPA_WEBSITE_ID` (the public integration ID,
+not a secret) is set in the site environment — a redeploy is required for a
+change to apply, and the Content-Security-Policy gains the Kapa hosts only
+while it is set. [`runbooks/kapa-widget.md`](runbooks/kapa-widget.md) covers
+enabling, disabling and verifying it.
+
 ## Observability
 
 The site exposes per-instance API metrics via `/api/metrics` in Prometheus text format.
