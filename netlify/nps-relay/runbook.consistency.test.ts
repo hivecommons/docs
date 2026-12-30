@@ -35,6 +35,10 @@ const runbookIndex = readFileSync(
   path.join(repoRoot, "runbooks", "README.md"),
   "utf8"
 );
+const deployWorkflow = readFileSync(
+  path.join(repoRoot, ".github", "workflows", "deploy-production.yml"),
+  "utf8"
+);
 
 describe("runbooks/nps-relay.md matches the relay", () => {
   it("is linked from the runbook index", () => {
@@ -95,5 +99,29 @@ describe("runbooks/nps-relay.md matches the relay", () => {
     const routes = [...block.matchAll(/:\s*"([a-z-]+)"/g)].map(m => m[1]);
     expect(routes).toEqual(["nps", "nps-register", "nps-pending", "nps-ack"]);
     for (const route of routes) expect(runbook).toContain(`\`${route}\``);
+  });
+
+  it("is probed by the production deploy smoke check", () => {
+    // The hub pull outage is the urgent case and has no metric or alert; the
+    // only automated detection is the deploy smoke check's unauthenticated
+    // /api/nps/pending probe (hivecommons/docs#1074). Pin both sides: the
+    // workflow must keep asserting the exact status the relay's auth gate
+    // returns for an unconfigured secret hash, and the runbook must keep
+    // telling on-call that the probe exists and what its failures mean.
+    expect(relaySource).toContain(
+      'return json(503, { error: "relay pull is not configured" });'
+    );
+    expect(deployWorkflow).toContain('"$base/api/nps/pending"');
+    expect(deployWorkflow).toContain('[ "$nps_code" = "401" ]');
+    const runbookText = runbook.replace(/\s+/g, " ");
+    expect(runbookText).toContain(
+      "curls an unauthenticated `GET /api/nps/pending` after every deploy and requires `401`"
+    );
+    expect(runbookText).toContain(
+      "`503` means the hub secret hash is unset or malformed"
+    );
+    expect(runbookText).toContain(
+      "`404` means the function was not deployed, so either fails the deploy"
+    );
   });
 });

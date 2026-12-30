@@ -100,7 +100,11 @@ the site stays on the old deploy. Do not hand-edit synced content under
 `netlify/functions/nps.mts` is deployed with the site, so rolling back the
 site also rolls back the function. Hub pull routes answering 503 means the
 `NPS_RELAY_HUB_SECRET_SHA256` site environment variable is unset; that is a
-configuration issue, not a deploy regression.
+configuration issue, not a deploy regression. The deploy smoke check now fails
+on it (unauthenticated `/api/nps/pending` returned 503, not 401), but the site
+was already published — the check runs after the deploy — so restore the
+variable and redeploy ([nps-relay.md](nps-relay.md)); do not roll back for
+this.
 
 ## 6. After the incident
 

@@ -147,6 +147,17 @@ jobs:
           # the production host too: /api/healthz, /sitemap.xml, /robots.txt
           # and a representative /api/search query must return 200, and
           # /api/metrics any 2xx, before the deploy counts as healthy.
+          #
+          # The NPS relay is the one stateful component and its worst failure
+          # is silent: with NPS_RELAY_HUB_SECRET_SHA256 unset, submissions
+          # keep answering 201 while every hub pull answers 503 and the
+          # rolling window evicts unpulled responses (hivecommons/docs#1074).
+          # An unauthenticated GET /api/nps/pending needs no secret and writes
+          # no state, and distinguishes every state this check cares about:
+          # 401 means the hub secret hash is configured and auth is enforced
+          # (a rotation keeps the digest set throughout, so no false
+          # positive), 503 means it is unset or malformed, and 404 means the
+          # function was not deployed. Require exactly 401.
           base="https://docs.hivecommons.dev"
           deadline=$((SECONDS + 300))
           css=""
@@ -167,16 +178,21 @@ jobs:
             case "$metrics_code" in
               2??) metrics_ok="true" ;;
             esac
+            # No -L: the exact status of the relay's auth gate is the
+            # assertion, so a redirect must not be followed into a pass.
+            nps_code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$base/api/nps/pending" || true)
             if [ "$root_code" = "200" ] && [ -n "$css" ] && [ "$css_code" = "200" ] \
               && [ "$healthz_code" = "200" ] && [ "$sitemap_code" = "200" ] \
               && [ "$robots_code" = "200" ] && [ "$search_code" = "200" ] \
-              && [ "$metrics_ok" = "true" ]; then
+              && [ "$metrics_ok" = "true" ] && [ "$nps_code" = "401" ]; then
               echo "site root returned $root_code and CSS asset $css returned $css_code"
               echo "/api/healthz=$healthz_code /sitemap.xml=$sitemap_code /robots.txt=$robots_code /api/search=$search_code /api/metrics=$metrics_code"
+              echo "/api/nps/pending=$nps_code (unauthenticated; 401 means the relay's hub secret is configured and enforced)"
               exit 0
             fi
-            echo "root=$root_code css=${css:-<none>} css_status=${css_code:-<none>} healthz=$healthz_code sitemap=$sitemap_code robots=$robots_code search=$search_code metrics=$metrics_code; retrying"
+            echo "root=$root_code css=${css:-<none>} css_status=${css_code:-<none>} healthz=$healthz_code sitemap=$sitemap_code robots=$robots_code search=$search_code metrics=$metrics_code nps_pending=$nps_code; retrying"
             sleep 10
           done
           echo "::error::Site root, /_next/static CSS asset or an API/generated endpoint (healthz, sitemap.xml, robots.txt, search, metrics) did not return a healthy status within 5 minutes; refusing to consider the deploy healthy"
+          echo "::error::Unauthenticated /api/nps/pending did not return 401 within 5 minutes: 503 means NPS_RELAY_HUB_SECRET_SHA256 is unset or malformed on the site (the hub cannot pull and unpulled responses are being evicted), 404 means the nps function was not deployed; see runbooks/nps-relay.md"
           exit 1

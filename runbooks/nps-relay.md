@@ -6,7 +6,12 @@ to be rotated. The relay is the Netlify function `netlify/functions/nps.mts`;
 its logic, limits and signing format are in `netlify/nps-relay/relay.ts`.
 
 The relay is not covered by `/api/metrics` or `monitoring/docs-api-alerts.yml`.
-The signal is the function log: one `nps relay request` line per request with
+The only automated probe is the **Deploy production** smoke check
+(`.github/workflows/deploy-production.yml`), which curls an unauthenticated
+`GET /api/nps/pending` after every deploy and requires `401`: `503` means the
+hub secret hash is unset or malformed and `404` means the function was not
+deployed, so either fails the deploy. Between deploys the signal is the
+function log: one `nps relay request` line per request with
 `route` (`nps`, `nps-register`, `nps-pending`, `nps-ack`), `method`, `status`,
 `requestId` and `durationMs` (plus `installId` on `nps` and `nps-register`
 lines whose signature verified: the public install UUID, never a secret), plus
@@ -25,6 +30,11 @@ deletes the oldest entries past that cap. A pull outage that lasts long enough
 loses responses while every submission still answers 201; the only trace is an
 `nps relay evicted unpulled entries` line, whose `count` is how many responses
 that submission dropped.
+
+A deploy whose smoke check fails with `503` on `/api/nps/pending` is this same
+case caught at deploy time: the secret was lost or malformed before the deploy,
+so follow steps 1 and 2 below. The check cannot catch a secret that is lost
+between deploys; only the function log (or the hub's pull errors) shows that.
 
 1. Find the failing status on `route=nps-pending` lines.
    - `503` with `relay pull is not configured`: `NPS_RELAY_HUB_SECRET_SHA256`
@@ -98,7 +108,10 @@ Netlify Blobs is failing or a deploy broke the function.
 
 1. Check the Netlify status page and the site's Blobs usage.
 2. If the 500s started with a deploy, restore the previous deploy with
-   [site-rollback.md](site-rollback.md).
+   [site-rollback.md](site-rollback.md). A deploy whose smoke check fails with
+   `404` on `/api/nps/pending` never replaced the previous one: the `nps`
+   function was not deployed, so roll back or redeploy rather than debugging
+   the relay.
 3. Otherwise fix forward in a DCO-signed PR (`git commit -s`).
 
 Do not loosen a rate limit, the clock skew window or the body caps to make an

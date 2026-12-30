@@ -205,6 +205,18 @@ describe("runbooks/site-rollback.md matches the deploy", () => {
     expect(relaySource).toContain("NPS_RELAY_HUB_SECRET_SHA256");
   });
 
+  it("routes a smoke-check relay 503 to the config fix, not a rollback", () => {
+    // Section 5: an unset NPS_RELAY_HUB_SECRET_SHA256 makes the deploy smoke
+    // check fail (unauthenticated /api/nps/pending answers 503, not 401)
+    // after the site is already published, so the runbook must keep sending
+    // on-call to restore the variable and redeploy, never to roll back
+    // (hivecommons/docs#1074).
+    expect(runbook).toContain("configuration issue, not a deploy regression");
+    expect(runbook).toContain("`/api/nps/pending`");
+    expect(runbook).toContain("[nps-relay.md](nps-relay.md)");
+    expect(deployWorkflow).toContain('"$base/api/nps/pending"');
+  });
+
   it("links the postmortem template and the branded 404 page", () => {
     expect(runbook).toContain("[postmortem template](postmortem-template.md)");
     expect(
