@@ -4,7 +4,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
  * /api/search builds its index once per process and skips nav pages whose
  * source file cannot be read. Those pages stay missing from search while the
  * route keeps answering 200, so the build logs one bounded error line with
- * how many distinct files were skipped. Shared general-section pages that a
+ * how many distinct files were skipped and which ones (at most 10). Shared general-section pages that a
  * sibling project lists, but that are indexed under hive from the shared
  * root, are not missing and must not be counted.
  */
@@ -125,6 +125,36 @@ describe("GET /api/search: unreadable nav pages", () => {
     expect(first.status).toBe(200);
     expect(first.body.results).toHaveLength(1);
     const skipped = errorCalls.filter(([m]) => m === SKIPPED);
-    expect(skipped).toEqual([[SKIPPED, { route: "search", count: 2 }]]);
+    expect(skipped).toEqual([
+      [
+        SKIPPED,
+        {
+          route: "search",
+          count: 2,
+          files: ["pluk/also-gone.md", "pluk/gone.md"],
+        },
+      ],
+    ]);
+  });
+
+  it("caps the named files at 10 while count keeps the full total", async () => {
+    mockRouteMaps.pluk = { roadmap: "roadmap.md" };
+    for (let i = 0; i < 12; i++) {
+      const n = String(i).padStart(2, "0");
+      mockRouteMaps.pluk[`gone-${n}`] = `gone-${n}.md`;
+    }
+
+    await GET(new MockNextRequest("roadmap"));
+
+    const skipped = errorCalls.filter(([m]) => m === SKIPPED);
+    expect(skipped).toHaveLength(1);
+    const fields = skipped[0][1];
+    expect(fields.count).toBe(12);
+    expect(fields.files).toEqual(
+      Array.from(
+        { length: 10 },
+        (_, i) => `pluk/gone-${String(i).padStart(2, "0")}.md`,
+      ),
+    );
   });
 });

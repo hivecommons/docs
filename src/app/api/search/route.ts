@@ -150,6 +150,9 @@ let searchIndex: IndexedDoc[] | null = null;
 /** Logged once per index build when nav pages had no readable source file. */
 const SKIPPED_PAGES_LOG_MESSAGE = "search index skipped unreadable pages";
 
+/** Most skipped files named on that line; `count` still has the full total. */
+const MAX_SKIPPED_FILES_LOGGED = 10;
+
 function buildSearchIndex(): IndexedDoc[] {
   const docs: IndexedDoc[] = [];
   // Distinct nav files no project could read: they are missing from search
@@ -205,6 +208,7 @@ function buildSearchIndex(): IndexedDoc[] {
     logger.error(SKIPPED_PAGES_LOG_MESSAGE, {
       route: "search",
       count: unreadable.size,
+      files: [...unreadable].sort().slice(0, MAX_SKIPPED_FILES_LOGGED),
     });
   }
   return docs;
