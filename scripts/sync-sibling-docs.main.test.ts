@@ -280,20 +280,20 @@ describe("sync-sibling-docs main()", () => {
     // Upstream reworded everything except one passage: the readme's pairs
     // rot silently unless the sync reports them (hivecommons/docs#1017).
     responses["hivecommons/spektacular/main/README.md"] =
-      "# Spektacular\n\nSpektacular turns it into a plan.\n";
+      "# Spektacular\n\nSpektacular always runs against a project.\n";
     stubFetch(responses);
     const { out } = await runSync();
 
     const prefix =
       "::warning title=Spek style replacement no longer matches upstream::";
     expect(out).toContain(
-      `${prefix}sync-sibling-docs: spektacular/readme.md: style replacement no longer matches upstream: "Spec names are normalised"`
+      `${prefix}sync-sibling-docs: spektacular/readme.md: style replacement no longer matches upstream: "git repository that Spektacular clones"`
     );
     // The pair that still matches is applied to the synced page, not reported.
     expect(
       fs.readFileSync(outPath("spektacular", "readme.md"), "utf8")
-    ).toContain("Spek turns it into a plan.");
-    expect(out).not.toContain('"Spektacular turns it into"');
+    ).toContain("Spek always runs against a project.");
+    expect(out).not.toContain('"Spektacular always runs against a project"');
   });
 
   it("removes a previously synced optional page once its upstream source 404s", async () => {
