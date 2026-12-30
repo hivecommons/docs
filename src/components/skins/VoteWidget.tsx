@@ -90,7 +90,7 @@ export function VoteWidget({
     return (
       <div className="border border-line rounded-lg bg-bg-2 p-4 text-sm text-ink-2 flex flex-col gap-3">
         <p>
-          Votes and ratings need the hub's GitHub sign-in.{" "}
+          Votes and ratings need the hub&apos;s GitHub sign-in.{" "}
           <a
             href={`${hubOrigin()}/login`}
             target="_blank"

@@ -128,4 +128,14 @@ export default [
       "no-console": "off",
     },
   },
+  {
+    // Unit tests stub framework boundaries (mock requests, mock responses,
+    // partially-deleted config objects) where an exact type adds nothing:
+    // `any` is the honest type for a test double. Production code under
+    // src/app, src/components and src/lib keeps the rule enforced (#1050).
+    files: ["src/__tests__/**/*.{ts,tsx}"],
+    rules: {
+      "@typescript-eslint/no-explicit-any": "off",
+    },
+  },
 ];

@@ -32,7 +32,7 @@ npm test              # Vitest unit tests
 npx vitest run --coverage   # what CI runs: tests plus the coverage gate
 npm run test:mutation -- --mutate src/lib/foo.ts   # advisory Stryker mutation score of the files you changed; what the Mutation workflow runs
 npm run check-links   # internal docs links
-npm run lint          # ESLint for src/, scripts/ and netlify/
+npm run lint          # ESLint for src/, scripts/ and netlify/; fails on any warning (--max-warnings 0)
 npm run format        # Prettier; CI runs format:check, so run this before pushing
 npm run format:check  # what CI runs: Prettier in check-only mode
 npm run fuzz          # MDX sanitizer fuzz harness with a pinned seed; the TypeScript & Lint Check workflow runs it
@@ -63,6 +63,14 @@ blocks and code spans). Wrap any other token in backticks in the source
 repository to escape it; do not edit `docs/content/` directly.
 
 The Internal Links CI gate re-syncs Hive docs with `npm run sync-hive-docs` and sibling-project docs with `npm run sync-sibling-docs` before running `npm run check-links`, so a local `check-links` alone validates only the committed snapshot. To reproduce the gate exactly, run the sync scripts first (both require network access and fail without it; to check the committed snapshot offline, skip them and run `npm run check-links` alone).
+
+The ESLint gate blocks on warnings, not just errors: `npm run lint` passes
+`--max-warnings 0`, so a warn-severity rule (`@typescript-eslint/no-explicit-any`,
+`@next/next/no-img-element`, the jsx-a11y rules, …) fails the PR exactly like an
+error (#1050). `@typescript-eslint/no-explicit-any` is off for `src/__tests__/**`
+only — test doubles may use `any` — and the handful of intentional `<img>` uses
+and hover-only dropdown wrappers carry inline disables with the reason in the
+comment. Prefer fixing a warning over disabling it.
 
 The Vitest workflow runs `npx vitest run --coverage`, which fails if coverage
 falls below the thresholds in `vitest.config.ts` (lines, functions, branches,

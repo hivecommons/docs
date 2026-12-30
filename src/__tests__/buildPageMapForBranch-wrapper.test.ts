@@ -31,7 +31,6 @@ describe("buildPageMapForBranch — async delegation wrapper", () => {
   it("is an async function returning a Promise", () => {
     expect(typeof buildPageMapForBranch).toBe("function");
     const returned = buildPageMapForBranch();
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
     expect(returned && typeof (returned as any).then).toBe("function");
     // Prevent an unhandled promise if the assertion fires.
     return returned.then(() => {});

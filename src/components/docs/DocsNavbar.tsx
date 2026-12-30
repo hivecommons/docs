@@ -217,6 +217,11 @@ export default function DocsNavbar() {
 
           
           
+            {/* Hover-open decoration only: the trigger inside this wrapper
+                is a real <button>/<a> that carries the keyboard path
+                (aria-haspopup / aria-expanded); the mouse handlers here add
+                hover convenience, they are not the interactive control. */}
+            {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions */}
           <div 
             className="relative hidden xl:flex" 
             onMouseEnter={() => handleMouseEnter("contribute")}
@@ -254,6 +259,7 @@ export default function DocsNavbar() {
               </svg>
             </button>
             {openDropdown === "contribute" && (
+              // eslint-disable-next-line jsx-a11y/no-static-element-interactions
               <div
                 className={dropdownClasses}
                 onMouseEnter={handleDropdownMouseEnter}
@@ -307,6 +313,11 @@ export default function DocsNavbar() {
             )}
           </div>
 
+            {/* Hover-open decoration only: the trigger inside this wrapper
+                is a real <button>/<a> that carries the keyboard path
+                (aria-haspopup / aria-expanded); the mouse handlers here add
+                hover convenience, they are not the interactive control. */}
+            {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions */}
           <div 
             className="relative hidden xl:flex"
             onMouseEnter={() => handleMouseEnter("community")}
@@ -334,6 +345,7 @@ export default function DocsNavbar() {
               </svg>
             </button>
             {openDropdown === "community" && (
+              // eslint-disable-next-line jsx-a11y/no-static-element-interactions
               <div
                 className={dropdownClasses}
                 onMouseEnter={handleDropdownMouseEnter}
@@ -388,11 +400,19 @@ export default function DocsNavbar() {
           {/* Version selector dropdown */}
           <VersionSelector />
 
+            {/* Hover-open decoration only: the trigger inside this wrapper
+                is a real <button>/<a> that carries the keyboard path
+                (aria-haspopup / aria-expanded); the mouse handlers here add
+                hover convenience, they are not the interactive control. */}
+            {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions */}
           <div 
             className="relative hidden lg:flex  "
             onMouseEnter={() => handleMouseEnter("github")}
             onMouseLeave={handleMouseLeave}
           >
+            {/* Hover-open decoration only: the GitHub <a> inside is the
+                keyboard-reachable control; hover opens the dropdown for mice. */}
+            {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions */}
             <div
               className={`text-sm transition-colors p-1.5 rounded-md flex items-center gap-1 cursor-pointer ${
                 isDark
@@ -430,6 +450,7 @@ export default function DocsNavbar() {
               </svg>
             </div>
             {openDropdown === "github" && (
+              // eslint-disable-next-line jsx-a11y/no-static-element-interactions
               <div
                 className={`absolute right-0 top-full mt-2 w-44 rounded-md shadow-xl py-1 border z-50 ${
                   isDark 
@@ -575,7 +596,9 @@ export default function DocsNavbar() {
       {/* Command Palette Modal */}
       {isSearchOpen && (
         <>
-          {/* Backdrop */}
+          {/* Backdrop: click-to-dismiss for pointer users; keyboard users
+              close the palette with Escape (handled at document level). */}
+          {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events */}
           <div 
             className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50"
             onClick={() => {

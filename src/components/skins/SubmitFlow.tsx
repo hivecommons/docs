@@ -521,6 +521,9 @@ export function SubmitFlow() {
                   {previewImage ? (
                     <div className="flex flex-col gap-2">
                       <div className="relative aspect-video w-full max-w-md rounded border border-line bg-bg-3 overflow-hidden">
+                        {/* Client-side preview of the file the user just
+                            picked (object URL), not an optimizable asset. */}
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
                           src={previewImage}
                           alt="Widget preview"
@@ -567,6 +570,9 @@ export function SubmitFlow() {
                     </p>
                     <div className="relative aspect-video w-full rounded border border-line bg-bg-3 overflow-hidden mb-3">
                       {previewImage ? (
+                        // Client-side preview of the file the user just
+                        // picked (object URL), not an optimizable asset.
+                        // eslint-disable-next-line @next/next/no-img-element
                         <img
                           src={previewImage}
                           alt="Preview"

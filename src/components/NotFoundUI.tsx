@@ -339,6 +339,9 @@ function ThemeVars() {
 function Brand() {
   return (
     <Link href="/docs" style={styles.brand}>
+      {/* Fixed-size static logo on a fully inline-styled 404 page; the
+          optimizer adds nothing here. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src="/hive-commons-logo.png"
         width={LOGO_SIZE}
