@@ -61,7 +61,7 @@ describe("useGithubStats — effect body under jsdom", () => {
     const { result } = renderHook(() => useGithubStats());
 
     // Initial synchronous render returns the fallback.
-    expect(result.current).toEqual({ stars: "30", forks: "25", watchers: "1" });
+    expect(result.current).toEqual({ stars: "–", forks: "–", watchers: "–" });
 
     await waitFor(() => {
       expect(result.current.stars).toBe("1.2k");
@@ -97,7 +97,7 @@ describe("useGithubStats — effect body under jsdom", () => {
       // forks + watchers updated, stars stayed at fallback.
       expect(result.current.forks).toBe("99");
     });
-    expect(result.current).toEqual({ stars: "30", forks: "99", watchers: "7" });
+    expect(result.current).toEqual({ stars: "–", forks: "99", watchers: "7" });
   });
 
   it("leaves state untouched for a rejected fetch (Promise.allSettled skips it)", async () => {
@@ -117,7 +117,7 @@ describe("useGithubStats — effect body under jsdom", () => {
     });
     // stars still on fallback because the fulfilled-but-null branch never fires
     // (the throw makes it a rejected result, filtered out by the `fulfilled` guard).
-    expect(result.current).toEqual({ stars: "30", forks: "10", watchers: "2" });
+    expect(result.current).toEqual({ stars: "–", forks: "10", watchers: "2" });
   });
 
   it("keeps the fallback when data.value is falsy (empty string filtered by `if (r.value.value)`)", async () => {
@@ -135,6 +135,6 @@ describe("useGithubStats — effect body under jsdom", () => {
     await waitFor(() => {
       expect(result.current.forks).toBe("55");
     });
-    expect(result.current).toEqual({ stars: "30", forks: "55", watchers: "3" });
+    expect(result.current).toEqual({ stars: "–", forks: "55", watchers: "3" });
   });
 });

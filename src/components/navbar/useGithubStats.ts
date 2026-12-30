@@ -8,6 +8,9 @@ interface GithubStats {
   watchers: string;
 }
 
+/** Shown until (or unless) live data loads; never an invented number. */
+export const PLACEHOLDER = "–";
+
 const REPO = "hivecommons/hive";
 const SHIELDS_BASE = "https://img.shields.io/github";
 
@@ -23,9 +26,9 @@ const endpoints: Array<{ key: keyof GithubStats; metric: string }> = [
  */
 export function useGithubStats(): GithubStats {
   const [githubStats, setGithubStats] = useState<GithubStats>({
-    stars: "30",
-    forks: "25",
-    watchers: "1",
+    stars: PLACEHOLDER,
+    forks: PLACEHOLDER,
+    watchers: PLACEHOLDER,
   });
 
   useEffect(() => {

@@ -10,10 +10,24 @@ import type { SyncEnv } from "./run-sync-step";
 const FALLBACK_TIMEOUT_MS = 30000;
 
 export function parseTimeoutMs(env: SyncEnv = process.env): number {
-  const raw = env.DOCS_SYNC_FETCH_TIMEOUT_MS?.trim();
-  if (!raw || !/^\d+$/.test(raw)) return FALLBACK_TIMEOUT_MS;
-  const value = Number(raw);
-  return Number.isSafeInteger(value) && value > 0 ? value : FALLBACK_TIMEOUT_MS;
+  const raw = env.DOCS_SYNC_FETCH_TIMEOUT_MS;
+  const trimmed = raw?.trim();
+  if (trimmed && /^\d+$/.test(trimmed)) {
+    const value = Number(trimmed);
+    if (Number.isSafeInteger(value) && value > 0) return value;
+  }
+  // A set-but-unusable value must not fall back invisibly: the operator tuned
+  // the timeout for a reason (slow-remote incident), so say the value was
+  // rejected and which deadline actually applies — the same way run-sync-step
+  // warns on a DOCS_SYNC_OPTIONAL fallback.
+  if (raw !== undefined) {
+    const message = `DOCS_SYNC_FETCH_TIMEOUT_MS=${JSON.stringify(raw)} is not a positive integer of milliseconds; using the default ${FALLBACK_TIMEOUT_MS} ms`;
+    console.warn(message);
+    if (env.GITHUB_ACTIONS === "true") {
+      console.log(`::warning title=Docs sync fetch timeout::${message}`);
+    }
+  }
+  return FALLBACK_TIMEOUT_MS;
 }
 
 export const DEFAULT_SYNC_FETCH_TIMEOUT_MS = parseTimeoutMs();

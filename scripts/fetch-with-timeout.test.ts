@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   FetchTimeoutError,
   fetchBytesWithTimeout,
@@ -325,6 +325,19 @@ describe("retryTransientFetchFailures", () => {
 });
 
 describe("parseTimeoutMs", () => {
+  let warnSpy: ReturnType<typeof vi.spyOn>;
+  let logSpy: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    warnSpy.mockRestore();
+    logSpy.mockRestore();
+  });
+
   it("falls back to the default for missing or invalid values", () => {
     expect(parseTimeoutMs({})).toBe(30000);
     expect(parseTimeoutMs({ DOCS_SYNC_FETCH_TIMEOUT_MS: "abc" })).toBe(30000);
@@ -335,5 +348,32 @@ describe("parseTimeoutMs", () => {
 
   it("accepts a positive integer", () => {
     expect(parseTimeoutMs({ DOCS_SYNC_FETCH_TIMEOUT_MS: "1500" })).toBe(1500);
+  });
+
+  it("warns when a set value is rejected, naming the variable, value and fallback", () => {
+    expect(parseTimeoutMs({ DOCS_SYNC_FETCH_TIMEOUT_MS: "10s" })).toBe(30000);
+    expect(warnSpy).toHaveBeenCalledWith(
+      'DOCS_SYNC_FETCH_TIMEOUT_MS="10s" is not a positive integer of milliseconds; using the default 30000 ms'
+    );
+    // Whitespace-only counts as set-and-rejected too, and the raw value is
+    // quoted so the emptiness is visible in the warning.
+    expect(parseTimeoutMs({ DOCS_SYNC_FETCH_TIMEOUT_MS: "  " })).toBe(30000);
+    expect(warnSpy).toHaveBeenLastCalledWith(
+      'DOCS_SYNC_FETCH_TIMEOUT_MS="  " is not a positive integer of milliseconds; using the default 30000 ms'
+    );
+  });
+
+  it("does not warn when the variable is unset or valid", () => {
+    parseTimeoutMs({});
+    parseTimeoutMs({ DOCS_SYNC_FETCH_TIMEOUT_MS: "1500" });
+    expect(warnSpy).not.toHaveBeenCalled();
+    expect(logSpy).not.toHaveBeenCalled();
+  });
+
+  it("raises the rejection as a GitHub Actions annotation under Actions", () => {
+    parseTimeoutMs({ DOCS_SYNC_FETCH_TIMEOUT_MS: "0", GITHUB_ACTIONS: "true" });
+    expect(logSpy).toHaveBeenCalledWith(
+      '::warning title=Docs sync fetch timeout::DOCS_SYNC_FETCH_TIMEOUT_MS="0" is not a positive integer of milliseconds; using the default 30000 ms'
+    );
   });
 });
