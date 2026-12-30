@@ -12,7 +12,7 @@ function adrEntries(file: string): string[] {
 describe("hive navigation stays in step with sync-hive-docs", () => {
   it("lists every synced ADR in NAV_STRUCTURE_HIVE", () => {
     const synced = adrEntries("scripts/sync-hive-docs.files.json");
-    const inNav = adrEntries("src/app/docs/page-map.ts");
+    const inNav = adrEntries("src/app/docs/nav-structures.ts");
     expect(synced.length).toBeGreaterThan(0);
     expect(inNav).toEqual(synced);
   });
@@ -23,7 +23,7 @@ describe("hive navigation stays in step with sync-hive-docs", () => {
       "utf8"
     );
     const map = fs.readFileSync(
-      path.join(process.cwd(), "src/app/docs/page-map.ts"),
+      path.join(process.cwd(), "src/app/docs/nav-structures.ts"),
       "utf8"
     );
     const start = map.indexOf("const NAV_STRUCTURE_HIVE");
