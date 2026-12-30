@@ -4,15 +4,22 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 // Drives scripts/check-internal-links.ts end to end, IN PROCESS, against a
-// synthetic docs/content tree + page-map.ts. The script runs its route
-// collection at module load and calls main() only when it is the entry
-// module (import.meta.url === pathToFileURL(process.argv[1])), so each case:
+// synthetic docs/content tree. The script runs its route collection at
+// module load and calls main() only when it is the entry module
+// (import.meta.url === pathToFileURL(process.argv[1])), so each case:
 //   1. points process.cwd() at a fixture dir,
 //   2. sets process.argv[1] to the script path so main() fires,
 //   3. stubs process.exit (the failure path) and console.{log,error},
 //   4. vi.resetModules() + dynamic import() to re-run the top-level code.
 // Running in process (rather than spawning tsx like the other script suites)
 // lets v8 attribute coverage to the script itself.
+//
+// Nav-alias routes come from the REAL nav structures
+// (src/app/docs/nav-structures.ts) — the same tables buildPageMap() walks —
+// so the cases below exercise the checker against the repository's actual
+// route model, not a synthetic page-map source (hivecommons/docs#1065). A
+// fixture file only gains a nav route when its name matches a real nav
+// entry; filler files are named to avoid that.
 
 const repoRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -40,14 +47,6 @@ function writeContent(rel: string, body: string) {
   fs.writeFileSync(abs, body);
 }
 
-function writePageMap(src: string) {
-  const abs = path.join(caseDir, "src", "app", "docs", "page-map.ts");
-  fs.mkdirSync(path.dirname(abs), { recursive: true });
-  fs.writeFileSync(abs, src);
-}
-
-const EMPTY_PAGE_MAP = "export const nothing = 1\n";
-
 async function runChecker(): Promise<{
   exitCode: number | null;
   out: string;
@@ -73,7 +72,6 @@ beforeEach(() => {
   fs.mkdirSync(workRoot, { recursive: true });
   caseDir = fs.mkdtempSync(path.join(workRoot, "case-"));
   fs.mkdirSync(path.join(caseDir, "docs", "content"), { recursive: true });
-  writePageMap(EMPTY_PAGE_MAP);
 
   cwdSpy = vi.spyOn(process, "cwd").mockReturnValue(caseDir);
   origArgv1 = process.argv[1];
@@ -101,16 +99,16 @@ afterEach(() => {
 describe("check-internal-links main()", () => {
   it("passes when every internal link resolves to a flat content route", async () => {
     writeContent(
-      "hive/readme.md",
+      "hive/intro.md",
       [
-        "[Getting started](getting-started.md)",
+        "[Getting started](start.md)",
         "[Nested](./guide/setup)",
         "[Absolute](/docs/hive/guide/setup)",
-        "[With fragment](getting-started.md#install)",
-        "[With query](getting-started?tab=1)",
+        "[With fragment](start.md#install)",
+        "[With query](start?tab=1)",
       ].join("\n")
     );
-    writeContent("hive/getting-started.md", "# GS\n");
+    writeContent("hive/start.md", "# GS\n");
     writeContent("hive/guide/setup.mdx", "# Setup\n");
 
     const r = await runChecker();
@@ -124,7 +122,7 @@ describe("check-internal-links main()", () => {
 
   it("ignores external, protocol-relative, mailto, pure-anchor and asset links", async () => {
     writeContent(
-      "hive/readme.md",
+      "hive/intro.md",
       [
         "[ext](https://example.com/x)",
         "[proto](//cdn.example.com/y)",
@@ -147,7 +145,7 @@ describe("check-internal-links main()", () => {
 
   it("reports each broken link with its file, raw target and resolved route, then exits 1", async () => {
     writeContent(
-      "hive/readme.md",
+      "hive/intro.md",
       [
         "[missing](missing-page.md)",
         "[missing-abs](/docs/pluk/nope)",
@@ -161,7 +159,7 @@ describe("check-internal-links main()", () => {
     expect(r.exitCode).toBe(1);
     expect(exitSpy).toHaveBeenCalledWith(1);
     expect(r.err).toContain("Found 2 broken internal link(s)");
-    expect(r.err).toContain("docs/content/hive/readme.md");
+    expect(r.err).toContain("docs/content/hive/intro.md");
     expect(r.err).toContain("link: missing-page.md");
     expect(r.err).toContain("resolves to (no route): /docs/hive/missing-page");
     expect(r.err).toContain("link: /docs/pluk/nope");
@@ -178,11 +176,11 @@ describe("check-internal-links main()", () => {
       [
         "See [the intro][intro] and [bad][bad].",
         "",
-        "[intro]: ../readme.md",
+        "[intro]: ../intro.md",
         "[bad]: ../../nowhere",
       ].join("\n")
     );
-    writeContent("hive/readme.md", "# intro\n");
+    writeContent("hive/intro.md", "# intro\n");
 
     const r = await runChecker();
 
@@ -191,12 +189,12 @@ describe("check-internal-links main()", () => {
     expect(r.err).toContain("Found 1 broken internal link(s)");
     expect(r.err).toContain("link: ../../nowhere");
     expect(r.err).toContain("resolves to (no route): /docs/nowhere");
-    expect(r.err).not.toContain("link: ../readme.md");
+    expect(r.err).not.toContain("link: ../intro.md");
   });
 
   it("treats trailing-slash and .mdx-suffixed links as the same route", async () => {
     writeContent(
-      "hive/readme.md",
+      "hive/intro.md",
       [
         "[slash](/docs/hive/guide/)",
         "[mdx](guide.mdx)",
@@ -213,7 +211,7 @@ describe("check-internal-links main()", () => {
   });
 
   it("skips dotfolders and node_modules while walking content", async () => {
-    writeContent("hive/readme.md", "[ok](ok.md)\n");
+    writeContent("hive/intro.md", "[ok](ok.md)\n");
     writeContent("hive/ok.md", "# ok\n");
     writeContent(".hidden/broken.md", "[bad](does-not-exist.md)\n");
     writeContent("node_modules/pkg/broken.md", "[bad](does-not-exist.md)\n");
@@ -227,27 +225,19 @@ describe("check-internal-links main()", () => {
   });
 
   it("registers only the real nav route when its file exists", async () => {
-    writePageMap(`
-type NavItem = { [key: string]: string } | string
-const NAV_STRUCTURE_HIVE: Array<{ title: string; items: NavItem[] }> = [
-  {
-    title: 'Overview',
-    items: [
-      { 'Introduction': 'readme.md' },
-      { 'Ghost Page': 'ghost.md' },
-      { 'External': 'https://example.com/x.md' },
-    ]
-  },
-]
-`);
+    // hive/readme.md is the real nav's 'Introduction' entry; its sidebar
+    // route /docs/hive/overview/introduction registers only because the
+    // fixture creates the file. 'Getting Started' (getting-started.md) is a
+    // real nav entry whose file is NOT created, so its route stays
+    // unregistered — the checker must not invent it.
     writeContent("hive/readme.md", "# intro\n");
     writeContent(
       "pluk/links.md",
       [
         "[sectioned alias](/docs/hive/overview/introduction)",
         "[bare alias](/docs/hive/introduction)",
-        "[ghost sectioned](/docs/hive/overview/ghost-page)",
-        "[ghost bare](/docs/hive/ghost-page)",
+        "[ghost sectioned](/docs/hive/overview/getting-started)",
+        "[ghost bare](/docs/hive/getting-started)",
       ].join("\n")
     );
 
@@ -259,22 +249,16 @@ const NAV_STRUCTURE_HIVE: Array<{ title: string; items: NavItem[] }> = [
     expect(r.err).toContain("Found 3 broken internal link(s)");
     expect(r.err).toContain("resolves to (no route): /docs/hive/introduction");
     expect(r.err).toContain(
-      "resolves to (no route): /docs/hive/overview/ghost-page"
+      "resolves to (no route): /docs/hive/overview/getting-started"
     );
-    expect(r.err).toContain("resolves to (no route): /docs/hive/ghost-page");
+    expect(r.err).toContain(
+      "resolves to (no route): /docs/hive/getting-started"
+    );
   });
 
   it("accepts a nested sidebar URL and rejects a cross-section alias", async () => {
-    writePageMap(`
-const NAV_STRUCTURE_HIVE = [
-  { title: 'Reference', items: [
-    { 'Architecture Decision Records': [
-      { 'ADR index': 'adr/readme.md' },
-    ] },
-  ] },
-  { title: 'Security', items: [] },
-]
-`);
+    // The real hive Reference section nests the ADR index inside the
+    // 'Architecture Decision Records' folder.
     writeContent("hive/adr/readme.md", "# ADRs\n");
     writeContent(
       "hive/links.md",
@@ -291,19 +275,11 @@ const NAV_STRUCTURE_HIVE = [
   });
 
   it("resolves GENERAL nav entries against docs/content directly", async () => {
-    writePageMap(`
-const NAV_STRUCTURE_GENERAL: Array<{ title: string; items: NavItem[] }> = [
-  {
-    title: 'Community',
-    items: [
-      { 'Community meetings': 'community/meetings.md' },
-    ]
-  }
-]
-`);
+    // 'Community meetings' is a real entry of the shared general nav; its
+    // file lives at docs/content/community/meetings.md.
     writeContent("community/meetings.md", "# meetings\n");
     writeContent(
-      "hive/readme.md",
+      "hive/intro.md",
       [
         "[alias](/docs/community/meetings)",
         "[flat](/docs/community/meetings)",
@@ -318,43 +294,24 @@ const NAV_STRUCTURE_GENERAL: Array<{ title: string; items: NavItem[] }> = [
   });
 
   it("does not register a project alias for a file outside that project", async () => {
-    writePageMap(`
-const NAV_STRUCTURE_PLUK: Array<{ title: string; items: NavItem[] }> = [
-  { title: 'Guides', items: [ { 'Shared Guide': 'shared.md' } ] }
-]
-`);
-    // shared.md lives at docs/content/shared.md, not docs/content/pluk/shared.md.
-    writeContent("shared.md", "# shared\n");
-    writeContent("hive/readme.md", "[alias](/docs/pluk/guides/shared-guide)\n");
+    // The real pluk nav's 'Roadmap' entry targets roadmap.md UNDER pluk/;
+    // a roadmap.md at the content root is a different file and must not
+    // register the pluk sidebar route.
+    writeContent("roadmap.md", "# shared\n");
+    writeContent("hive/intro.md", "[alias](/docs/pluk/overview/roadmap)\n");
 
     const r = await runChecker();
 
     expect(r.exitCode).toBe(1);
     expect(r.out).toMatch(/Checked 1 internal links .* against 2 routes\./);
     expect(r.err).toContain(
-      "resolves to (no route): /docs/pluk/guides/shared-guide"
+      "resolves to (no route): /docs/pluk/overview/roadmap"
     );
-  });
-
-  it("ignores NAV_STRUCTURE blocks with no PROJECT_FOR_NAV mapping", async () => {
-    writePageMap(`
-const NAV_STRUCTURE_UNKNOWN: Array<{ title: string; items: NavItem[] }> = [
-  { title: 'Sec', items: [ { 'Thing': 'thing.md' } ] }
-]
-`);
-    writeContent("hive/thing.md", "# thing\n");
-    writeContent("hive/readme.md", "[alias](/docs/hive/sec/thing)\n");
-
-    const r = await runChecker();
-
-    expect(r.exitCode).toBe(1);
-    expect(r.out).toMatch(/against 2 routes\./);
-    expect(r.err).toContain("resolves to (no route): /docs/hive/sec/thing");
   });
 
   it("does not run main() when imported as a library (not the entry module)", async () => {
     process.argv[1] = path.join(caseDir, "somewhere-else.ts");
-    writeContent("hive/readme.md", "[bad](nope.md)\n");
+    writeContent("hive/intro.md", "[bad](nope.md)\n");
 
     const r = await runChecker();
 

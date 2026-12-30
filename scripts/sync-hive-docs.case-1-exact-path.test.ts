@@ -127,3 +127,22 @@ describe("rewriteLinkTarget — Case 1 precedence over Case 1b", () => {
     );
   });
 });
+
+describe("rewriteLinkTarget — allowlisted pages are not recovered by basename", () => {
+  it("links to inception.md on GitHub, not to api-reference/inception.md (#1028)", () => {
+    expect(
+      rewriteLinkTarget(
+        "inception.md#retired-campaigns-export",
+        "src/docs/spektacular.md"
+      )
+    ).toMatch(
+      /^https:\/\/github\.com\/.+\/src\/docs\/inception\.md#retired-campaigns-export$/
+    );
+  });
+
+  it("still links to the synced page of the same name", () => {
+    expect(rewriteLinkTarget("api-reference/inception.md", README)).toBe(
+      "/docs/hive/api-reference/inception"
+    );
+  });
+});
