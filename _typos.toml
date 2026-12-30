@@ -30,6 +30,8 @@ extend-exclude = [
 mis = "mis"
 # Accepted variant spelling of "unparsable".
 unparseable = "unparseable"
+# The npm script name for the changelog roll-up (runbooks/changelog-rollup.md).
+rollup = "rollup"
 
 # Add repo-specific false positives here:
 # word = "word"

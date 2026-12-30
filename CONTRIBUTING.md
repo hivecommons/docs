@@ -98,7 +98,11 @@ Then open the local URL printed by Next.js, usually
 
 User-visible changes also need a changelog fragment under `changelog.d/`
 (`<category>-<slug>.md`, body a `- ` bullet list — see
-`changelog.d/README.md`); `npm test` rejects malformed fragments.
+`changelog.d/README.md`); `npm test` rejects malformed fragments. Fragments
+are published by rolling them up: `npm run rollup-changelog` assembles them
+into a dated Keep-a-Changelog section of the root `CHANGELOG.md` and deletes
+the consumed fragments (`runbooks/changelog-rollup.md`); `npm test` also
+fails once more than 25 unconsumed fragments accumulate.
 
 `npm run build` fails if a doc-sync step in `prebuild` fails. When working
 offline, set `DOCS_SYNC_OPTIONAL=1` (for example
@@ -114,7 +118,7 @@ A PR merges once it passes the CI gates defined in `.github/workflows/` — Buil
 Internal Links, Markdown Lint, TypeScript & Lint Check, and Vitest — and every
 commit is DCO-signed (`git commit -s`).
 
-Three more checks run on every PR to `main`:
+Four more checks run on every PR to `main`:
 
 - **npm audit** runs the two audit gates listed above, on production and
   development dependencies. If it fails, update the affected package. If no
@@ -125,6 +129,9 @@ Three more checks run on every PR to `main`:
   it in "Before you open a PR" in the same PR.
 - **FOSSA license scan** checks dependency licenses. It is skipped when the
   `FOSSA_API_KEY` secret is not available, for example on PRs from forks.
+- **AI credit check** (`ai-credit / No AI credit lines in commits`) fails when a
+  commit message credits an AI tool, for example in a co-author line. Its log
+  names the commit and prints the commands that remove the line.
 
 Build also checks that a Bot-authored PR's head branch is skipped by
 `netlify.toml`'s `[context.deploy-preview].ignore` rule. If a new bot lane fails

@@ -1,1 +1,0 @@
-- Built-in skins now appear in the `/skins` gallery from a synced manifest, and the widgets gallery lists all seven focused widgets (including the new activity-detail panel) with site-hosted downloads synced from hive.
