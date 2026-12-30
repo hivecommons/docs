@@ -109,9 +109,9 @@ Netlify Blobs is failing or a deploy broke the function.
 1. Check the Netlify status page and the site's Blobs usage.
 2. If the 500s started with a deploy, restore the previous deploy with
    [site-rollback.md](site-rollback.md). A deploy whose smoke check fails with
-   `404` on `/api/nps/pending` never replaced the previous one: the `nps`
-   function was not deployed, so roll back or redeploy rather than debugging
-   the relay.
+   `404` on `/api/nps/pending` is live without the `nps` function — the smoke
+   check runs after the deploy, so every relay route answers 404 in production;
+   roll back or redeploy rather than debugging the relay.
 3. Otherwise fix forward in a DCO-signed PR (`git commit -s`).
 
 Do not loosen a rate limit, the clock skew window or the body caps to make an

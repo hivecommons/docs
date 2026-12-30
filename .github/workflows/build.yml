@@ -68,7 +68,9 @@ jobs:
       # it (middleware wiring, response headers, a handler that throws under
       # the built server) would pass every other gate. Serve the production
       # build just made above and hit the same set of routes the post-deploy
-      # smoke check in deploy-production.yml covers.
+      # smoke check in deploy-production.yml covers, except the NPS relay:
+      # /api/nps/* is a Netlify function that only exists in the deployed
+      # site, so the deploy smoke check probes it there instead.
       - name: Runtime check of API routes on the built server
         run: |
           port=3123

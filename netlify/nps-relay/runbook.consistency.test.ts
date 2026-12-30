@@ -123,5 +123,14 @@ describe("runbooks/nps-relay.md matches the relay", () => {
     expect(runbookText).toContain(
       "`404` means the function was not deployed, so either fails the deploy"
     );
+    // The 404 failure must describe the state production is actually in: the
+    // smoke check runs after the deploy, so a 404 means the new deploy is
+    // live without the nps function (every relay route 404s), not that the
+    // previous deploy is still serving. Pin the state description so it
+    // cannot drift back into contradicting site-rollback.md.
+    expect(runbookText).toContain(
+      "`404` on `/api/nps/pending` is live without the `nps` function"
+    );
+    expect(runbookText).toContain("every relay route answers 404");
   });
 });
