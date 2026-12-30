@@ -3,52 +3,33 @@
 // prefix, and each file is expected to BE the bullet entry; a fragment with an
 // unknown prefix, an empty body, or a prose (non-bullet) body would be dropped
 // or mis-sectioned at roll-up time. See changelog.d/README.md.
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import {
+  FRAGMENT_DIR,
+  ROLLUP_THRESHOLD,
+  fragmentBodyErrors,
+  fragmentNameErrors,
+  listFragments,
+} from "./changelog-fragments";
 
-const FRAGMENT_DIR = join(__dirname, "..", "changelog.d");
-const EXEMPT = new Set(["README.md", ".gitkeep"]);
-
-export const CATEGORIES = [
-  "added",
-  "changed",
-  "deprecated",
-  "removed",
-  "fixed",
-  "security",
-] as const;
-
-export const FRAGMENT_NAME = new RegExp(
-  `^(${CATEGORIES.join("|")})-[a-z0-9][a-z0-9-]*\\.md$`
-);
-
-export function fragmentNameErrors(name: string): string[] {
-  if (EXEMPT.has(name)) return [];
-  if (!FRAGMENT_NAME.test(name)) {
-    return [
-      `${name}: must be named <category>-<slug>.md with category one of ${CATEGORIES.join("/")}`,
-    ];
-  }
-  return [];
-}
-
-export function fragmentBodyErrors(name: string, body: string): string[] {
-  if (EXEMPT.has(name)) return [];
-  const lines = body.split("\n").filter(l => l.trim() !== "");
-  if (lines.length === 0) return [`${name}: fragment is empty`];
-  const errors: string[] = [];
-  for (const line of lines) {
-    if (!/^(- | {2})/.test(line)) {
-      errors.push(
-        `${name}: every line must be a "- " bullet or a two-space continuation: ${JSON.stringify(line)}`
-      );
-      break;
-    }
-  }
-  if (!body.endsWith("\n")) errors.push(`${name}: missing trailing newline`);
-  return errors;
-}
+// Re-exported for anything importing the helpers from this test's module.
+export {
+  CATEGORIES,
+  FRAGMENT_NAME,
+  fragmentBodyErrors,
+  fragmentNameErrors,
+} from "./changelog-fragments";
 
 function fragmentEntries(): string[] {
   return readdirSync(FRAGMENT_DIR).filter(
@@ -74,6 +55,47 @@ describe("changelog.d fragments", () => {
       fragmentBodyErrors(name, readFileSync(join(FRAGMENT_DIR, name), "utf8"))
     );
     expect(errors).toEqual([]);
+  });
+
+  it(`are rolled up into CHANGELOG.md before reaching ${ROLLUP_THRESHOLD} unconsumed fragments`, () => {
+    // The consumer of the fragment pipeline: without a roll-up the record
+    // users see falls behind the changes that ship (hivecommons/docs#1019).
+    const fragments = listFragments();
+    expect(
+      fragments.length,
+      "changelog.d/ holds unconsumed fragments; run `npm run rollup-changelog` " +
+        "(runbooks/changelog-rollup.md) and commit the new CHANGELOG.md section " +
+        "together with the fragment deletions."
+    ).toBeLessThanOrEqual(ROLLUP_THRESHOLD);
+  });
+});
+
+describe("listFragments", () => {
+  it("lists only fragment files, sorted, exempting README and .gitkeep", () => {
+    const dir = mkdtempSync(join(tmpdir(), "changelog-fragments-"));
+    try {
+      writeFileSync(join(dir, "fixed-b.md"), "- B.\n");
+      writeFileSync(join(dir, "added-a.md"), "- A.\n");
+      writeFileSync(join(dir, "README.md"), "not a fragment\n");
+      writeFileSync(join(dir, ".gitkeep"), "");
+      mkdirSync(join(dir, "ignored-dir"));
+      expect(listFragments(dir)).toEqual(["added-a.md", "fixed-b.md"]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("defaults to the repository's changelog.d", () => {
+    expect(listFragments()).toEqual(
+      readdirSync(FRAGMENT_DIR)
+        .filter(
+          n =>
+            !statSync(join(FRAGMENT_DIR, n)).isDirectory() &&
+            n !== "README.md" &&
+            n !== ".gitkeep"
+        )
+        .sort()
+    );
   });
 });
 

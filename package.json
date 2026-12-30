@@ -16,6 +16,7 @@
     "sync-hive-docs": "tsx scripts/sync-hive-docs.ts",
     "sync-sibling-docs": "tsx scripts/sync-sibling-docs.ts",
     "check-links": "tsx scripts/check-internal-links.ts",
+    "rollup-changelog": "tsx scripts/rollup-changelog.ts",
     "type-check": "tsc --noEmit",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

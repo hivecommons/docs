@@ -98,7 +98,11 @@ Then open the local URL printed by Next.js, usually
 
 User-visible changes also need a changelog fragment under `changelog.d/`
 (`<category>-<slug>.md`, body a `- ` bullet list — see
-`changelog.d/README.md`); `npm test` rejects malformed fragments.
+`changelog.d/README.md`); `npm test` rejects malformed fragments. Fragments
+are published by rolling them up: `npm run rollup-changelog` assembles them
+into a dated Keep-a-Changelog section of the root `CHANGELOG.md` and deletes
+the consumed fragments (`runbooks/changelog-rollup.md`); `npm test` also
+fails once more than 25 unconsumed fragments accumulate.
 
 `npm run build` fails if a doc-sync step in `prebuild` fails. When working
 offline, set `DOCS_SYNC_OPTIONAL=1` (for example

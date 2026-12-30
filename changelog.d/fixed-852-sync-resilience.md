@@ -1,1 +1,0 @@
-- The prebuild syncs for the skin schema, widget sources and built-in skins keep the committed artifacts when the build environment has unreliable egress, so a Netlify build no longer fails on a catalogue refresh (missing local artifacts and 404s still fail).

@@ -1,2 +1,0 @@
-- The workflow applier now accepts a `/hive approve` from a person with the maintain role (hivecommons/hive#27129). It read the legacy `permission` field, which reports maintain as `write`, so those approvals were refused.
-- The workflow-applier doc page no longer documents that refusal as a live limitation that only `admin` approvals pass; maintainers no longer need to escalate a maintain-role approval to an admin.
