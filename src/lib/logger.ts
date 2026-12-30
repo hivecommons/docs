@@ -15,6 +15,8 @@ export type LogFields = {
   status?: number;
   durationMs?: number;
   error?: string;
+  /** Short opaque per-request id that joins a request's log lines. */
+  requestId?: string;
   /** A bounded numeric count, for example how many records an operation dropped. */
   count?: number;
   /** A pattern-validated, non-secret install UUID that correlates one hive across the relay and hub. */

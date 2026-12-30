@@ -1060,6 +1060,10 @@ const LOG_ROUTES: Record<string, string> = {
   [ACK_PATH]: "nps-ack",
 };
 
+function logMethod(req: Request): string {
+  return ["GET", "POST"].includes(req.method) ? req.method : "OTHER";
+}
+
 /**
  * Routes one request and emits one bounded structured log line (route from a
  * fixed set, method, status, duration, and for the signed `nps` and
@@ -1073,12 +1077,16 @@ export async function handleRelayRequest(
 ): Promise<Response> {
   const started = performance.now();
   const logCtx: RequestLogContext = {};
-  const res = await routeRelayRequest(req, deps, logCtx);
+  // Short per-request id shared by the request line and any internal-error
+  // line, so a 500 can be joined to its request under interleaved logs.
+  const requestId = randomUUID().slice(0, 8);
+  const res = await routeRelayRequest(req, deps, logCtx, requestId);
   const path = new URL(req.url).pathname.replace(/\/+$/, "");
   logger.info("nps relay request", {
     route: LOG_ROUTES[path] ?? "unknown",
-    method: ["GET", "POST"].includes(req.method) ? req.method : "OTHER",
+    method: logMethod(req),
     status: res.status,
+    requestId,
     durationMs: Math.round(performance.now() - started),
     ...(logCtx.installId ? { installId: logCtx.installId } : {}),
   });
@@ -1088,7 +1096,8 @@ export async function handleRelayRequest(
 async function routeRelayRequest(
   req: Request,
   deps: RelayDeps,
-  logCtx: RequestLogContext
+  logCtx: RequestLogContext,
+  requestId: string
 ): Promise<Response> {
   const now = (deps.now ?? Date.now)();
   const path = new URL(req.url).pathname.replace(/\/+$/, "");
@@ -1116,15 +1125,21 @@ async function routeRelayRequest(
     return json(404, { error: "not found" });
   } catch (err) {
     // Never echo request data (signatures and secrets live in headers) into logs.
-    console.error(
-      "nps relay: internal error:",
+    const names = [
       err instanceof Error ? err.name : "unknown",
       ...(err instanceof ReservationCleanupError
         ? err.errors.map(cause =>
             cause instanceof Error ? cause.name : "unknown"
           )
-        : [])
-    );
+        : []),
+    ];
+    logger.error("nps relay: internal error:", {
+      route: LOG_ROUTES[path] ?? "unknown",
+      method: logMethod(req),
+      status: 500,
+      requestId,
+      error: names.join(","),
+    });
     return json(500, { error: "internal server error" });
   }
 }

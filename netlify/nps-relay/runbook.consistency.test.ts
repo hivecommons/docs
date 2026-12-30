@@ -69,6 +69,8 @@ describe("runbooks/nps-relay.md matches the relay", () => {
     expect(runbook).toContain(`https://docs.hivecommons.dev${PENDING_PATH}`);
     expect(runbook).toContain(`code: ${UNKNOWN_INSTALL_CODE}`);
     expect(runbook).toContain(`\`${EVICTED_LOG_MESSAGE}\``);
+    expect(runbook).toContain("`requestId`");
+    expect(relaySource).toContain("requestId");
     for (const quoted of [
       "relay pull is not configured",
       "replayed request",

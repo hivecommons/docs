@@ -85,8 +85,11 @@ see whether its entry was evicted before the hub pulled it.
 
 ## 500 responses
 
-The relay never logs request data on a 500, only `nps relay: internal error:`
-with error class names. Several 500s in a row usually mean Netlify Blobs is
+The relay never logs request data on a 500. It emits two single-line JSON
+records for the failed request: `nps relay: internal error:` (with `route`,
+`method`, `status` and the error class names in `error`) and `nps relay
+request`. Both carry the same `requestId`, so search the function log for that
+value to pair them under concurrent invocations. Several 500s in a row usually mean Netlify Blobs is
 failing or a deploy broke the function.
 
 1. Check the Netlify status page and the site's Blobs usage.

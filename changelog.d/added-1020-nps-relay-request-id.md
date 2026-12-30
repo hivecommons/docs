@@ -1,0 +1,1 @@
+- Add a shared `requestId` to the NPS relay's request log line and emit its internal-error line as structured JSON with route, method and status, so a 500 can be joined to its request.

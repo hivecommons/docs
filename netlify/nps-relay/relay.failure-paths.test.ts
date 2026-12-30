@@ -302,6 +302,7 @@ describe("internal errors", () => {
     const logged = error.mock.calls
       .map(c => c.map(String).join(" "))
       .join("\n");
+    const errorLog = JSON.parse(String(error.mock.calls[0][0]));
     const requestLog = JSON.parse(String(warn.mock.calls[0][0]));
     error.mockRestore();
     warn.mockRestore();
@@ -314,6 +315,15 @@ describe("internal errors", () => {
     expect(logged).not.toContain("secret-id");
     expect(logged).not.toContain("blob backend down");
     expect(requestLog).toMatchObject({ route: "nps-pending", status: 500 });
+    expect(errorLog).toMatchObject({
+      message: "nps relay: internal error:",
+      route: "nps-pending",
+      method: "GET",
+      status: 500,
+      error: "BlobsUnavailable",
+    });
+    expect(errorLog.requestId).toMatch(/^[0-9a-f]{8}$/);
+    expect(errorLog.requestId).toBe(requestLog.requestId);
   });
 
   it("labels a thrown non-Error as unknown", async () => {
@@ -681,11 +691,12 @@ describe("post-reservation failure gate", () => {
     expect(
       (await handleRelayRequest(registerRequest(hive), deps())).status
     ).toBe(500);
-    expect(console.error).toHaveBeenCalledWith(
-      "nps relay: internal error:",
-      "ReservationCleanupError",
-      "ReservationReleaseContention"
-    );
+    expect(
+      JSON.parse(String(vi.mocked(console.error).mock.calls[0][0]))
+    ).toMatchObject({
+      message: "nps relay: internal error:",
+      error: "ReservationCleanupError,ReservationReleaseContention",
+    });
   });
 
   it.each([PURPOSE_REGISTER, PURPOSE_SUBMIT])(
@@ -770,12 +781,16 @@ describe("post-reservation failure gate", () => {
       expect(await store.get(installRateKey)).toEqual({
         times: [T0 - 10, T0],
       });
-      expect(console.error).toHaveBeenCalledWith(
-        "nps relay: internal error:",
-        "ReservationCleanupError",
-        "CommitUnavailable",
-        mode === "throw" ? "CleanupUnavailable" : "ReservationReleaseContention"
-      );
+      expect(
+        JSON.parse(String(vi.mocked(console.error).mock.calls[0][0]))
+      ).toMatchObject({
+        message: "nps relay: internal error:",
+        error: `ReservationCleanupError,CommitUnavailable,${
+          mode === "throw"
+            ? "CleanupUnavailable"
+            : "ReservationReleaseContention"
+        }`,
+      });
       expect(JSON.stringify(vi.mocked(console.error).mock.calls)).not.toContain(
         "private"
       );
