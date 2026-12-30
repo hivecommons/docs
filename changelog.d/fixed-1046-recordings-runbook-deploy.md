@@ -1,0 +1,1 @@
+- The meeting-recordings runbook no longer presents the Netlify build hook as the daily site rebuild; it names dispatching `deploy-production.yml` as the way to republish (#1046).
