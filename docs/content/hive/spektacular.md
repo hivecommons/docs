@@ -18,7 +18,7 @@ Jam and campaign recheck were retired together with inception campaigns in
 favour of [Inception (spek) sessions](/docs/hive/dashboard-sections/workflow-and-agents#inception-spek).
 On the first start after the upgrade Hive writes a one-time, read-only export of
 any campaign archives and Jam data it finds; see
-[Inception: retired campaigns export](/docs/hive/api-reference/inception#retired-campaigns-export).
+[Inception: retired campaigns export](https://github.com/hivecommons/hive/blob/v6/src/docs/inception.md#retired-campaigns-export).
 
 ## Hub executor lifecycle
 
@@ -163,7 +163,7 @@ documents (ADR-0021, #10293). It is the only engine-selection knob:
 - **The engine name is recorded.** It is published on the dashboard status
   card as `spektacular.engine`, stamped on every stage receipt as
   `Engine.Name` with the engine's `ContractRevision`, and stamped as the
-  imported epic's `MetaSource` (`src/pkg/dashboard/stage_leases.go:812`), so
+  imported epic's `MetaSource` (`src/pkg/dashboard/stage_leases.go:870`), so
   an epic planned by one engine is never adopted by another.
 
 Two optional engines are registered alongside the default. Each is pinned to

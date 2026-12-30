@@ -42,7 +42,7 @@ Filing is off by default. The detector still runs, the panel reports `dry_run: t
 
 ## Panel
 
-`capacity` in `/v1/panel`: `state` (`ok`, `watching`, `shortfall`, `unknown`), `severity`, `summary` (for example `Runner capacity: shortfall detected, issue #123`), `issue_number`, `issue_url`, `recent_queue_p90_seconds`, `queued_checks`, `running_checks` (null when unknown) and `evidence`. A shortfall also adds a `runner-capacity` recommendation card.
+`capacity` in `/v1/panel`: `state` (`ok`, `watching`, `shortfall`, `unknown`), `severity`, `summary` (for example `Runner capacity: shortfall detected, issue #123`), `issue_number`, `issue_url`, `recent_queue_p90_seconds`, `queued_checks`, `running_checks` (null when unknown) and `evidence`. A shortfall also adds a `runner-capacity` recommendation card. `unknown` covers every observation the detector itself declines to judge (fewer than 5 recent samples with the queue neither idle nor over the threshold, or the live queue not read), and its summary names the cause, for example `Runner capacity: unknown (too few queue samples to judge)`.
 
 ## Logging and metrics
 
@@ -66,6 +66,13 @@ buzzsaw serve --capacity-file-issues
 
 The token is `BUZZSAW_CAPACITY_TOKEN`, else `GH_TOKEN` / `gh auth token`. The state file needs a persistent cache dir (no `--no-cache`).
 
+Issue filing talks to the GitHub REST API root of the source: `--api-url`
+(or `BUZZSAW_FORGE_URL`) on a GitHub Enterprise deployment, `https://api.github.com`
+otherwise, and the token fallback resolves that host's `gh` credential. Filing
+shares the process-wide GitHub rate budget that `/metrics` reports, retries
+transient transport errors and 5xx responses, and fails a tick whose rate
+limit is spent instead of stalling the refresh (the next tick retries).
+
 ## Settings
 
 | Env | Flag | Default |
@@ -86,5 +93,7 @@ The token is `BUZZSAW_CAPACITY_TOKEN`, else `GH_TOKEN` / `gh auth token`. The st
 | `BUZZSAW_CAPACITY_CRITICAL_QUEUED` | | 400 |
 | `BUZZSAW_CAPACITY_MIN_SAMPLES` | | 5 |
 | `BUZZSAW_CAPACITY_JOB_BUDGET` | | 60 |
+
+A value that does not parse, or a duration or count that is not positive, is ignored and the default stays in effect. Each ignored variable is logged once as a warning when the detector starts, naming the variable, the rejected value and the default kept. A boolean accepts `true`/`1`/`yes`/`on` and `false`/`0`/`no`/`off`, so a typo in `BUZZSAW_CAPACITY_DISABLED` leaves the detector running.
 
 The detector runs on each panel refresh (`BUZZSAW_PANEL_REFRESH`), so timings are accurate to that interval.

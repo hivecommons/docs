@@ -80,7 +80,7 @@ level-specific qualifications, not just its template's `full` suffix.
 
 ### L1 — Inception (Assisted) (2 agents)
 
-A single interactive advisor helps with repo setup and architecture decisions. Guide agent makes advisory beads. Brainstorm agent proposes ideas as advisory beads; turning a raw idea into a project happens in Inception (spek) sessions. No feedback loops. See [Inception](/docs/hive/api-reference/inception).
+A single interactive advisor helps with repo setup and architecture decisions. Guide agent makes advisory beads. Brainstorm agent proposes ideas as advisory beads; turning a raw idea into a project happens in Inception (spek) sessions. No feedback loops. See [Inception](https://github.com/hivecommons/hive/blob/v6/src/docs/inception.md).
 
 | Agent | Mode | Template |
 |-------|------|----------|

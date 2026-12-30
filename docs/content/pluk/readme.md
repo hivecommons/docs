@@ -127,6 +127,8 @@ naming the directory and exits 1 instead of reporting an empty fleet; a run
 dir with no `logs/` directory yet is the normal empty state and exits 0
 (unless capture-only sessions left stats snapshots behind).
 
+`EVENTS` (JSON key `eventCount`) counts the event lines still retained in the session's rotated log, not every event the session has produced. It is bounded by `PLUK_LOG_KEEP_LINES` and is reset by each rotation, so it can fall even while the session is busy.
+
 `MONITORING` (JSON keys `panePiped` and `monitoring`) is `ok` when the session's tmux pane has an open pipe-pane (`pane_pipe` is 1) and the session's own `<run-dir>/stats/watch-<session>.json` was updated within the last 60 seconds (twice the watcher's 30 second cadence); when no per-session snapshot exists (a watcher too old to write one) the shared `<run-dir>/stats/watch.json` is the fallback. It is `capture` when the session is alive, no pipe is open, but the session's own snapshot is fresh — a capture-mode watcher, which polls the session and opens no pipe-pane (the shared `watch.json` cannot earn this label: a sibling watcher rewrites it). It is `no-pipe` when the session is alive without a pipe and no fresh snapshot of the session's own, `stale` when the pipe is open but the snapshot that applies is missing or older than that, and `dead` when the session is gone. For a [session without tmux](#sessions-without-tmux) the same values come from its control socket, and the JSON row carries `backend` (for example `libghostty`). The shared `watch.json` is rewritten by every watcher in the run dir, so judging each row on the session's own snapshot keeps a live sibling watcher from masking a hung one; on the fallback, `stale` means no watcher in this run dir is publishing.
 
 After wiring capture, `pluk attach` waits up to 3 seconds for `pane_pipe` to be 1 and for the session's own `stats/watch-<session>.json` to be written after wiring started. The shared `stats/watch.json` does not count here: every watcher in the run dir rewrites it, so a live sibling watcher could otherwise mask this session's watcher never starting. If that does not happen it keeps its exit code, prints a warning pointing to [runbooks/attach-failure.md](https://github.com/hivecommons/pluk/blob/main/runbooks/attach-failure.md) and omits the "Session ready" hint. Pass `--require-capture` to turn that outcome — and the missing-pluk-binary skip that leaves the pipe-pane unwired — into exit 1 with the warning, so a scripted caller that checks the exit status sees the session is running unmonitored instead of a success.
@@ -245,7 +247,7 @@ The four `..._TIMEOUT_MS` variables exist so the test suite (and an operator dia
 | `pluk clean --older-than=<days>` | Prune the event logs and per-session stats snapshots of ended sessions older than the retention age (a session still alive, in tmux or behind a control socket, is never pruned); the age defaults to `PLUK_LOG_RETENTION_DAYS` |
 | `pluk patterns --cli=claude` | Show loaded patterns for a CLI |
 | `pluk version` | Print the installed version |
-| `pluk <command> --help` / `-h` | Show usage (works after any subcommand) |
+| `pluk <command> --help` / `-h` | Show usage (works after any subcommand). `--help` is always a help request; `-h` is too, except inside `pluk send`, where it is message text once the session is known (after the leading session name, or anywhere on the line when `--session=` is given) |
 
 Unknown, misspelled, or wrong-subcommand `--flags` exit 2 (`unknown flag --name for "pluk <cmd>" (see pluk <cmd> --help)`) instead of being silently ignored. For example, `pluk sessions --cli=claude` is rejected: `--cli` belongs to `attach`, `watch`, and `patterns`, not `sessions`. Run `pluk --help` for the per-command flag lists.
 
@@ -646,6 +648,7 @@ Unless noted otherwise, every option object resolves the run dir the same way: a
 | `PatternSet` | type | One compiled `RegExp` or `null` per detector: `cli`, `idle`, `working`, `rateLimit`, `login`, `trustDialog`, `bypass`, `toolStart`, `toolEnd`, `error`, `model`, `sessionEnd`. A `null` detector never matches. |
 | `PatternId` | type | A detector key: `IDLE_PATTERN`, `WORKING_PATTERNS`, `RATE_LIMIT_PATTERN`, `LOGIN_PATTERN`, `TRUST_DIALOG_PATTERN`, `BYPASS_PATTERN`, `TOOL_START_PATTERN`, `TOOL_END_PATTERN`, `ERROR_PATTERN`, `MODEL_PATTERN`, `SESSION_END_PATTERN`. |
 | `PatternWarning` | type | `(msg: string) => void` — the warning callback the loading functions accept. |
+| `hasAnyPattern` | `(p: PatternSet) => boolean` | True when at least one detector of the set compiled. `false` means nothing usable was parsed, for example from an empty pattern file. |
 
 #### Subscribing
 
@@ -713,7 +716,7 @@ Unless noted otherwise, every option object resolves the run dir the same way: a
 |--------|-----------|---------|
 | `discoverSessions` | `(runDir?: string, opts?: DiscoverSessionsOptions) => SessionInfo[]` | List the sessions that have logs under a run dir, plus capture-mode sessions known only from their `stats/watch-<session>.json` snapshot. |
 | `discoverSessionsWithStatus` | `(runDir?: string, opts?: DiscoverSessionsOptions) => SessionDiscovery` | The same list plus the status of the reads behind it, so "nothing is monitored" can be told from "the run dir cannot be read". |
-| `SessionInfo` | type | One row: `session`, `cli`, `state`, `lastActivity`, `lastActivityAgo`, `eventCount`, `logFile`, `tmuxAlive`, `panePiped` (a pipe-pane is open), `monitoring` (`'ok'`, `'capture'`, `'no-pipe'`, `'stale'`, `'dead'`), `backend` (`'tmux'`, the backend a live control socket reports such as `'libghostty'`, or `'unknown'`; absent when the session is not alive), `rationguardWatchers` (count of this user's rationguard watchers for the session, or `null` when pgrep could not answer). |
+| `SessionInfo` | type | One row: `session`, `cli`, `state`, `lastActivity`, `lastActivityAgo`, `eventCount` (event lines retained in the rotated log, not a lifetime total: it is bounded by `PLUK_LOG_KEEP_LINES` and drops at each rotation), `logFile`, `tmuxAlive`, `panePiped` (a pipe-pane is open), `monitoring` (`'ok'`, `'capture'`, `'no-pipe'`, `'stale'`, `'dead'`), `backend` (`'tmux'`, the backend a live control socket reports such as `'libghostty'`, or `'unknown'`; absent when the session is not alive), `rationguardWatchers` (count of this user's rationguard watchers for the session, or `null` when pgrep could not answer). |
 | `SessionDiscovery` | type | `sessions: SessionInfo[]`, `logsDir`, and optional `logsDirError` (the logs dir exists but could not be read) and `tmuxError` (`tmux list-sessions` failed, so every tmux-hosted session reads as not tmux-alive; sessions behind a live control socket are unaffected, and the key is absent when no tmux read was needed), and `controlError` (a control-socket host did not answer, so its session can read as not alive while running). |
 | `DiscoverSessionsOptions` | type | `activeOnly?: boolean` — list only sessions still alive on their host (a tmux server or a control socket). |
 
@@ -741,9 +744,14 @@ Unless noted otherwise, every option object resolves the run dir the same way: a
 
 | Export | Signature | Purpose |
 |--------|-----------|---------|
-| `attach` | `(opts: AttachOptions) => void` | One-command setup: session on tmux (default) or a control-socket backend + CLI + pluk pipe-pane + optional rationguard watcher. See the example above. |
+| `attach` | `(opts: AttachOptions) => void` | One-command setup: session on tmux (default) or a control-socket backend + CLI + pluk pipe-pane + an optional companion (the rationguard watcher, or any command via `companion`). See the example above. |
 | `AttachOptions` | type | Options for `attach`: see the table below. |
+| `CompanionSpec` | type | A companion command `attach` spawns and reaps per session: `{ bin?: string; head: string[]; args?: string[] }` — `bin` the command as shell words (required to spawn), `head` the leading argv between it and the session name (rationguard's is `['watch']`), `args` extra flags appended after pluk's own `--run-dir=`. The spawn argv and the stale-instance reap are derived from the spec (#845); the `pluk sessions` watcher count is not — it covers only the rationguard sugar, so a session attached with a different companion reports `0` there (`SessionInfo.rationguardWatchers`). |
 | `send` | `(opts: SendOptions) => void` | Inject text into a running session, on tmux or behind a control socket (what `pluk send` and rationguard rebuttals use). |
+| `splitShellWords` | `(input: string) => string[]` | Split a command string into words exactly as `attach` splits `rationguardBin` and a companion's `bin`: POSIX quoting and backslash escapes, no expansion. Throws on an unterminated quote. |
+| `resolveRationguardBin` | `(override?: string) => string` | The rationguard command `attach` would spawn: `override`, then `PLUK_RATIONGUARD_BIN`, then `rationguard` on `PATH`. Throws when it is not found. The two further parameters are test seams. |
+| `escapeRegex` | `(text: string) => string` | Escape literal text for a `pgrep -f` pattern, with the same characters pluk's own watcher patterns escape. |
+| `hasControlSocket` | `(session: string, runDir?: string) => boolean` | True when the run dir holds a control socket for the session that this user owns, so the session does not live on tmux. |
 | `SendOptions` | type | Options for `send`: see the table below. |
 
 `AttachOptions` fields:
@@ -756,6 +764,7 @@ Unless noted otherwise, every option object resolves the run dir the same way: a
 | `cliArgs` | string | — | Extra arguments appended to the launch command |
 | `runDir` | string | run-dir resolution | Root holding `logs/` and `stats/` |
 | `rationguard` | boolean | `false` | Start a rationguard watcher for the session (reaps this user's stale watchers for it first; without tmux, only those of the same run dir) |
+| `companion` | `CompanionSpec` | — | Spawn a generic companion command per session — the mechanism `--rationguard` is the sugar for (#845): pluk spawns `<bin words> <head> <session> --run-dir=<runDir> <args...>`, reaps this user's stale instances of the spec's command for the session first, and stays in the terminal with it. Mutually exclusive with `rationguard`, `rationguardBin`, `rationguardArgs` and `rebuttal` |
 | `rationguardBin` | string | PATH lookup | Explicit rationguard command (shell words); overrides PATH lookup |
 | `rationguardArgs` | string[] | — | Extra arguments appended to the spawned rationguard watcher, after `watch`, the session and pluk's own flags; forwarding watcher flags through `rationguardBin` instead hides the watcher from the stale-watcher reap |
 | `rebuttal` | `'log' \| 'send'` | — | Rationguard rebuttal mode: `send` injects text into the session, `log` only records |

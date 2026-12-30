@@ -133,9 +133,9 @@ default_failure: {class: real-failure, action: skip, reason: "%s failed"}
 
 | variable | default | meaning |
 |---|---|---|
-| `BUZZSAW_UNSTICK_BATCH` | 6 | max PR actions per interval |
-| `BUZZSAW_UNSTICK_INTERVAL` | 9m | pause between batches |
-| `BUZZSAW_UNSTICK_BUDGET` | 600 | max API calls per run |
+| `BUZZSAW_UNSTICK_BATCH` | 6 | max PR actions per interval (an invalid value keeps the default and logs one warning) |
+| `BUZZSAW_UNSTICK_INTERVAL` | 9m | pause between batches, a Go duration such as `9m` (an invalid value keeps the default and logs one warning) |
+| `BUZZSAW_UNSTICK_BUDGET` | 600 | max API calls per run (an invalid value keeps the default and logs one warning) |
 | `BUZZSAW_RATE_FLOOR` | 100 | stop when GitHub reports this few requests left |
 | `BUZZSAW_UNSTICK_TTL` | 2m | `serve` result cache lifetime |
 | `BUZZSAW_MEMO_CACHE_MAX` | 256 | max memoised results per endpoint (`/v1/unstick`, `/v1/loop`), evicting the least recently used; the counts are exported as `buzzsaw_unstick_cache_entries` and `buzzsaw_loop_cache_entries` |
@@ -148,7 +148,7 @@ Cost per PR is about 3 calls (PR detail, check runs, combined status), less when
 
 ## Other forges
 
-The classifier and executor use the `unstick.Forge` interface (list open PRs, PR detail, checks, files, update-branch, rerun, merge, comment), not GitHub types. The GitHub adapter (`internal/unstick/ghforge`) is first; implement the interface for Forgejo, Gitea or GitLab and add a rules profile.
+The classifier and executor use the `unstick.Forge` interface (list open PRs, PR detail, checks, files, update-branch, rerun, merge, comment), not GitHub types. The GitHub adapter (`internal/unstick/ghforge`) is first; implement the interface for Forgejo, Gitea or GitLab, add the forge's `unstick` capability to the registry table in `internal/mergeq/forges/forges.go` (the `--forge` help and validation derive from it), and add a rules profile.
 
 ## Tested and not tested
 

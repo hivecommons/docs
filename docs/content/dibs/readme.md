@@ -46,11 +46,16 @@ public.
 Every implemented idea traces back to its ideator: the GitHub issue credits
 the idea's author, the resulting work carries that provenance, and the public
 **credit wall** (`/api/credits`, "Credit wall" in the UI) lists every ideator
-with a settled idea: a GitHub issue URL has been recorded. This credits the
-proposal, not proof that its implementation shipped or its issue was closed.
-Settled ideas appear regardless of their visibility setting: settling a private
-idea makes its credit facts (author, title/TLDR, target, issue URL, and time)
-public, but not its body or private detail endpoint.
+with a settled idea that is also moderation-approved: a GitHub issue URL has
+been recorded. This credits the proposal, not proof that its implementation
+shipped or its issue was closed. Settled ideas appear regardless of their
+visibility setting: settling a private idea makes its credit facts (author,
+title/TLDR, target, issue URL, and time) public, but not its body or private
+detail endpoint. Moderation still gates the wall after settlement: an admin
+can flag or reject a settled idea, which removes it from the wall (and the
+leaderboard) until it is reapproved, while the already-filed GitHub issue is
+never revoked. See [credit-wall eligibility](/docs/dibs/credit-wall-api#eligibility-and-the-public-wall)
+for the full rule.
 
 ## Try Dibs in your browser
 
@@ -71,10 +76,13 @@ surface; posting needs a Hive Hub sign-in and filing the issue needs a GitHub ac
 4. Open the prefilled GitHub issue, review it, and file it yourself.
 5. Confirm the resulting issue URL in Dibs. This step is **settlement**:
    it records the handoff, not completion of the proposed work. Confirming also
-   publishes the credit facts above, even for an idea marked private.
+   publishes the credit facts above, even for an idea marked private — as long
+   as the idea stays approved: a flagged or rejected idea leaves the wall until
+   reapproved, though its filed GitHub issue is never revoked.
 
 Non-Hive GitHub targets can skip the receiving-project acceptance step.
-For settlement and privacy details, see the [consumer API](/docs/dibs/credit-wall-api).
+For settlement, wall-eligibility, and privacy details, see the
+[consumer API](/docs/dibs/credit-wall-api).
 To submit from a coding agent instead, see [MCP setup](#submit-ideas-from-your-agent).
 
 ## Maintainer and developer reference
@@ -174,7 +182,7 @@ hub-cookie prerequisites.
 | `GET /api/repos/{org}/{repo}/news` | Repo news feed |
 | `GET /api/repos/{org}/{repo}/qr.png` | Repo QR code |
 | `GET /healthz` | Liveness check + embedded git version |
-| `GET /readyz` | Readiness check — verifies the data store is accessible/writable |
+| `GET /readyz` | Readiness check — verifies the data store is accessible/writable and not degraded by a failed rollback |
 
 Everything else requires a hive hub session; signed-in ideators additionally
 get `GET /api/me/stats` (ideas posted / offered / accepted / settled).
@@ -185,7 +193,8 @@ and stability levels, see the [credit-wall consumer API](/docs/dibs/credit-wall-
 ### Privacy
 
 The web UI (`GET /`) loads **no third-party analytics or tracking** — it
-ships no external scripts at all, so nothing is sent to Google Analytics or
+ships no third-party scripts at all (its script and style files are served
+by Dibs itself, next to the page), so nothing is sent to Google Analytics or
 any other client-side analytics platform, and no consent banner is needed.
 Usage is measured server-side only: Prometheus metrics on the internal
 listener (e.g. `dibs_http_requests_total{route_group="ui"}`), whose labels
@@ -211,7 +220,7 @@ Available tools:
 |---|---|---|
 | `submit_idea(title, description, tags?)` | Required | Creates a private draft idea owned by you and returns its id and API URL |
 | `list_my_ideas()` | Required | Lists your ideas with lifecycle phase/status |
-| `get_idea(id)` | Optional for approved public ideas; otherwise required. Ideas not yet approved: author or admin only. Private ideas: author, or owner of a repo holding a pending or accepted offer | Shows detail, moderation state, matches, offers, and settlement state |
+| `get_idea(id)` | Optional for approved public ideas; otherwise required, and the [idea read-access rule](/docs/dibs/credit-wall-api#get-apiideasscopemine-and-get-apiideasid) decides who may read: the author or an admin always, and an owner of a repo holding a standing (pending or accepted) offer once moderation approves | Shows detail, moderation state, matches, offers, and settlement state |
 | `list_repos()` | Not required | Lists registered repo venues |
 
 `submit_idea` shares your new-idea budget with the web form and the API: 5 an
@@ -232,6 +241,22 @@ that value through the same hub `whoami` cookie flow used by the web UI.
 In Chrome/Edge: open DevTools → Application → Cookies →
 `https://hive.hivecommons.dev` (or `https://dibs.hivecommons.dev`) → copy the
 `hive_hub_user` value.
+
+#### `auth: not authenticated`
+
+If `submit_idea` or `list_my_ideas` fails with `auth: not authenticated` (in
+`dibs ingest plaud` / `dibs ingest wisprflow` logs it appears as
+`dibs: submit_idea: auth: not authenticated`), the request carried no
+`Authorization` header or the hub rejected the token. The usual cause is an
+expired `hive_hub_user` cookie value: it is a session credential, so it stops
+working when the hub session ends. To recover:
+
+1. Sign in again at `https://hive.hivecommons.dev`, then re-copy the new
+   `hive_hub_user` cookie value (steps above).
+2. Or use a fresh GitHub token (for example from `gh auth token`) for a
+   hub-registered account.
+3. Update the token in your MCP client config, or `export DIBS_TOKEN=...` for
+   the ingest pollers, and retry.
 
 ### Claude Code
 
@@ -366,6 +391,9 @@ your `PATH`, or copy it to `/usr/local/bin`, where the launchd example below
 expects it. The ingest commands submit to `https://dibs.hivecommons.dev` by
 default (`--server` or `$DIBS_URL` to change it) and read your hub token from
 `$DIBS_TOKEN` (see [Token](#token)).
+
+Binaries installed with `go install` report `dibs unknown (unknown)` from
+`--version`, because only Docker and CI builds stamp the commit.
 
 Each poller has one further prerequisite: `dibs ingest plaud` also needs
 Node.js (its Plaud MCP server is launched with `npx`, see
@@ -610,7 +638,15 @@ for development only, not a production authentication service.
 go test -race -count=1 ./...
 go run ./cmd/dibs            # serves on :8080 at /
 go build -o dibs ./cmd/dibs  # builds the binary (plain `go build ./...` writes none)
-./dibs --version             # prints the embedded commit
+./dibs --version             # plain builds print "dibs unknown (unknown)"; only Docker/CI builds print the commit
+```
+
+A plain `go build` does not stamp the commit. To get a commit-stamped binary,
+pass the build metadata with `-ldflags`:
+
+```sh
+go build -ldflags "-X main.gitHash=$(git rev-parse HEAD) -X main.gitShort=$(git rev-parse --short HEAD)" -o dibs ./cmd/dibs
+./dibs --version             # prints the commit
 ```
 
 ### Running locally with sign-in

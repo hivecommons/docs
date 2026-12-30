@@ -258,8 +258,8 @@ Review db.go for correctness issues.
 Status lines showing iteration progress go to stderr:
 
 ```text
-✅ review [1/5]: file=api.go    focus=correctness  tone=concise
-✅ review [2/5]: file=auth.go   focus=correctness  tone=concise
+✅ review [1/5]: file=api.go  focus=correctness(default)  tone=concise(default)
+✅ review [2/5]: file=auth.go  focus=correctness(default)  tone=concise(default)
 ...
 ```
 
@@ -287,9 +287,9 @@ promptargs "Review {{file}} for {{focus}}" \
 ```
 
 ```text
-✅ [1/3]: file=api.go   focus=security
-✅ [2/3]: file=auth.go  focus=perf
-✅ [3/3]: file=db.go    focus=correctness
+✅ inline [1/3]: file=api.go  focus=security
+✅ inline [2/3]: file=auth.go  focus=perf
+✅ inline [3/3]: file=db.go  focus=correctness
 ```
 
 When arrays have different lengths, the number of runs is the length of the longest array, and shorter arrays repeat (cycle around):
@@ -301,9 +301,9 @@ promptargs "Review {{file}} for {{focus}}" \
 ```
 
 ```text
-✅ [1/3]: file=api.go   focus=security
-✅ [2/3]: file=auth.go  focus=security
-✅ [3/3]: file=db.go    focus=security
+✅ inline [1/3]: file=api.go  focus=security
+✅ inline [2/3]: file=auth.go  focus=security
+✅ inline [3/3]: file=db.go  focus=security
 ```
 
 Or with two unequal arrays:
@@ -315,9 +315,9 @@ promptargs "Review {{file}} for {{focus}}" \
 ```
 
 ```text
-✅ [1/3]: file=a.go  focus=x
-✅ [2/3]: file=b.go  focus=y
-✅ [3/3]: file=c.go  focus=x
+✅ inline [1/3]: file=a.go  focus=x
+✅ inline [2/3]: file=b.go  focus=y
+✅ inline [3/3]: file=c.go  focus=x
 ```
 
 **Cross-product mode (`--cross`):** every combination of every value:
@@ -330,15 +330,15 @@ promptargs "Review {{file}} for {{focus}}" \
 ```
 
 ```text
-✅ [1/9]: file=api.go   focus=security
-✅ [2/9]: file=api.go   focus=perf
-✅ [3/9]: file=api.go   focus=correctness
-✅ [4/9]: file=auth.go  focus=security
-✅ [5/9]: file=auth.go  focus=perf
-✅ [6/9]: file=auth.go  focus=correctness
-✅ [7/9]: file=db.go    focus=security
-✅ [8/9]: file=db.go    focus=perf
-✅ [9/9]: file=db.go    focus=correctness
+✅ inline [1/9]: file=api.go  focus=security
+✅ inline [2/9]: file=api.go  focus=perf
+✅ inline [3/9]: file=api.go  focus=correctness
+✅ inline [4/9]: file=auth.go  focus=security
+✅ inline [5/9]: file=auth.go  focus=perf
+✅ inline [6/9]: file=auth.go  focus=correctness
+✅ inline [7/9]: file=db.go  focus=security
+✅ inline [8/9]: file=db.go  focus=perf
+✅ inline [9/9]: file=db.go  focus=correctness
 ```
 
 3 files × 3 focuses = 9 runs. Use `--cross` when you want the full matrix.
@@ -487,7 +487,7 @@ promptargs does not collect or export telemetry. There is no telemetry SDK, metr
 
 All runtime diagnostics are human-readable console output (CLI status/errors, UI startup/port messages). The **Builder UI** (`promptargs ui`) binds to loopback only (`127.0.0.1`), rejects requests with a non-local `Host` header, and only serves the page to a client presenting the random per-run token in the URL it prints at startup, so the page — including the auto-detected Git and terminal environment values it embeds (see [Auto-Magic Variables](#auto-magic-variables-)) — is never reachable from other machines on your network, nor from other accounts sharing the same machine's loopback interface.
 
-**Opt-in structured diagnostics:** set `PROMPTARGS_LOG=json` to make diagnostics (CLI errors and iteration progress, UI Host and token rejections, asset failures, unreadable or symlinked prompts directories, a count of skipped dangling or non-file template entries, a count of directories a glob value could not read, a `git` or `gh` auto-detection that timed out or overflowed, templates shadowed by a subcommand, one line per UI request, and the UI rejection totals when the server stops, including on Ctrl+C or SIGTERM) print as JSON lines on stderr with a fixed field set: `event`, plus `status`, `duration_ms`, `error_class` (`usage`, `not_found`, `io`, `port_in_use`, `unknown`), `count`, `current`, `total` where relevant. Template contents, argument values, paths and error messages are never logged. Only the exact value `json` enables structured diagnostics; any other non-empty value (for example `JSON`, `1` or `true`) is ignored, with one warning line on stderr naming the ignored value. When unset, output is unchanged. Nothing is sent over the network.
+**Opt-in structured diagnostics:** set `PROMPTARGS_LOG=json` to make diagnostics (CLI errors and iteration progress, UI Host and token rejections, asset failures, unreadable or symlinked prompts directories, a count of skipped dangling or non-file template entries, a count of directories a glob value could not read, a `git` or `gh` auto-detection that timed out or overflowed, a `git` or `gh` that was found but cannot be started, templates shadowed by a subcommand, one line per UI request, and the UI rejection totals when the server stops, including on Ctrl+C or SIGTERM) print as JSON lines on stderr with a fixed field set: `event`, plus `status`, `duration_ms`, `error_class` (`usage`, `not_found`, `io`, `port_in_use`, `unknown`), `count`, `current`, `total` where relevant. Template contents, argument values, paths and error messages are never logged. Only the exact value `json` enables structured diagnostics; any other non-empty value (for example `JSON`, `1` or `true`) is ignored, with one warning line on stderr naming the ignored value. When unset, output is unchanged. Nothing is sent over the network.
 
 If observability is ever added in the future, it will be explicit opt-in, bounded to local diagnostics, and will exclude environment values, template/prompt content, file paths, diffs, and user identifiers. No network exporter will be added unless you explicitly configure a backend yourself.
 

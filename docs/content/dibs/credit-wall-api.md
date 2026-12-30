@@ -59,6 +59,10 @@ API errors have shape `{"error":"message"}`. Relevant statuses are:
 | 500 | Store/internal failure |
 | 502 | Hub authentication backend unavailable |
 
+A 500 body also carries a random `request_id` (so it reads
+`{"error":"internal error","request_id":"..."}`); quoting it to an operator
+lets them match the report to the log line with the same `req_id`.
+
 Treat status codes as the primary error signal; message strings are not error
 identifiers. Routing errors such as 405 need not use the JSON error envelope.
 There is no pagination, cursor, webhook, or snapshot-consistency guarantee for
@@ -125,11 +129,15 @@ keys. Do not republish the caller's email.
 
 The list returns `Idea[]` (the default scope is also `mine`); the
 detail route returns an `Idea` directly, not an envelope. Detail reads require
-a session even for public ideas. A private idea is readable only by its author
-or an owner of a repository that holds a standing (pending or accepted) offer
-for it; a declined offer no longer grants access, and everyone else gets 404.
+a session even for public ideas. A private idea is readable only by its author,
+an admin, or an owner of a repository that holds a standing (pending or
+accepted) offer for it; a declined offer no longer grants access, and everyone else gets 404.
 A moderation-suppressed idea (see below) is readable only by its author and
-admins and is presented to everyone else as 404. Writes below remain
+admins and is presented to everyone else as 404. This is the single
+read-access rule for every entry layer — the HTTP detail route and the MCP
+`get_idea` tool apply the same rule (`store.Idea.ReadableBy`); the README's
+tool table and the MCP registry procedure link here rather than restate it.
+Writes below remain
 author-only even when a repo owner can read.
 
 The settlement-relevant projection of `Idea` is:
@@ -158,6 +166,14 @@ ReviewEvent = {
 `reviews` (the moderation audit trail, newest last) is included only in the
 author's own reads; admins read it through the admin listing. Ideas created
 before moderation existed report `moderationState: "approved"`.
+
+The field scoping for a reader who is not the author has the same single
+owner as the read-access rule: `store.Idea.ViewFor` drops the author-only
+state (match suggestions, swiped repos, the review trail, and the
+suggestions-seen stamp) and scopes offers to the decided ones plus the
+viewer's own pending ones. Both the HTTP detail route and the MCP `get_idea`
+tool build their responses from that projection, each keeping its own output
+shape.
 
 ## Moderation
 

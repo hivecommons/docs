@@ -4,7 +4,7 @@
 
 Part of the [Dashboard REST API reference](https://github.com/hivecommons/hive/blob/v6/src/docs/api-reference.md); see that page for how auth levels and `pkg/<file>:<line>` source citations are read and checked. Edit this file for routes in this area and run `src/scripts/check-api-reference-citations.sh --fix` to resync citations.
 
-The inception API was retired in favour of [Inception (spek) sessions](/docs/hive/api-reference/sessions). For one release every route below answers `410 Gone` with a JSON body (`error`, `replacement: "/api/sessions"`, `docs`); nothing is read or changed. See [Inception](/docs/hive/api-reference/inception).
+The inception API was retired in favour of [Inception (spek) sessions](/docs/hive/api-reference/sessions). For one release every route below answers `410 Gone` with a JSON body (`error`, `replacement: "/api/sessions"`, `docs`); nothing is read or changed. See [Inception](https://github.com/hivecommons/hive/blob/v6/src/docs/inception.md).
 
 
 | Method | Path | Auth | Purpose | Source |

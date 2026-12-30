@@ -82,4 +82,4 @@ answer `410 Gone` (replacement `/api/sessions`), so the command is a stub: every
 subcommand replies `Start an Inception session from the dashboard Sessions
 section`, multi-line input is refused as a whole, and the former state-changing
 subcommands stay owner-only. Unprefixed replies are not interpreted as
-inception answers. See [Inception](/docs/hive/api-reference/inception).
+inception answers. See [Inception](https://github.com/hivecommons/hive/blob/v6/src/docs/inception.md).

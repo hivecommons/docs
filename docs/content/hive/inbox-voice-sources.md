@@ -101,7 +101,7 @@ see the issue linked from the changelog entry.
 
 → RFC hands an item to a background agent that drafts and publishes the
 spec on its own. To work the spec out **yourself**, interactively, send the
-item into an [Inception (spek)](/docs/hive/api-reference/inception) session instead: record, get a
+item into an [Inception (spek)](https://github.com/hivecommons/hive/blob/v6/src/docs/inception.md) session instead: record, get a
 transcript (Plaud's, or the hive's own with 🎧 Transcribe, see
 [Inbox transcription](/docs/hive/inbox-transcription)), then **🔗 Share → Hive →
 spek…** (owners and read-write users). The dialog offers:
