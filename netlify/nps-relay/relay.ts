@@ -217,7 +217,6 @@ interface RequestLogContext {
 const ENTRY_ID_PATTERN = /^\d{13}-[0-9a-f-]{36}$/;
 const VERSION_DISALLOWED = /[^A-Za-z0-9._/-]/g;
 /** Control characters other than newline and tab. */
-// eslint-disable-next-line no-control-regex
 const CONTROL_CHARS = /[\u0000-\u0008\u000b-\u001f\u007f]/g;
 
 // ── Types ────────────────────────────────────────────────────────────

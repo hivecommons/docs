@@ -45,6 +45,15 @@ export function developmentSection(markdown: string): string {
   return match ? match[1] : "";
 }
 
+// Returns the body of the "## How content is sourced" section, same shape
+// as developmentSection() above.
+export function contentSourcingSection(markdown: string): string {
+  const match = markdown.match(
+    /^## How content is sourced\s*$([\s\S]*?)(?=^## |(?![\s\S]))/m
+  );
+  return match ? match[1] : "";
+}
+
 // Every .ts/.tsx file under dir/, excluding __tests__ directories.
 export function listSourceFiles(dir: string): string[] {
   const out: string[] = [];
@@ -83,6 +92,27 @@ function envReadsUnderSrc(): Set<string> {
   for (const file of listSourceFiles(join(REPO_ROOT, "src"))) {
     for (const name of extractEnvReads(readFileSync(file, "utf8"))) {
       reads.add(name);
+    }
+  }
+  return reads;
+}
+
+// DOCS_SYNC_* variables read under scripts/: the cross-step content-sync
+// knobs. The README "Build-time environment variables" subsection points at
+// "How content is sourced" as the list of content-sync variables, so that
+// section must name each of them. The src/ guard above cannot see them: the
+// sync scripts live under scripts/ and read the environment through their
+// SyncEnv parameter (scripts/run-sync-step.ts), which is exactly how
+// DOCS_SYNC_FETCH_TIMEOUT_MS stayed documented only in CONTRIBUTING.md
+// while README claimed the section listed it (#1048). Co-located
+// *.test.ts files are skipped: tests reference knobs, they do not read them
+// on an operator's behalf.
+function docsSyncReadsUnderScripts(): Set<string> {
+  const reads = new Set<string>();
+  for (const file of listSourceFiles(join(REPO_ROOT, "scripts"))) {
+    if (/\.test\.ts$/.test(file)) continue;
+    for (const name of extractEnvReads(readFileSync(file, "utf8"))) {
+      if (name.startsWith("DOCS_SYNC_")) reads.add(name);
     }
   }
   return reads;
@@ -145,6 +175,30 @@ describe("README build-time environment variables vs src/ reads", () => {
   });
 });
 
+describe("README content-sync variables vs scripts/ reads", () => {
+  const section = contentSourcingSection(README_TEXT);
+
+  it("has a How content is sourced section", () => {
+    expect(section).not.toBe("");
+  });
+
+  it("names every DOCS_SYNC_* variable read under scripts/ as inline code", () => {
+    const reads = docsSyncReadsUnderScripts();
+    expect(reads.size).toBeGreaterThan(0);
+    for (const name of reads) {
+      // A knob counts as named whether the section quotes it standalone
+      // (`NAME`) or in assignment form (`NAME=1`), the way it quotes usage
+      // flags such as `DOCS_SYNC_OPTIONAL=1`.
+      const named =
+        section.includes(`\`${name}\``) || section.includes(`\`${name}=`);
+      expect(
+        named,
+        `scripts/ reads \`${name}\` but the README "How content is sourced" section omits it — the "Build-time environment variables" subsection points there as the list of content-sync variables`
+      ).toBe(true);
+    }
+  });
+});
+
 describe("section and extraction helpers", () => {
   it("returns an empty section when the heading is missing", () => {
     expect(developmentSection("# Title\n\n## Other\n\ntext\n")).toBe("");
@@ -153,6 +207,12 @@ describe("section and extraction helpers", () => {
   it("stops the Development section at the next H2 heading", () => {
     const md = "## Development\n\n`NEXT_PUBLIC_BRANCH`\n\n## Next\n\n`OTHER`\n";
     expect(developmentSection(md)).not.toContain("`OTHER`");
+  });
+
+  it("stops the How content is sourced section at the next H2 heading", () => {
+    const md =
+      "## How content is sourced\n\n`DOCS_SYNC_OPTIONAL`\n\n## Next\n\n`OTHER`\n";
+    expect(contentSourcingSection(md)).not.toContain("`OTHER`");
   });
 
   it("collects literal process.env reads", () => {

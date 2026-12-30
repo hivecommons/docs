@@ -55,7 +55,7 @@ export function InstallPanel({
       <div>
         <h2 className="font-medium">Install on my hive</h2>
         <p className="text-sm text-ink-2 mt-1">
-          Enter your hive's URL. The spoke opens a confirm screen with the
+          Enter your hive&apos;s URL. The spoke opens a confirm screen with the
           manifest, tier and a diff; nothing applies without the owner.
         </p>
         <div className="flex flex-wrap gap-2 mt-2">

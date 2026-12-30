@@ -43,10 +43,11 @@ be re-published.
    meeting-recordings refresh always falls back to committed data.
 4. Search the function logs for `search index skipped unreadable pages`
    (route `search`). Its `count` is how many distinct nav source files could
-   not be read when the search index was built; those pages render as not
-   found and are missing from `/api/search`, which still answers 200. A nav
-   entry whose file was renamed or not synced is the usual cause; fix it in
-   the source repo (section 4).
+   not be read when the search index was built, and its `files` lists those
+   pages (up to 10, as `project/path`); those pages render as not found and
+   are missing from `/api/search`, which still answers 200. A nav entry
+   whose file was renamed or not synced is the usual cause; fix it in the
+   source repo (section 4).
 5. Search the function logs for `docs page MDX compilation failed` (route
    `docs`). Its `file` names the content file whose MDX did not compile; the
    page still answers 200 with its raw source, so this line is the only sign

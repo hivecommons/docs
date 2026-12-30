@@ -261,7 +261,6 @@ describe("sync-builtin-skins main()", () => {
     fs.mkdirSync(path.dirname(generatedPath()), { recursive: true });
     fs.writeFileSync(generatedPath(), '{"ref":"x","skins":[]}\n');
     globalThis.fetch = (async () => {
-      // eslint-disable-next-line no-throw-literal
       throw "net down";
     }) as typeof globalThis.fetch;
     await runScript();

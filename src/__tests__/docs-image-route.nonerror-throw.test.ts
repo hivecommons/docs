@@ -14,7 +14,6 @@ describe("/api/docs-image/[...path] — a non-Error throw yields 500", () => {
       default: {
         existsSync: () => true,
         readFileSync: () => {
-          // eslint-disable-next-line no-throw-literal
           throw "disk on fire";
         },
       },

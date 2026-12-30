@@ -90,5 +90,8 @@ export function buildCsp({
     "frame-ancestors 'none'",
     "base-uri 'self'",
     "form-action 'self'",
+    // object-src 'none': no plugin content (<object>, <embed>); without it
+    // the policy would fall back to default-src 'self'.
+    "object-src 'none'",
   ].join("; ");
 }

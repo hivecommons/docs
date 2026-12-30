@@ -49,6 +49,19 @@ describe("runbooks/meeting-recordings.md", () => {
     }
   });
 
+  it("points rebuilds at the deploy workflow, not the Netlify hook", () => {
+    const deploy = read(".github", "workflows", "deploy-production.yml");
+    expect(deploy).toContain("name: Deploy production");
+    expect(deploy).toContain("workflow_dispatch:");
+    expect(deploy).toContain("Uploading blobs to deploy store");
+    expect(runbook).toContain(
+      "gh workflow run deploy-production.yml -R hivecommons/docs --ref main"
+    );
+    expect(runbook).toContain("does not publish the site");
+    expect(runbook).not.toContain("daily site rebuild");
+    expect(workflow).not.toContain("daily site rebuild");
+  });
+
   it("lists the title phrases the script matches", () => {
     for (const phrase of [
       "community meeting",

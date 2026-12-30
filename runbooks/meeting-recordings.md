@@ -36,11 +36,19 @@ If the log does not have that line, look at which step failed.
   read, but the pull request was not opened or updated. Check the `HIVE_APP_ID`
   variable and the `HIVE_APP_PRIVATE_KEY` secret, then run the workflow as
   above.
-- `Trigger Netlify rebuild`: the request to `NETLIFY_BUILD_HOOK_URL` failed, so
-  the daily site rebuild was not started. On a day with no merges, nothing else
-  reruns the docs syncs a site build does. Check that the
-  `NETLIFY_BUILD_HOOK_URL` secret matches a build hook of the Netlify site,
-  then run the workflow as above.
+- `Trigger Netlify rebuild`: the request to `NETLIFY_BUILD_HOOK_URL` failed.
+  This step does not publish the site: production deploys run from
+  `.github/workflows/deploy-production.yml`, because Netlify's own builds fail
+  at the blobs upload (see the README "Development" section and the header of
+  that workflow, #871 and #890). A fired hook therefore does not put fresh
+  synced content on the site, and a failed one costs nothing a deploy does
+  not cover. Do not spend time on the hook secret. To republish, for example
+  on a day with no merges, dispatch **Deploy production**, which runs the
+  prebuild docs syncs and deploys:
+
+  ```bash
+  gh workflow run deploy-production.yml -R hivecommons/docs --ref main
+  ```
 
 ## The run is green but a recording is missing
 
