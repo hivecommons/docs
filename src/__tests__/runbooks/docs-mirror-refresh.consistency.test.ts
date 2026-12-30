@@ -43,6 +43,33 @@ describe("runbooks/docs-mirror-refresh.md", () => {
     expect(workflow).toContain(`hivecommons/hive@${match![1]}`);
   });
 
+  it("names every mirror the sibling sync covers", () => {
+    // The header comment is what an operator reading a failed run sees
+    // first, and #598 wrote it to name every mirror the refresh syncs —
+    // the enumeration is load-bearing. Buzzsaw and Quorum joined PROJECTS
+    // in #982 and both lists lagged behind (#1047), so pin them to the
+    // PROJECTS entries: the first list is the docs/content/ mirror set
+    // (hive plus the siblings), the second the sibling repos.
+    const siblings = [
+      ...siblingSync.matchAll(/^ {4}project: "([a-z0-9-]+)",$/gm),
+    ].map(m => m[1]);
+    expect(siblings.length).toBeGreaterThan(1);
+    const headerComment = workflow
+      .slice(0, workflow.indexOf("\non:"))
+      .split("\n")
+      .filter(line => line.startsWith("#"))
+      .map(line => line.replace(/^# ?/, ""))
+      .join(" ");
+    // Groups of bare project names; "(#496)" and other prose
+    // parentheses fail the bare-name filter.
+    const projectLists = [...headerComment.matchAll(/\(([^()]*)\)/g)]
+      .map(m => m[1].split(",").map(item => item.trim()))
+      .filter(items => items.every(item => /^[a-z0-9-]+$/.test(item)));
+    expect(projectLists).toHaveLength(2);
+    expect([...projectLists[0]].sort()).toEqual([...siblings, "hive"].sort());
+    expect([...projectLists[1]].sort()).toEqual([...siblings].sort());
+  });
+
   it("quotes the sync scripts' log lines", () => {
     for (const line of ["failed to fetch", "failed to list"]) {
       expect(runbook).toContain(`\`${line}\``);

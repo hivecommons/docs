@@ -25,6 +25,8 @@ export type LogFields = {
   installIds?: string[];
   /** A content file that exists in this repository, never a raw request path. */
   file?: string;
+  /** A small bounded list of content files that exist in this repository. */
+  files?: string[];
 };
 
 function write(level: "info" | "error", message: string, fields: LogFields) {
