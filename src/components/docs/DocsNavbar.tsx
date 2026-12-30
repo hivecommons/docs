@@ -259,6 +259,8 @@ export default function DocsNavbar() {
               </svg>
             </button>
             {openDropdown === "contribute" && (
+              // Dropdown body: hover decoration only; its items are real
+              // <a> elements and document-level Escape closes it.
               // eslint-disable-next-line jsx-a11y/no-static-element-interactions
               <div
                 className={dropdownClasses}
@@ -345,6 +347,8 @@ export default function DocsNavbar() {
               </svg>
             </button>
             {openDropdown === "community" && (
+              // Dropdown body: hover decoration only; its items are real
+              // <a> elements and document-level Escape closes it.
               // eslint-disable-next-line jsx-a11y/no-static-element-interactions
               <div
                 className={dropdownClasses}
@@ -400,12 +404,12 @@ export default function DocsNavbar() {
           {/* Version selector dropdown */}
           <VersionSelector />
 
-            {/* Hover-open decoration only: the trigger inside this wrapper
-                is a real <button>/<a> that carries the keyboard path
-                (aria-haspopup / aria-expanded); the mouse handlers here add
-                hover convenience, they are not the interactive control. */}
+            {/* Hover-open decoration only: the keyboard path is the real
+                <a> rendered inside (see the trigger below); the mouse
+                handlers here add hover convenience, they are not the
+                interactive control. */}
             {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions */}
-          <div 
+          <div
             className="relative hidden lg:flex  "
             onMouseEnter={() => handleMouseEnter("github")}
             onMouseLeave={handleMouseLeave}
@@ -450,6 +454,8 @@ export default function DocsNavbar() {
               </svg>
             </div>
             {openDropdown === "github" && (
+              // Dropdown body: hover decoration only; its items are real
+              // <a> elements and document-level Escape closes it.
               // eslint-disable-next-line jsx-a11y/no-static-element-interactions
               <div
                 className={`absolute right-0 top-full mt-2 w-44 rounded-md shadow-xl py-1 border z-50 ${
