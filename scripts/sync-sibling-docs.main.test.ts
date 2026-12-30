@@ -624,9 +624,9 @@ describe("introduceSpekStyle", () => {
     const out = introduceSpekStyle(
       "spektacular",
       "getting-started.md",
-      "In this tutorial you will see how Spektacular's agent works."
+      "review the final specification before the agent starts."
     );
-    expect(out).toBe("In this tutorial you will see how Spek's agent works.");
+    expect(out).toBe("review the final spek before the agent starts.");
   });
 
   it("warns when a replacement no longer matches the upstream prose", () => {

@@ -270,82 +270,21 @@ export function introduceSpekStyle(
       ["none of Spektacular's internal", "none of Spek's internal"],
     ],
     "getting-started.md": [
-      [
-        "_Take a feature from a rough idea to working code using a Spektacular spec,",
-        "_Take a feature from a rough idea to working code using a Spektacular (Spek) spek,",
-      ],
-      [
-        "In this tutorial you will see how Spektacular's",
-        "In this tutorial you will see how Spek's",
-      ],
-      ["coding agent Spektacular supports", "coding agent Spek supports"],
-      [
-        "## What is Spektacular\n\nSpektacular is a CLI",
-        "## What is Spektacular\n\nSpek is a CLI",
-      ],
-      [
-        "store your specs and knowledge base",
-        "store your speks and knowledge base",
-      ],
       ["# scaffold a new specification", "# scaffold a new specification"],
-      ["turn a spec into", "turn a spek into"],
-      ["agent state: the spec, the plan", "agent state: the spek, the plan"],
-      [
-        "### Step 2: Install Spektacular\n\nSpektacular is a Go binary",
-        "### Step 2: Install Spektacular\n\nSpek is a Go binary",
-      ],
-      ["Spektacular drives an external", "Spek drives an external"],
-      [
-        "outside Spektacular before continuing",
-        "outside Spek before continuing",
-      ],
-      ["use Spektacular with", "use Spek with"],
-      ["want Spektacular to\noperate on", "want Spek to\noperate on"],
-      ["so Spektacular knows", "so Spek knows"],
-      ["The specification in Spektacular\nserves", "The spek in Spek\nserves"],
-      [
-        "The specification in the Spektacular workflow",
-        "The spek in the Spek workflow",
-      ],
       [
         "The content in these sections guides",
         "The content in these sections guides",
       ],
       ["the specification pays off", "the spek pays off"],
-      ["The spec also serves", "The spek also serves"],
-      ["Scaffold a new specification", "Scaffold a new spek"],
-      [
-        "Spektacular will automatically create",
-        "Spek will automatically create",
-      ],
-      ["Spektacular writes all temporary", "Spek writes all temporary"],
-      ["file name for the spec", "file name for the spek"],
-      ["The way Spektacular works", "The way Spek works"],
-      ["Spektacular invokes `codex`", "Spek invokes `codex`"],
-      ["Spektacular\ninvokes `codex`", "Spek\ninvokes `codex`"],
       ["call the Spektacular CLI", "call the Spektacular CLI"],
-      ["creating the spec file", "creating the spek file"],
-      ["an empty spec will be created", "an empty spek will be created"],
-      ["sections of the spec", "sections of the spek"],
       ["final specification or plan", "final spek or plan"],
       ["current specification and the answers", "current spek and the answers"],
       ["final section of the specification", "final section of the spek"],
-      [
-        "verify the specification before writing",
-        "verify the spek before writing",
-      ],
       ["pass over the specification", "pass over the spek"],
       ["the specification is well formed", "the spek is well formed"],
       ["generate your full specification", "generate your full spek"],
-      ["judge the spec the", "judge the spek the"],
-      ["writing the spec to", "writing the spek to"],
-      ["Select the spec you just created", "Select the spek you just created"],
       ["review the final specification", "review the final spek"],
       ["When reviewing the specification", "When reviewing the spek"],
-      ["edit the spec directly", "edit the spek directly"],
-      ["Spektacular gives you", "Spek gives you"],
-      ["learn how Spektacular\nsupports", "learn how Spek\nsupports"],
-      ["Spektacular queries every store", "Spek queries every store"],
       ["As with the specification", "As with the spek"],
       ["name of the specification", "name of the spek"],
       ["from the specification or the context", "from the spek or the context"],
@@ -354,34 +293,18 @@ export function introduceSpekStyle(
         "retrieved from the spek and the context",
       ],
       [
-        "The spec defines no success metrics",
-        "The spec defines no success metrics",
-      ],
-      [
         "using the Spec Driven Development workflow",
         "using the Spec Driven Development workflow",
       ],
       ["The specification and plan", "The spek and plan"],
     ],
     "unknown-criteria.md": [
-      [
-        "In the first case, I can use the Spektacular workflow",
-        "In the first case, I can use the Spektacular (Spek) workflow",
-      ],
-      ["a bug in Spektacular when", "a bug in Spek when"],
-      ["The way that Spektacular works", "The way that Spek works"],
-      ["how Spektacular works", "how Spek works"],
-      ["surfaced by Spektacular are", "surfaced by Spek are"],
       ["full specification for\nthis work", "full spek for\nthis work"],
       ["Writing the specifications", "Writing the speks"],
       ["creates a specification", "creates a spek"],
       ["this\nspecification", "this\nspek"],
       ["write a\nspecification for", "write a\nspek for"],
       ["two new specifications", "two new speks"],
-      [
-        "diagnostic information that Spektacular produces",
-        "diagnostic information that Spek produces",
-      ],
       ["share these specifications", "share these speks"],
       ["write a specification for the work", "write a spek for the work"],
       ["a specification and a plan", "a spek and a plan"],
@@ -400,9 +323,9 @@ export function introduceSpekStyle(
     // longer occurs means upstream reworded that passage and the pair now
     // silently no-ops: report it instead of letting the table rot piecemeal
     // (hivecommons/docs#1017). The check runs against the running result,
-    // because an earlier pair can rewrite text a later `from` matches (the
-    // readme's "You write a markdown specification; Spek turns it into" only
-    // exists after "Spektacular turns it into" has been applied).
+    // not the original content, because an earlier pair can rewrite the
+    // text a later `from` mirrors — a pair chained onto an earlier rewrite
+    // must not be reported as rotted when the pass itself creates its match.
     if (!result.includes(from)) {
       warnStyleReplacementUnused(project, target, from);
       continue;
