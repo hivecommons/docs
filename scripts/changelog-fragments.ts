@@ -12,7 +12,11 @@ export const FRAGMENT_DIR = join(
   "changelog.d"
 );
 
-export const EXEMPT = new Set(["README.md", ".gitkeep"]);
+// README.md and .gitkeep are directory furniture, not fragments. CHANGELOG.md
+// is the roll-up's own output: a roll-up can be pointed at a directory that
+// holds its changelog (the tests do exactly that), and neither the PR-time
+// gate nor the consumer may treat that output as a fragment to consume.
+export const EXEMPT = new Set(["README.md", ".gitkeep", "CHANGELOG.md"]);
 
 export const CATEGORIES = [
   "added",
@@ -62,8 +66,9 @@ export function fragmentBodyErrors(name: string, body: string): string[] {
   return errors;
 }
 
-// Fragment filenames in a directory: files only, README.md and .gitkeep left
-// out. Sorted so the count gate and the roll-up are reproducible.
+// Fragment filenames in a directory: files only, EXEMPT entries (README.md,
+// .gitkeep, CHANGELOG.md) left out. Sorted so the count gate and the roll-up
+// are reproducible.
 export function listFragments(dir: string = FRAGMENT_DIR): string[] {
   return readdirSync(dir)
     .filter(

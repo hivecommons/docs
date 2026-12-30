@@ -97,7 +97,10 @@ export function insertSection(existing: string, section: string): string {
   const lines = existing.split("\n");
   const firstDated = lines.findIndex(line => /^## \[/.test(line));
   if (firstDated === -1) {
-    return `${existing.replace(/\n+$/, "\n")}\n${section}\n`;
+    // Strip any trailing newlines first: appending after them would emit a
+    // blank-line run, and keeping them would leave the section glued to the
+    // preamble when the changelog does not end in a newline.
+    return `${existing.replace(/\n+$/, "")}\n\n${section}\n`;
   }
   const head = lines.slice(0, firstDated).join("\n").replace(/\n+$/, "");
   const tail = lines.slice(firstDated).join("\n").replace(/\n+$/, "\n");
