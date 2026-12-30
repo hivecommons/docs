@@ -271,7 +271,9 @@ describe("nav-alias routes match buildPageMap()", () => {
     };
     collect(pageMap);
 
-    const entries = navAliasEntries({ [projectId]: getNavStructure(projectId) });
+    const entries = navAliasEntries({
+      [projectId]: getNavStructure(projectId),
+    });
     const registered = new Set(
       entries.filter(e => filePaths.includes(e.file)).map(navEntryRoute)
     );
