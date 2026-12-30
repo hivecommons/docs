@@ -67,6 +67,9 @@ describe("netlify.toml [context.deploy-preview] ignore", () => {
     // Scanner lane heads for docs issues: docs-<issue>-<slug>. The digit
     // anchor keeps a human docs-<word> branch (docs-rotation below) building.
     "docs-1032-build-env-vars",
+    // Scanner lane heads for docs issues, fix-flavoured: fix-<issue>-<slug>.
+    // The digit anchor keeps a human fix-<word> branch (fix-typo below) building.
+    "fix-1041-site-rollback-sync-exit-codes",
     "docs/runbook-postmortem-template",
     "runbook-claims-gate-966",
   ])("skips the preview for bot branch %s", head => {
@@ -82,6 +85,7 @@ describe("netlify.toml [context.deploy-preview] ignore", () => {
     "feature/scanner/dashboard",
     "mydocs-rot-update",
     "docs-rotation",
+    "fix-typo",
     "myquality/notes",
     "myops/notes",
     "myguide/notes",
