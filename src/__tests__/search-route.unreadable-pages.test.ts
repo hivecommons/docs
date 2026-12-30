@@ -4,10 +4,10 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
  * /api/search builds its index once per process and skips nav pages whose
  * source file cannot be read. Those pages stay missing from search while the
  * route keeps answering 200, so the build logs one bounded error line with
- * how many distinct files were skipped and which pages they were (a `files`
- * list capped at 10, like the NPS relay's evicted-install-ids list). Shared
- * general-section pages that a sibling project lists, but that are indexed
- * under hive from the shared root, are not missing and must not be counted.
+ * how many distinct files were skipped and which pages they were (up to 10
+ * `project/path` values). Shared general-section pages that a sibling
+ * project lists, but that are indexed under hive from the shared root, are
+ * not missing and must not be counted.
  */
 
 const { mockFiles, mockRouteMaps, errorCalls } = vi.hoisted(() => {
@@ -111,7 +111,7 @@ describe("GET /api/search: unreadable nav pages", () => {
     expect(errorCalls.filter(([m]) => m === SKIPPED)).toEqual([]);
   });
 
-  it("logs one bounded line with the count and names of distinct unreadable files, once per index build", async () => {
+  it("logs one bounded line with the count and the distinct unreadable files, once per index build", async () => {
     mockRouteMaps.pluk = {
       roadmap: "roadmap.md",
       gone: "gone.md",
@@ -126,27 +126,25 @@ describe("GET /api/search: unreadable nav pages", () => {
     expect(first.status).toBe(200);
     expect(first.body.results).toHaveLength(1);
     const skipped = errorCalls.filter(([m]) => m === SKIPPED);
-    // One line, naming each distinct unreadable file as <projectId>/<filePath>
-    // in first-seen order; the shared page the sibling lists is not missing.
     expect(skipped).toEqual([
       [
         SKIPPED,
         {
           route: "search",
           count: 2,
-          files: ["pluk/gone.md", "pluk/also-gone.md"],
+          files: ["pluk/also-gone.md", "pluk/gone.md"],
         },
       ],
     ]);
   });
 
-  it("caps the files list at 10 while keeping the exact count", async () => {
-    const missing: Record<string, string> = {};
-    for (let i = 1; i <= 12; i++) missing[`gone-${i}`] = `gone-${i}.md`;
-    mockRouteMaps.pluk = {
+  it("caps the files list at 10 sorted paths while count keeps the full total", async () => {
+    const routes: Record<string, string> = {
       roadmap: "roadmap.md",
-      ...missing,
+      "community/what-is-hive-commons": "community/what-is-hive-commons.md",
     };
+    for (let i = 1; i <= 12; i++) routes[`gone-${i}`] = `gone-${i}.md`;
+    mockRouteMaps.pluk = routes;
 
     const res = await GET(new MockNextRequest("roadmap"));
 
@@ -157,7 +155,10 @@ describe("GET /api/search: unreadable nav pages", () => {
     expect(fields.count).toBe(12);
     expect(fields.files).toHaveLength(10);
     expect(fields.files).toEqual(
-      Array.from({ length: 10 }, (_, i) => `pluk/gone-${i + 1}.md`)
+      [...Array(12)]
+        .map((_, i) => `pluk/gone-${i + 1}.md`)
+        .sort()
+        .slice(0, 10)
     );
   });
 });

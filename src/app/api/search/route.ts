@@ -151,9 +151,9 @@ let searchIndex: IndexedDoc[] | null = null;
 const SKIPPED_PAGES_LOG_MESSAGE = "search index skipped unreadable pages";
 
 /**
- * Most unreadable paths one skip log line lists, mirroring the NPS relay's
- * `MAX_EVICTED_LOG_INSTALL_IDS`. The `count` field keeps the exact total, so
- * `files` being capped never hides how many pages are missing.
+ * Cap on the unreadable paths named in that line, mirroring the NPS relay's
+ * installIds cap (MAX_EVICTED_LOG_INSTALL_IDS): the count stays the
+ * authoritative total, the list only has to identify the usual few.
  */
 const MAX_SKIPPED_LOG_FILES = 10;
 
@@ -209,13 +209,14 @@ function buildSearchIndex(): IndexedDoc[] {
     }
   }
   if (unreadable.size > 0) {
+    // Name the skipped pages (bounded, sorted for a stable line) so an
+    // operator can fix them without reproducing the index build; the count
+    // stays the authoritative total when the list is truncated.
+    const files = [...unreadable].sort().slice(0, MAX_SKIPPED_LOG_FILES);
     logger.error(SKIPPED_PAGES_LOG_MESSAGE, {
       route: "search",
       count: unreadable.size,
-      // Name the pages so on-call can fix them from the log line alone
-      // instead of rebuilding the index locally. The paths are repo-derived
-      // content paths, bounded by nav size, never user input.
-      files: [...unreadable].slice(0, MAX_SKIPPED_LOG_FILES),
+      files,
     });
   }
   return docs;
