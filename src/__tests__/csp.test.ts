@@ -114,6 +114,7 @@ describe("buildCsp", () => {
     expect(parsed.get("frame-ancestors")).toEqual(["'none'"]);
     expect(parsed.get("base-uri")).toEqual(["'self'"]);
     expect(parsed.get("form-action")).toEqual(["'self'"]);
+    expect(parsed.get("object-src")).toEqual(["'none'"]);
     expect(parsed.get("script-src")).toContain("'wasm-unsafe-eval'");
     expect(parsed.get("worker-src")).toEqual(["blob:"]);
     expect(parsed.get("connect-src")).toContain("https://api.github.com");

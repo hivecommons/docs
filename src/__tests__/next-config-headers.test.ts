@@ -121,7 +121,7 @@ describe("/docs Content-Security-Policy (served by src/proxy.ts)", () => {
     expect(csp.get("frame-ancestors")).toEqual(["'none'"]);
     expect(csp.get("base-uri")).toEqual(["'self'"]);
     expect(csp.get("form-action")).toEqual(["'self'"]);
-    expect(csp.get("object-src") ?? ["'none'"]).toEqual(["'none'"]);
+    expect(csp.get("object-src")).toEqual(["'none'"]);
   });
 
   it("never allows unsafe-eval, wildcard or plain-http sources", () => {
