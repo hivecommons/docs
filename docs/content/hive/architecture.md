@@ -324,6 +324,12 @@ compares them to `internal/testutil/dashboard_import_allowlist.txt`. New
 top-level `pkg/` dependencies must route through an existing seam or be added to
 the allowlist with PR justification, while stale allowlist entries must be
 removed so the dependency surface only shrinks.
+`pkg/dashboard/shape_admission_test.go` ratchets the dashboard package root's
+own shape the same way: it pins three checked-in baselines — fields on the
+`Server` struct, methods with a `Server` receiver, and non-test `.go` files
+directly in the package root — so growth must either land in a
+`pkg/dashboard/` subpackage or arrive as a visible baseline bump in review,
+while extraction and shrinking only tighten the counts.
 
 ---
 
@@ -465,8 +471,8 @@ flowchart LR
   UTC, or an IANA zone. **Time format** beside it picks the clock for every
   dashboard time: the browser locale (default), 12-hour, or 24-hour. Both are
   kept per browser in `localStorage`.
-- **Settings → Appearance → Dashboard layout** picks one long page (default) or
-  one section at a time, also per browser; see
+- **Settings → Appearance → Dashboard layout** picks one section at a
+  time (default) or one long page, also per browser; see
   [One section at a time](/docs/hive/dashboard/dashboard-page-reference#one-section-at-a-time).
 - `/api/audit` — recent audit entries for read-write users: dashboard config changes, logins, GitHub App setup changes, and agent lifecycle events such as start, stop, launch failure, pause/resume/kick, add/remove, backend changes, and model changes. Entries are kept in memory and, when `/data` exists, appended to `/data/audit.jsonl` with lumberjack rotation (5 MB files, 3 backups, 90 days).
 - The machine-readable dashboard API reference is [dashboard/openapi.json](https://github.com/hivecommons/hive/blob/v6/dashboard/openapi.json).

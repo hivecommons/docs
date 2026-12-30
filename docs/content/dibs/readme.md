@@ -130,11 +130,11 @@ deployments also work.
 | `DIBS_RATE_INTAKE_PER_HOUR` / `DIBS_RATE_INTAKE_PER_DAY` | `10` / `30` | Per signed-in user: document/audio uploads and voice recordings allowed per rolling hour / 24 h; over it, HTTP 429 with `Retry-After`. `0` = unlimited |
 | `DIBS_RATE_REFINE_PER_HOUR` / `DIBS_RATE_REFINE_PER_DAY` | `10` / `30` | Per signed-in user: AI refinements allowed per rolling hour / 24 h; over it, HTTP 429 with `Retry-After`. `0` = unlimited |
 | `DIBS_RATE_EDIT_PER_HOUR` / `DIBS_RATE_EDIT_PER_DAY` | `20` / `60` | Per signed-in user: edits to an idea's title or body allowed per rolling hour / 24 h; over it, HTTP 429 with `Retry-After`. `0` = unlimited |
-| `DIBS_INTAKE_MAX_MB` | `25` | Max upload size (MB) accepted for idea-intake file uploads |
+| `DIBS_INTAKE_MAX_MB` | `25` | Max upload size (MB) accepted for idea-intake file uploads; a non-positive or non-integer value is ignored with a warning log and the default applies |
 | `DIBS_INTAKE_EXTRACT_WORKER` | _(on)_ | Set to `off` to extract uploaded documents in-process instead of in a memory-limited, time-limited child worker (not recommended: crafted documents can then exhaust the server's memory) |
 | `DIBS_STT_URL` | (unset) | Speech-to-text gateway URL; when set, enables voice/audio idea submission |
 | `DIBS_STT_KEY` | (unset) | API key for the STT gateway |
-| `DIBS_STT_MODEL` | (unset) | Model name routed by the STT gateway |
+| `DIBS_STT_MODEL` | `whisper-1` | Model name sent to the STT gateway; the gateway must route it (or an alias for it) |
 
 Voice recording: the browser records at 32 kbps (`audioBitsPerSecond`) and uploads 10 s slices as it goes; the file name and type follow the recorder's real container (webm, ogg or m4a). At 32 kbps the default 25 MB cap (`DIBS_INTAKE_MAX_MB`, which is also the STT request limit for OpenAI-style backends) holds roughly 100 minutes; 30 to 60 minutes is about 7 to 14 MB. A recording that outgrows the cap is refused. If a finished recording cannot be transcribed, for example because the upload limit is reached, the form offers a "Save recording" link so it can be attached later. Audio is held in a temp file only until transcription and is never kept.
 
@@ -181,6 +181,16 @@ get `GET /api/me/stats` (ideas posted / offered / accepted / settled).
 
 For response schemas, eligibility/privacy rules, settlement actions, rewards,
 and stability levels, see the [credit-wall consumer API](/docs/dibs/credit-wall-api).
+
+### Privacy
+
+The web UI (`GET /`) loads **no third-party analytics or tracking** — it
+ships no external scripts at all, so nothing is sent to Google Analytics or
+any other client-side analytics platform, and no consent banner is needed.
+Usage is measured server-side only: Prometheus metrics on the internal
+listener (e.g. `dibs_http_requests_total{route_group="ui"}`), whose labels
+are deliberately bounded so idea, repo and user identifiers never reach a
+metric.
 
 ## Submit ideas from your agent
 
@@ -357,6 +367,12 @@ expects it. The ingest commands submit to `https://dibs.hivecommons.dev` by
 default (`--server` or `$DIBS_URL` to change it) and read your hub token from
 `$DIBS_TOKEN` (see [Token](#token)).
 
+Each poller has one further prerequisite: `dibs ingest plaud` also needs
+Node.js (its Plaud MCP server is launched with `npx`, see
+[Capture voice notes from a Plaud recorder](#capture-voice-notes-from-a-plaud-recorder)),
+while `dibs ingest wisprflow` needs only the `sqlite3` CLI, which ships with
+macOS.
+
 ## Capture voice notes from a Plaud recorder
 
 `dibs ingest plaud` turns Plaud Note / Note Pro recordings into private draft
@@ -365,14 +381,18 @@ official, free Plaud MCP server (`npx -y @plaud-ai/mcp@0.3.15`, over stdio),
 lists recordings since its cursor, fetches each one's Plaud summary and
 transcript, and submits them with the `submit_idea` tool (tags `plaud,voice-note`).
 It needs the `dibs` binary; see [Install the `dibs` CLI](#install-the-dibs-cli).
+Starting the MCP server spawns `npx`, which fetches and runs the server
+package, so the machine running the poller also needs Node.js (npm) installed;
+without it the command fails with
+`exec: "npx": executable file not found in $PATH`.
 
 The flow is: record on the Plaud → the Plaud app uploads and transcribes it →
 `dibs ingest plaud` (one pass, or a poller) → a private draft idea appears in
 Dibs, tagged `plaud`, with the Plaud summary and transcript as its body.
 
 ```sh
-# Once: sign in to Plaud through its MCP server (the token stays in ~/.plaud).
-# Then, with your hub token (see "Token" above):
+# Once: sign in to Plaud — see "First run: Plaud sign-in" below
+# (the token stays in ~/.plaud). Then, with your hub token (see "Token" above):
 export DIBS_TOKEN=...
 dibs ingest plaud --dry-run          # first time: see what would be submitted
 dibs ingest plaud                    # one pass, for cron/launchd
@@ -381,24 +401,40 @@ dibs ingest plaud --interval 15m     # or keep polling
 
 ### First run: Plaud sign-in
 
-The Plaud MCP server owns the Plaud login. On its first start it prints a
-sign-in URL on stderr (which `dibs ingest plaud` forwards) and waits for the
-browser to redirect to its callback on `http://localhost:8199`. Open the URL,
-approve, and the server writes its OAuth token to `~/.plaud/tokens-mcp.json`;
-later runs are unattended. Dibs never reads, copies, or logs that file.
-
-On a headless or remote host the callback still has to reach the machine
-running the server. Either forward the port while you sign in:
+The Plaud MCP server owns the Plaud login, and its OAuth token lives in
+`~/.plaud/tokens-mcp.json`; Dibs never reads, copies, or logs that file. With
+the pinned server version (`@plaud-ai/mcp@0.3.15`) there is no sign-in URL on
+first start: until the token exists (fresh setup) or after it has expired,
+`dibs ingest plaud` fails immediately with an `AUTH_REQUIRED` error from
+`list_files`. Sign in once by running the server's `login` command in an
+interactive terminal on the machine that runs the poller — it needs a TTY on
+stdin/stdout, so it cannot run through `dibs ingest plaud`:
 
 ```sh
-ssh -L 8199:localhost:8199 user@host   # then run dibs ingest plaud there and open the URL locally
+npx -y @plaud-ai/mcp@0.3.15 login
 ```
 
-or sign in once on your laptop (`npx -y @plaud-ai/mcp@0.3.15` from any MCP
-client) and copy `~/.plaud/tokens-mcp.json` to the host, keeping it readable
-only by that user. `--home` (or `$DIBS_PLAUD_HOME`) points the server at a
-different `$HOME`, so a service account can keep its token store under, say,
-`/var/lib/dibs-plaud/.plaud/` without affecting the caller's own `~/.plaud`.
+It walks you through Plaud's approval flow and waits for the browser to
+redirect to its callback on `http://localhost:8199`; once approved, it writes
+the OAuth token to `~/.plaud/tokens-mcp.json` and later `dibs ingest plaud`
+runs are unattended. The same `login` command is the recovery when an
+established poller's Plaud token expires: the poller starts failing with
+`AUTH_REQUIRED`, run `login` once on that machine, and it resumes.
+
+On a headless or remote host the callback still has to reach the machine
+where you run `login`. Either forward the port while you sign in:
+
+```sh
+ssh -L 8199:localhost:8199 user@host   # then run the login command there and open the approval page locally
+```
+
+or run the `login` command once on your laptop and copy
+`~/.plaud/tokens-mcp.json` to the host, keeping it readable only by that
+user. `--home` (or `$DIBS_PLAUD_HOME`) points the server at a different
+`$HOME`, so a service account can keep its token store under, say,
+`/var/lib/dibs-plaud/.plaud/` without affecting the caller's own `~/.plaud`
+(run `login` with that same `$HOME` set, or copy the token there, so the
+poller and the token store agree).
 
 | Flag | Default | Purpose |
 |---|---|---|
@@ -482,6 +518,16 @@ launchd (`~/Library/LaunchAgents/dev.hivecommons.dibs-plaud.plist`, load with
   <key>StartInterval</key><integer>900</integer>
 </dict></plist>
 ```
+
+Neither cron nor launchd reads your shell profile, so the `PATH` the poller
+runs with is only what the plist (or cron's default) provides, and it must
+include the directory `npx` lives in. The `PATH` in the example above covers
+system and Homebrew Node installs; an nvm-installed Node sits elsewhere
+(`~/.nvm/versions/node/<version>/bin`), so add that directory to the plist's
+`PATH` (tilde does not expand there — spell out `/Users/<you>/...`) or
+symlink `npx` into `/usr/local/bin`. Without it a poller that works in your
+shell fails unattended in `~/.dibs/plaud.log` with the same
+`exec: "npx": executable file not found in $PATH` error.
 
 ## Capture ideas dictated with Wispr Flow
 
@@ -572,8 +618,9 @@ go build -o dibs ./cmd/dibs  # builds the binary (plain `go build ./...` writes 
 Every route except the [public surface](#public-surface-no-sign-in-required)
 needs a hive hub session. For local work, [`hack/fakehub`](https://github.com/hivecommons/dibs/blob/main/hack/fakehub/main.go)
 is a dev-only stand-in for the hub: it accepts any non-empty `hive_hub_user`
-cookie as that user and serves a small static repo list. Run it in one
-terminal, then point Dibs at it in another:
+cookie as that user and serves the committed repo feed fixture (its
+content changes on re-record). Run it in one terminal, then point Dibs at it
+in another:
 
 ```sh
 go run ./hack/fakehub        # listens on :9999 (override with FAKEHUB_ADDR)
@@ -581,7 +628,7 @@ HUB_URL=http://127.0.0.1:9999 DATA_DIR=./data go run ./cmd/dibs
 curl -H 'Cookie: hive_hub_user=dev' http://127.0.0.1:8080/api/me
 ```
 
-To load richer repo profiles than fakehub's two entries, also set
+To load richer repo profiles than the fixture feed, also set
 `REPOS_SEED_FILE=hack/seed-repos.example.json`.
 
 ### Smoke-testing the container image

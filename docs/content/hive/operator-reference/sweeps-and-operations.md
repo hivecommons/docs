@@ -400,8 +400,7 @@ An unset mode is `enforce`. The pre-rollout value `off` (legacy
 pass-through) is rejected at config load since the sweeps' own derivation
 path was retired (plan PR-F); set `shadow` to pause stage writes instead.
 Watch `/api/status.stageEngine` (`mode`, `derivations`, `anomalies`,
-`healed`), the strip at the top of the activity tracker (`engine enforce ·
-N anomalies`), `hive_stage_transition_anomaly_total{kind,from,to}` and
+`healed`), `hive_stage_transition_anomaly_total{kind,from,to}` and
 `hive_stage_duplicate_pills_healed_total{kind}` on `/metrics`; an anomaly
 pair not explained by a documented event (merge, close, human label edit)
 is a deriver or transition-table fix, never a reason to leave `enforce`.
@@ -503,7 +502,11 @@ governor's own snapshot every ~15 minutes:
 
 - It groups open PRs (held ones included) by repository, failing check and
   error signature. It skips fork-publication guard checks, which fail on
-  every fork PR by design.
+  every fork PR by design. It also skips a check whose failure annotation says
+  the red is that PR's own: `PR state, not a CI failure` (held, draft, head or
+  base moved) or `not a shared CI incident` (a provider verdict), the two
+  phrases `hive-baseline-check.sh` excuses. The dashboard's shared-CI wait
+  skips the same checks.
 - For each check, the largest group must reach `min_prs` (default 3, the same
   threshold the baseline helper uses). The signature is the check's first
   failure message in the annotations, lower-cased and with each run of
@@ -598,6 +601,15 @@ in repositories with auto-merge off:
   check that failed on its head must have completed green on the current base
   tip; a check the base never runs, or has not finished yet, does not count.
   No guess is made about which files a check depends on.
+- `needs-human` is no hold for this pass, and the red it causes itself is left
+  out: `native-queue-policy` refuses a PR with that label before it reads any
+  evidence. It is left out only when the label is on and the check's own message
+  says the PR is held by label `needs-human` and by no other label
+  ([#28170](https://github.com/hivecommons/hive/issues/28170)). Red for any other
+  reason (a failed provider, a draft, another label), or with a message the hive
+  could not read, it counts like every other check. The audit line says when it
+  was left out. Which branches may be updated does not depend on it, and a
+  dependency bot's PR is judged as before.
 - A PR is skipped when every required check passed and only non-required
   checks are red (skip reason `only-non-required-checks-red`): GitHub does not
   block its merge, and a base merge cannot clear an advisory check that judges
@@ -1018,7 +1030,7 @@ that level, the power the write-back exists to govern?
 | PR↔issue linker (`pr_issue_link.go`, `pr_contributor_link.go`, `linked_prs.go`) | PR watcher | "covered by PR" label on the issue, link comments | issues referenced by any PR | `covered_by_pr_label` → L5 + label |
 | Verdict / decision labels (`pr_decision_operator.go`, `human_decision_label.go`, `legacy_decision_labels.go`, `contribute_verdict_settle.go`) | review verdicts, dashboard decisions | `hive:verdict-*`, decision labels | reviewed PRs | `verdict_label` → L3 + label; dashboard-triggered decisions are solicited |
 | Contributor adopt / nudge / bot takeover (`automerge/automerge_contributor_*.go`, `automerge_bot_takeover.go`) | auto-merge sweep | adopt comment, update-branch push, workflow approval, nudge comments | contributor PRs in the contributor lane | `contributor_adopt` → L6 + label. The one `maintainer_policy: ask` question per head is solicited by that setting and does not ask this gate |
-| Adoption close-first (`automerge/automerge_adoption_close_first.go`) | auto-merge sweep, when a supersede adoption opens the hive's copy; close-first poll | close-first note, `hive/superseded` label and close on the original; reopen, copy-failed note and label removal when the copy fails | the contributor's original PR | `contributor_adopt` → L6 + label (an agent-authored original closes without the label, `adoption.close_superseded: on_adopt`); refused: the original stays open until the copy merges, and a due reopen waits for the next poll |
+| Adoption close-first (`automerge/automerge_adoption_close_first.go`) | auto-merge sweep, when a supersede adoption opens the hive's copy; close-first poll | close-first note, `hive/superseded` label and close on the original; reopen, copy-failed note and label removal when the copy fails | the contributor's original PR | `contributor_adopt` → L6 + label (an agent-authored original closes without the label, `adoption.close_superseded: on_adopt`); refused by policy: the original stays open until the copy merges; held by the content layer (burst, duplicate, rate cap): the close is retried on a later copy poll while the copy is open and the original has gained no commits the copy lacks and no hold label; and a due reopen waits for the next poll |
 | Claims (`prclaims.go`, `claimed_by_label.go`, `cmd/hive/claimswire.go`, `claimescalation.go`) | claim ledger changes | `claimed-by:*` labels, claim/escalation comments | claimed issues | `claim_comment` → L4 + label (hive-claimed issues are own items) |
 | Issue close / task-list / decomposed parents (`issue_close.go`, `task_list_sweep.go`, `decomposed_parents.go`, `close_on_merge.go`, `tracking_issue.go`) | merges, sweeps | close, body edits (checkbox ticks), `Refs` rewrites | issues linked from hive PRs | `issue_close`, `parent_issue_edit` → L5 + label; hive-filed issues are own items |
 | Gate comments (`pkg/scheduler/clarity_gate.go`, `prior_art_gate.go`, `triage.go`, `verdict_blocker.go`, `pr_blocked_depends_on.go`, `issue_recheck_soak.go`) | scheduler intake | clarity/prior-art/triage questions, `blocked` labels | issues admitted by the issue filter | `gate_comment` → L5 + label; items carrying the intake label are opted in |
@@ -1029,7 +1041,7 @@ that level, the power the write-back exists to govern?
 | Code scanning sweep (`pkg/github/code_scanning.go`, `pkg/codescanning`) | hourly sweep (`code_scanning`, opt-in per repo) | **new** grouped issues from code scanning alerts, alert-table body edits, one closing comment + close when every alert is fixed or dismissed | the hive's own `hive/code-scanning` issues in repos with `code_scanning` on | `issue_file` → L3, no label (own items); see [code-scanning.md](/docs/hive/code-scanning) |
 | Shared-CI tracking issues (`shared_ci_issues.go`) | 15-min sweep (`shared_ci_issues`) | **new** `[shared-ci] <check> failing across <owner/repo>` issue, body edits of its own issue | repos where one check's largest error group reaches `shared_ci_issues.min_prs` open PRs, or the check trips the red-main breaker or is red on the PRs' base branch | `issue_file` → L3, no label (own items) |
 | Shared-CI rerun (`shared_ci_rerun.go`) | CI failure watcher | `rerun-failed-jobs`, `hive-shared-ci-rerun-<n>` comment; **branch push** (`update-branch` merge of the base) instead of the re-run on a hive-authored PR behind its base when the incident closed through a merged build-file fix, falling back to the re-run when refused | PRs deferred to or listed by a `[shared-ci]` incident that closed or whose check passed on their base again | `ci_rerun` → L6 + label; the branch push takes `base_refresh` → hive-authored PRs only |
-| Transient-CI rerun (`transient_ci_rerun.go`) | eval cycle, before the stuck-PR reaper | `rerun-failed-jobs`, once per head, no comment | hive-authored and `auto_merge.trusted_bot_authors` red PRs whose every failing run carries `hive-ci-transient` (a contributor PR with the same triage is re-run from its stage-072 nudge instead, once per head; see [stage labels](/docs/hive/labels-and-control-signals/stage-labels)) | `ci_rerun` (own items: allowed unless the repo is paused, off or issues-only; trusted-bot PRs: L6 + label, or `writeback.kinds.ci_rerun.unlabeled_min_level`; a refused re-run hands the bot PR to a person with the reason; when GitHub forbids the App to re-run jobs, a hive-authored PR also goes to a person with `needs-human`, and no fix kick is sent) |
+| Transient-CI rerun (`transient_ci_rerun.go`) | eval cycle, before the stuck-PR reaper | `rerun-failed-jobs`, once per head, no comment | hive-authored and `auto_merge.trusted_bot_authors` red PRs whose every failing run carries `hive-ci-transient` (a contributor PR with the same triage is re-run from its stage-072 nudge instead, once per head; see [stage labels](/docs/hive/labels-and-control-signals/stage-labels)) | `ci_rerun` (own items: allowed unless the repo is paused, off or issues-only; trusted-bot PRs: L6 + label, or `writeback.kinds.ci_rerun.unlabeled_min_level`; a refused re-run hands the bot PR to a person with the reason; when GitHub forbids the App to re-run jobs, the repository's `ci-rerun-request.yml` workflow is asked up to three times; a hive-authored PR goes to a person with `needs-human` only when that cannot be asked or does not answer, and no fix kick is sent) |
 | Stale-red base refresh (`cmd/hive/stale_red_base_refresh.go`, `pkg/github/stale_red_base_refresh.go`) | eval cycle, before the stuck-PR reaper, at most every 5 min | **branch push** (`update-branch` merge of the base), once per head and base tip, no comment | red PRs behind their base whose every failing check is green on the base tip, or fork PRs red only on fork guards that the merge queue last removed over failed checks and whose head has no passed or active `workflow_dispatch` run (never 072 or with a sentinel alert), not skipped when every required check passed and only non-required checks are red (bot branches excepted), 072 included; not drafts, held, non-editable forks or 074. A dependency bot's branch is never updated: the bot is asked to rebase instead (next row's `bot_rebase_request`), once per head and base tip, or once per head for a PR-only check that failed over 4h before a base move; not again when the bot's next head fails the same checks, nor over someone else's commit; never Dependabot | `base_refresh` → hive-authored PRs, else L6 + label |
 | Missing-check base refresh (`cmd/hive/missing_check_base_refresh.go`, `pkg/github/missing_check_base_refresh.go`) | eval cycle, after the stale-red base refresh, at most every 5 min | **branch push** (`update-branch` merge of the base), once per head and base tip and once per set of missing checks, no comment | PRs behind their base, otherwise green, whose head has no run at all for a required check that runs on the base tip or another open PR; not drafts, held, parked, waiting on workflow approval, non-editable forks, dependency-bot branches, 072 or 074 | `base_refresh` → hive-authored PRs, else L6 + label |
 | Dependency-bot rebase request (`cmd/hive/dependency_bot_rebase_request.go`, `pkg/github/dependency_bot_rebase.go`) | governor eval, in the dependency-bot hand-off sweep | ticks Renovate's rebase/retry checkbox (only that line of the PR description changes); once per head, no other comment. Never asks Dependabot, which refuses commands from apps: a stranded Dependabot PR is handed to a person at once | dependency-bot PRs behind or conflicting with their base past `governor.dependency_bot_rebase_after_s` (4h) whose bot stopped rebasing them; never a branch carrying someone else's non-merge commit. The stale-red base refresh also asks through it for a red bot branch (row above), and a head unmoved and still red one window later is handed to a person. A bot head the merge queue rejected for being behind its base (the native-queue lanes' mark, also after a restart) is asked about at once, without the window and whether GitHub says `behind` or `blocked` ([native-merge-queue.md](/docs/hive/operations/automation-and-review/native-github-merge-queues#a-dependency-bots-rejected-behind-head)) | `bot_rebase_request` → L6 + label; refused: the PR is handed to a person instead (see [README](/docs/hive/operator-reference/readme)) |
@@ -1124,7 +1136,7 @@ write:
 | Check | Key | Suppression reason | Default |
 |---|---|---|---|
 | Same item | `(repo, item, kind, hash)` of the body with `<!-- hive:… -->` marker arguments, SHAs, RFC 3339 timestamps, durations and whitespace normalised away | `duplicate` — "identical `<kind>` already written to #N at `<time>`" | `same_item_ttl: 24h` |
-| Burst across items | `(repo, kind, hash)` of the body additionally stripped of `#N` references, `@mentions` and digits | `burst` — "same `<kind>` already sent to #A within 60s; held to avoid a notification burst"; one WARN per burst | `burst_items: 2`, `burst_window: 60s` |
+| Burst across items | `(repo, kind, hash)` of the body additionally stripped of `#N` references, `@mentions` and digits | `burst` — "same `<kind>` already sent to #A within 60s; held to avoid a notification burst"; one INFO log line per burst | `burst_items: 2`, `burst_window: 60s` |
 | Hourly cap | `(repo, kind)` writes in the last hour | `rate-capped` | `hourly_cap: 60` (negative disables) |
 
 Holds are suppressions, not a queue: nothing is replayed later, the next
@@ -1592,6 +1604,7 @@ governor:
 ```
 
   `HIVE_BOB_TOKENS_PER_COIN`, `HIVE_BOB_USD_PER_COIN`, `HIVE_BOB_COIN_BUDGET`, and `HIVE_BOB_USD_BUDGET` override those values at runtime. `budget.usd` and `budget.coins.bob.budget` are first-class caps: set either or both. When both are positive, the governor trips on whichever cap is exhausted first and surfaces the exhausted unit. The Cost panel shows Bob coins alongside the configured USD equivalent so operators can enter and compare either unit. Coin conversion values are account-specific; always confirm the conversion with your Bob team rather than relying on Hive's built-in fallback values.
+- **Where Bob coin figures come from** ([#27968](https://github.com/hivecommons/hive/issues/27968)). Bob 2.x stores no token counts, so Hive reads the Bobcoins it records per task in each agent's `~/.bob/db/bob.db` and uses them for the agent card, the Cost panel and the coin budget; `tokens_per_coin` applies only to Bob 1.x sessions. Only tasks created after the hive first looked are counted, so an upgrade does not add old spend to the open budget window, and a task leaves the total 30 days after its last update.
 
 ### Kick size and the list caps
 

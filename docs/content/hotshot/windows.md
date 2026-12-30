@@ -25,14 +25,14 @@ built-in Snipping Tool overlay, and hotshot:
 
 | CLI in focused terminal | Typed injection |
 |---|---|
-| Claude Code (`claude`) | `[C:\path\to\shot.png] ` (bracketed) |
+| Claude Code (`claude`, `claude-code`) | `[C:\path\to\shot.png] ` (bracketed) |
 | GitHub Copilot CLI / aider / OpenCode | bare path (double-quoted if it contains spaces or shell metacharacters; refused if it contains `"`, `$` or `` ` ``) + space |
 | Gemini CLI (`gemini`) | `@"C:\path\to\shot.png" ` (`@` plus the always double-quoted raw path; refused if it contains `"`) |
 | unknown | bracketed (historical default) |
 
 Two or more of claude / copilot / aider / opencode / gemini in the same terminal process tree (e.g. gnome-terminal / kitty / Windows Terminal tabs) -> bare path, because the focused tab cannot be told apart and every supported CLI accepts the escaped path.
 
-This is the same clipboard/typing contract as the macOS app.
+This is the same clipboard/typing contract as the macOS app, stated normatively in [`contract/ai-cli-targets.json`](https://github.com/hivecommons/hotshot/blob/main/contract/ai-cli-targets.json).
 
 </details>
 
@@ -57,9 +57,10 @@ Start Menu shortcut with the global hotkey **Ctrl+Alt+H** (shortcut hotkeys
 are limited to Ctrl+Alt/Ctrl+Shift combos — pick another with
 `-Hotkey 'Ctrl+Shift+F12'` etc.). Uninstall with `install.ps1 -Uninstall`.
 
-A `winget` package is planned so `winget install` and `winget upgrade` work
-the way Homebrew does on macOS; the remaining work is tracked in #422. Until
-it ships, the script above is the install path.
+There is no `winget` package: `winget install` does not work for Hotshot, and
+no package is currently planned (the tracking issue, #422, was closed as not
+supported). `install.ps1` above is the install path. The MSI attached to
+releases from v0.3.0 can also be installed directly.
 
 ### Optional: AutoHotkey v2 for an instant hotkey
 

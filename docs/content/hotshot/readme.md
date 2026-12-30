@@ -23,7 +23,12 @@ coding assistant running in your terminal; install and sign in to it first.
 <summary>Advanced reference: cross-platform clipboard and process-detection contract</summary>
 
 All platforms honor the same contract (tty means terminal session; process-tree
-checks look for the CLI running inside that terminal):
+checks look for the CLI running inside that terminal). The normative statement
+lives in [`contract/ai-cli-targets.json`](https://github.com/hivecommons/hotshot/blob/main/contract/ai-cli-targets.json) —
+recognized names, the typed-text form per CLI kind, and the multi-CLI
+tie-break — with golden process-tree fixtures in
+[`contract/ai-cli-fixtures.json`](https://github.com/hivecommons/hotshot/blob/main/contract/ai-cli-fixtures.json) that the
+Swift, Linux and Pester suites all replay; this table is only a summary of it.
 
 | | macOS | Linux | Windows |
 |---|---|---|---|
@@ -32,7 +37,7 @@ checks look for the CLI running inside that terminal):
 | Clipboard: plain-text path | ✅ | with CopyQ (single-owner clipboard otherwise) | ✅ |
 | Clipboard: file URL / drop list | ✅ file URL | with CopyQ | ✅ file drop list |
 | CLI detection (focused terminal's processes) | `ps -t <tty>` | `/proc` descendants | Win32_Process tree |
-| Claude Code → typed `[path] ` | ✅ | ✅ | ✅ |
+| Claude Code (`claude`, `claude-code`) → typed `[path] ` | ✅ | ✅ | ✅ |
 | Copilot CLI / aider / OpenCode → bare escaped path | ✅ backslash-escaped | ✅ backslash-escaped | double-quoted if it contains spaces or shell metacharacters; refused if it contains `"`, `$` or `` ` `` |
 | Gemini CLI → `@` + escaped path | ✅ backslash-escaped | ✅ backslash-escaped | `@"path"` (always double-quoted, no escaping); refused if it contains `"` |
 | Unknown CLI → bracketed default | ✅ | ✅ | ✅ |
@@ -75,12 +80,12 @@ The formula lives in the [`hivecommons/homebrew-hive`](https://github.com/hiveco
 
 ### From source
 
-Releases are tagged with `v`-prefixed semantic versions; see the [latest release](https://github.com/hivecommons/hotshot/releases/latest) (first release: [v0.1.0](https://github.com/hivecommons/hotshot/releases/tag/v0.1.0)) and the [CHANGELOG](https://github.com/hivecommons/hotshot/blob/main/CHANGELOG.md). Check out a release tag to build that version:
+Releases are tagged with `v`-prefixed semantic versions; see the [latest release](https://github.com/hivecommons/hotshot/releases/latest) (first release: [v0.1.0](https://github.com/hivecommons/hotshot/releases/tag/v0.1.0)) and the [CHANGELOG](https://github.com/hivecommons/hotshot/blob/main/CHANGELOG.md). Check out a release tag to build that version — the command below checks out the newest one, so it does not need bumping per release:
 
 ```bash
 git clone https://github.com/hivecommons/hotshot.git
 cd hotshot
-git checkout v0.3.0
+git checkout "$(git tag --list 'v*' --sort=-v:refname | head -1)"
 bash scripts/build.sh
 sudo cp .build/release/hotshot /usr/local/bin/
 ```
@@ -198,7 +203,7 @@ By default, wherever your Mac saves screenshots (usually Desktop or Downloads). 
 That's on purpose. Watch mode only injects screenshots you took: files written by a browser, Mail, Messages or AirDrop carry macOS's quarantine attribute (`com.apple.quarantine`), which screen captures never do, so hotshot skips them rather than typing an image you didn't capture into your AI session. The "Inject last screenshot" menu action skips quarantined files too, so if you really want that image, paste or type its path into your AI CLI yourself.
 
 **What format is the path injected in?**
-hotshot inspects the processes on the target terminal session's tty (iTerm2 and Terminal.app) and picks the format that CLI understands: Claude Code gets `[/path/to/screenshot.png]`, while GitHub Copilot CLI, aider, and OpenCode get a bare backslash-escaped path (what Finder drag-and-drop inserts), and Gemini CLI gets the same path prefixed with `@` (`@/path/to/screenshot.png`, its file-reference syntax). On Windows Gemini CLI gets the double-quoted form instead (`@"C:\path\to\screenshot.png"`), since it does no backslash unescaping there. If the CLI can't be determined, the historical bracketed format is used. The clipboard simultaneously carries the PNG image, a file URL, and the escaped plain-text path, so pasting (⌘V, or Ctrl-V in Claude Code) works everywhere.
+hotshot inspects the processes on the target terminal session's tty (iTerm2 and Terminal.app) and picks the format that CLI understands: Claude Code gets `[/path/to/screenshot.png]`, while GitHub Copilot CLI, aider, and OpenCode get a bare backslash-escaped path (what Finder drag-and-drop inserts), and Gemini CLI gets the same path prefixed with `@` (`@/path/to/screenshot.png`, its file-reference syntax). On Windows Gemini CLI gets the double-quoted form instead (`@"C:\path\to\screenshot.png"`), since it does no backslash unescaping there. When two different known CLIs are running on the same terminal (a multi-tab terminal whose focused tab can't be told apart), every platform types the bare escaped path, the one form all of them accept. If the CLI can't be determined, the historical bracketed format is used. The clipboard simultaneously carries the PNG image, a file URL, and the escaped plain-text path, so pasting (⌘V, or Ctrl-V in Claude Code) works everywhere.
 
 **Does it work over SSH / remote sessions?**
 Clipboard mode works with remote sessions (tmux, zellij, OpenShell) as long as the clipboard is shared between your Mac and the remote terminal. For sessions without shared clipboard, check out [clipssh](https://github.com/samuellawrentz/clipssh) or [clipaste](https://github.com/hqhq1025/clipaste).

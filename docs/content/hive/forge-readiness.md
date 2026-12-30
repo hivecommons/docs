@@ -76,12 +76,14 @@ records.
 
 Two limits of this coverage are load-bearing:
 
-- **Cadence, not gating.** The lanes run from the nightly schedule on the
-  default branch; their `pull_request` triggers, where a lane has them, are
-  path-filtered to PRs targeting `v5` and `v7` (`forgejo-jwt.yml` has no PR
-  trigger at all). A forge change merged to the default branch is next
-  exercised by the next nightly run, not by the merging PR's own checks —
-  which is exactly how
+- **Cadence, and optional gating.** The lanes run from the nightly schedule
+  on the default branch, and their `push` and `pull_request` triggers are
+  path-filtered to `v5`, `v6` and `v7`, so a PR to `v6` that touches a lane's
+  paths starts that lane before it merges (`forgejo-jwt.yml` has no PR
+  trigger at all and stays nightly and manual only). The lanes are not
+  required checks: a red lane is a signal, not a merge block. Forge code
+  outside a lane's path filter is still first exercised by the next nightly
+  run, which is how
   [#25938](https://github.com/hivecommons/hive/issues/25938)-class breakage
   reached operation before any gate saw it.
 - **Lane-driven, not agent-driven.** The governor smoke drives the relays as
@@ -106,11 +108,12 @@ instance — never on "merged" or on a unit test, the same rule as the
 | Gitea | As Forgejo. Requires the automerge and close-on-merge sweeps and the clone relay, which Gitea does not have (`src/pkg/config/forge_sweeps.go`, `src/cmd/hive/forge_clone_relay.go`), to be added first. [#22079](https://github.com/hivecommons/hive/issues/22079) is closed, but these two gaps remain in the code. | ⬜ blocked on parity |
 | GitLab | As Forgejo in shape. Requires the issue and merge request create seams (absent from `src/pkg/forge/gitlab_forge.go`) and git clone and push (refused in `src/cmd/hive/forge_remote.go`) to be added first; until then agents cannot open work on a GitLab repository, so the exercise cannot start. [#22081](https://github.com/hivecommons/hive/issues/22081) and [#22082](https://github.com/hivecommons/hive/issues/22082) are closed, but these gaps remain in the code. The GitLab review and pipeline reads and sweeps are present. | ⬜ blocked on adapter gaps |
 
-A row is ticked by posting the evidence on
-[#26029](https://github.com/hivecommons/hive/issues/26029) (or the tracker the
-maintainers name there when the decision lands) and linking it from the row,
-following the [evidence template](/docs/hive/v6-readiness-runbook#evidence-template)
-the v6 runbook defines.
+A row is ticked by posting the evidence on the standing proving-run tracker
+[#28139](https://github.com/hivecommons/hive/issues/28139) (opened per the
+closing direction of
+[#26029](https://github.com/hivecommons/hive/issues/26029), which remains the
+decision record) and linking it from the row, following the [evidence
+template](/docs/hive/v6-readiness-runbook#evidence-template) the v6 runbook defines.
 
 ## 4. Decision status
 
@@ -130,7 +133,9 @@ The part that needs no deployment is the automated one: the nightly Forgejo
 governor smoke now drives leg 5's negative cases and its verdict-driven gate
 release (section 2). The rest is the
 Forgejo row of section 3, a reference hive driven by a real agent, which a
-person has to provide. Until that has run, every section-3 row stays unticked
+person has to provide — the standing tracker for that volunteer is
+[#28139](https://github.com/hivecommons/hive/issues/28139). Until that has
+run, every section-3 row stays unticked
 and complete hive operation on a non-GitHub forge stays unsupported. Gitea and
 GitLab are outside this first exercise.
 

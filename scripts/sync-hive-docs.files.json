@@ -886,5 +886,17 @@
   },
   {
     "source": "one-decision-rule.md"
+  },
+  {
+    "source": "flow-chart-format.md"
+  },
+  {
+    "source": "knowledge/dashboard-shape-admission.md"
+  },
+  {
+    "source": "knowledge/docs-one-sentence-per-line.md"
+  },
+  {
+    "source": "knowledge/wire-contract-ratchet.md"
   }
 ]

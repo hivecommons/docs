@@ -51,7 +51,9 @@ the proxy, with 7 refused and recorded.
 
 ## Install
 
-Pick one.
+Pick one. Linux and macOS are both tier-1 platforms;
+[platform support tiers](https://github.com/hivecommons/crux/blob/main/docs/platform-support-tiers.md) says what that
+promises and what macOS does not do yet.
 
 ```sh
 # Homebrew (macOS, Linux)
@@ -274,9 +276,12 @@ repositories, with a governor that decides what runs, a dashboard, review
 and evidence. Crux is the part of Hive that touches the agent processes.
 Hive is its first user and can run Crux as a sidecar: a second process
 that sits next to Hive and is reached over the unix socket from
-`crux serve`. In-process is still Hive's default; what would graduate the
-sidecar mode is defined and tracked in the
-[graduation checklist](https://github.com/hivecommons/crux/blob/main/docs/sidecar-graduation.md). Nothing in Crux
+`crux serve`. In-process is still Hive's default, and stays so through
+Hive's v7 cutover; what would graduate the sidecar mode is defined in the
+[graduation checklist](https://github.com/hivecommons/crux/blob/main/docs/sidecar-graduation.md), whose open rows (G4 to
+G7) are deferred until 2027-06-25 or until a host needs Crux in a separate
+process, whichever comes first
+([#467](https://github.com/hivecommons/crux/issues/467)). Nothing in Crux
 depends on Hive. Hive's
 [security model](https://github.com/hivecommons/hive/blob/v6/src/docs/security-model.md)
 lists the controls, which ones belong to Crux, and what is still missing.
@@ -326,7 +331,12 @@ second consumer has committed to adopting it, so that preset is
 intentionally not built yet. The decision and its reasoning are recorded in
 [#224](https://github.com/hivecommons/crux/issues/224). If you are building
 a governed agent system on these packages, open an issue and say so: that
-tracked commitment is what turns the preset into a work item.
+tracked commitment is what turns the preset into a work item. A bounded
+survey of the plausible consumers (2026-12-29) found none ready to
+commit — the survey and its record are in the roadmap's
+["The second-consumer criterion is inbound-only"](https://github.com/hivecommons/crux/blob/main/runbooks/ROADMAP.md)
+section — so until one does, that invitation is the criterion's only
+live path.
 
 ## The config surface keeps Hive's names
 
@@ -388,10 +398,12 @@ checkout, run it contained, hold it at a human gate, read the command log
 and turn signals, run schema-checked steps — and get saved records of
 what happened. The finish line the RFC set for them, a first end-to-end
 driver, is a tracked commitment: the Nous v2 session backend
-([#289](https://github.com/hivecommons/crux/issues/289)). Its crux-side
+([#444](https://github.com/hivecommons/crux/issues/444)), parked with a
+keep/drop-by date of 2027-06-25. Its crux-side
 prerequisites are met: the release decision
 ([#256](https://github.com/hivecommons/crux/issues/256)) is settled and
-v0.6.0 is the tagged release to build it against, and the
+the tagged release to build it against is the current one the
+[Status](#status) section names, and the
 [integration guide](https://github.com/hivecommons/crux/blob/main/docs/work-services-integration-guide.md) it wires up
 from is in this repository. What remains is the driver itself, which is
 built outside crux. The work-card contracts companion spec
@@ -410,7 +422,11 @@ the global `--socket`; it sets the listening socket for `crux serve --socket`.
 
 ## Status
 
-Current release: v0.6.0. This is early software.
+Current release: v0.6.0. This is early software. This line is the single
+source for the current release: the versioned install commands above and
+the [integration guide](https://github.com/hivecommons/crux/blob/main/docs/work-services-integration-guide.md) name
+the version it states, and a version is stated here only once its tag
+has been pushed.
 
 Releases are the consumer surface for the install paths above: one is cut
 from `main` every two weeks whenever anything user-visible has merged —
@@ -432,7 +448,9 @@ What is not there yet:
 
 - Hive does not use the sidecar by default. In-process stays the default
   until the [graduation checklist](https://github.com/hivecommons/crux/blob/main/docs/sidecar-graduation.md) is met and
-  the flip decision is taken.
+  the flip decision is taken. Its rows G4 to G7 are deferred: the decision
+  is due by 2027-06-25, or sooner if a host needs Crux in a separate
+  process, and no sidecar canary runs meanwhile.
 - The per-task sandbox is opt-in. Four runtimes ship, all opt-in: a
   rootless Podman container (the default), a Kubernetes Job, and the
   stronger OpenShell and Agent Substrate runtimes from
@@ -454,8 +472,9 @@ What is not there yet:
   not `crux run` features.
 - No consumer outside Hive drives the work services yet. The first
   end-to-end driver — the Nous v2 session backend — is the tracked
-  commitment in [#289](https://github.com/hivecommons/crux/issues/289);
-  see [Commands](#commands) for its sequencing.
+  commitment in [#444](https://github.com/hivecommons/crux/issues/444),
+  parked with a keep/drop-by date; see [Commands](#commands) for its
+  sequencing.
 
 The staged split was tracked in
 [hivecommons/hive#14138](https://github.com/hivecommons/hive/issues/14138),
@@ -508,7 +527,9 @@ token-refresh loop, plus the telemetry and audit the host reads.
 `Restorer` reloads saved state after a restart. `Background` starts the
 long-running refresh loops; a runtime may also implement the optional
 `BackgroundLoopReporter`, which `GET /v1/health` uses to report each loop's
-last tick and whether it has gone stale. `Authorizer` says yes or no before an agent
+last tick and whether it has gone stale; a stale loop turns the route's
+answer 503, so a prober reading only the status code sees the degradation.
+`Authorizer` says yes or no before an agent
 opens a PR, pushes, opens an issue, merges, or asks for review.
 
 You get one from `agent.AsRuntime(agent.NewManager(...))`. See
@@ -529,7 +550,7 @@ Routes that mirror a CLI verb:
 
 | Route | Verb | What it does |
 |---|---|---|
-| `/v1/health` | GET | Server is up. Agent count, uptime, hive callback state, server build. |
+| `/v1/health` | GET | Server is up. Agent count, uptime, hive callback state, server build. 503 naming the cause when the session program is missing, the lane broker is disconnected or a background loop has gone stale. |
 | `/v1/agents` | GET | List agents (`crux ps`). |
 | `/v1/agents` | POST | Add a definition and start it (`crux run`). |
 | `/v1/agents/{name}` | GET | One agent's status. |
@@ -711,6 +732,9 @@ a refusal.
   Hive-coupled plumbing, same scope as `inference`.
 - `watsonx`: swaps an IBM Cloud API key for a short-lived IAM token.
   Hive-coupled plumbing, same scope as `inference`.
+- `taskmcp`: the read-only, task-scoped MCP handler and wire types a host
+  serves to its agents. Hive-coupled plumbing, not supported surface: nothing
+  in crux mounts it (see [`docs/task-mcp.md`](https://github.com/hivecommons/crux/blob/main/docs/task-mcp.md)).
 - `watchdog`: the per-agent liveness and readiness loop that heals stalls.
 - `trajectory`: a second-model check that an agent is still on task.
 - `logscrub`: a log handler that masks tokens and other secrets.
@@ -738,11 +762,15 @@ workflow; that mirror was retired in
 `v0.4.0` was the last release cut from that copy; `v0.5.0` and later are cut
 here.
 
-Hive `v6` still carries a frozen copy of this module at `src/crux`
-(back-ports by recorded exception only since 2026-12-23,
-[#255](https://github.com/hivecommons/crux/issues/255)); changes to Crux
-belong here, and Hive `v7` consumes this repository directly as a Go
-module.
+Hive `v6` still carries an in-tree copy of this module at `src/crux`. The
+option-B freeze of that copy decided on 2026-12-23
+([#255](https://github.com/hivecommons/crux/issues/255)) was reversed by
+the owner's update there the next day — the hive pull request that would
+have enacted it
+([hivecommons/hive#26580](https://github.com/hivecommons/hive/pull/26580))
+closed without merging — so changes to v6's in-tree copy stay allowed and
+developing Crux here first is preferred but not enforced. Hive `v7`
+consumes this repository directly as a Go module.
 
 CI here is the gate for this code: build, vet, `go test -short -race`,
 per-package coverage floors
