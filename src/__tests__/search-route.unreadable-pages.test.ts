@@ -153,8 +153,8 @@ describe("GET /api/search: unreadable nav pages", () => {
     expect(fields.files).toEqual(
       Array.from(
         { length: 10 },
-        (_, i) => `pluk/gone-${String(i).padStart(2, "0")}.md`,
-      ),
+        (_, i) => `pluk/gone-${String(i).padStart(2, "0")}.md`
+      )
     );
   });
 });
