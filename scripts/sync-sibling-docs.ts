@@ -448,6 +448,17 @@ export function introduceSpekStyle(
 
   let result = content;
   for (const [from, to] of replacementsByTarget[target] ?? []) {
+    // Each `from` mirrors the exact current upstream prose. One that no
+    // longer occurs means upstream reworded that passage and the pair now
+    // silently no-ops: report it instead of letting the table rot piecemeal
+    // (hivecommons/docs#1017). The check runs against the running result,
+    // because an earlier pair can rewrite text a later `from` matches (the
+    // readme's "You write a markdown specification; Spek turns it into" only
+    // exists after "Spektacular turns it into" has been applied).
+    if (!result.includes(from)) {
+      warnStyleReplacementUnused(project, target, from);
+      continue;
+    }
     result = result.replaceAll(from, to);
   }
   return result;
@@ -639,14 +650,40 @@ async function renderPage(
 }
 
 /**
+ * A condition that leaves the sync green but needs a human to look at it, so
+ * under GitHub Actions also raise it as an annotation on the run summary.
+ */
+function syncWarning(title: string, message: string): void {
+  console.warn(message);
+  if (process.env.GITHUB_ACTIONS === "true") {
+    console.log(`::warning title=${title}::${message}`);
+  }
+}
+
+/**
  * A page that could not be fetched leaves the run green, so under GitHub
  * Actions also raise it as an annotation on the run summary.
  */
 function warnNotRefreshed(message: string): void {
-  console.warn(message);
-  if (process.env.GITHUB_ACTIONS === "true") {
-    console.log(`::warning title=Sibling docs page not refreshed::${message}`);
-  }
+  syncWarning("Sibling docs page not refreshed", message);
+}
+
+/**
+ * A style replacement whose `from` no longer occurs is a no-op, so the table
+ * entry has rotted: the upstream prose it mirrored was reworded. Report it at
+ * sync time instead of leaving the drift invisible (hivecommons/docs#1017).
+ */
+function warnStyleReplacementUnused(
+  project: string,
+  target: string,
+  from: string
+): void {
+  // JSON.stringify keeps the snippet single-line (upstream strings contain
+  // hard line breaks) and quotes it, so annotations stay parseable.
+  syncWarning(
+    "Spek style replacement no longer matches upstream",
+    `sync-sibling-docs: ${project}/${target}: style replacement no longer matches upstream: ${JSON.stringify(from)}`
+  );
 }
 
 async function main() {

@@ -50,7 +50,14 @@ keeps going when an optional page cannot be read.
      the deletion is in the pull request. If the page was moved rather than
      retired, update `PROJECTS` before that pull request merges, or restore
      the page if it already has.
-2. Check for an open pull request from `bot/hive-docs-refresh`: the committed
+2. A `Spek style replacement no longer matches upstream` warning annotation
+   means a `[from, to]` pair in `introduceSpekStyle`
+   (`scripts/sync-sibling-docs.ts`) no longer matches the current upstream
+   Spektacular or spektacular-website prose, so that pair silently no-ops and
+   the synced page keeps a mix of "Spek" and "Spektacular" wording. Compare
+   the quoted `from` snippet with the current upstream wording and update the
+   pair — or drop it if the passage is gone — in a DCO-signed PR.
+3. Check for an open pull request from `bot/hive-docs-refresh`: the committed
    mirrors change only after it merges.
-3. If the content itself is wrong, fix it in the project repo. Hand edits
+4. If the content itself is wrong, fix it in the project repo. Hand edits
    under `docs/content/` are overwritten by the next sync.

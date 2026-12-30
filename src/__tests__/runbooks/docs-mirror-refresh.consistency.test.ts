@@ -45,10 +45,17 @@ describe("runbooks/docs-mirror-refresh.md", () => {
     }
   });
 
-  it("quotes the annotation title the sibling sync raises", () => {
-    const title = "Sibling docs page not refreshed";
-    expect(runbook).toContain(`\`${title}\``);
-    expect(siblingSync).toContain(`::warning title=${title}::`);
+  it("quotes the annotation titles the sibling sync raises", () => {
+    // The titles are passed to syncWarning(), which renders them into the
+    // `::warning` annotation below.
+    expect(siblingSync).toContain("::warning title=${title}::");
+    for (const title of [
+      "Sibling docs page not refreshed",
+      "Spek style replacement no longer matches upstream",
+    ]) {
+      expect(runbook).toContain(`\`${title}\``);
+      expect(siblingSync).toContain(`"${title}"`);
+    }
   });
 
   it("still describes what an unreadable page does", () => {
