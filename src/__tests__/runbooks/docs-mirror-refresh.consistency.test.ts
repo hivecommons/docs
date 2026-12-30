@@ -32,6 +32,17 @@ describe("runbooks/docs-mirror-refresh.md", () => {
     }
   });
 
+  it("names the same hive branch the sync script defaults to", () => {
+    // The workflow comment is what an operator reading the run after a
+    // failed run sees first; it must not point at a branch the sync no
+    // longer reads (v5 lingered after the v6 retarget, #1042).
+    const match = hiveSync.match(
+      /const branch = process\.env\.HIVE_DOCS_REF \|\| "([^"]+)"/,
+    );
+    expect(match).not.toBeNull();
+    expect(workflow).toContain(`hivecommons/hive@${match![1]}`);
+  });
+
   it("quotes the sync scripts' log lines", () => {
     for (const line of ["failed to fetch", "failed to list"]) {
       expect(runbook).toContain(`\`${line}\``);

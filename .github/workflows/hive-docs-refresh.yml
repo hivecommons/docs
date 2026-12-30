@@ -36,7 +36,9 @@ jobs:
           node-version: "22"
           cache: npm
       - run: npm ci --ignore-scripts
-      # Both scripts fetch from hivecommons/hive@v5 and the sibling repos over
+      # Both scripts fetch from hivecommons/hive@v6 — the branch
+      # scripts/sync-hive-docs.ts defaults to (HIVE_DOCS_REF overrides it) —
+      # and the sibling repos over
       # raw.githubusercontent.com; they fail (rather than silently keep stale
       # content) if upstream is unreachable, so a bad run opens no PR.
       # Heal mode: pages added upstream next to synced pages, or linked from
