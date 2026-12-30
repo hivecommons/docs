@@ -101,10 +101,9 @@ describe("README build-time environment variables vs src/ reads", () => {
 
   it("names every README-documented variable as inline code", () => {
     for (const name of README_LISTED) {
-      expect(
-        section,
-        `README Development section omits \`${name}\``
-      ).toContain(`\`${name}\``);
+      expect(section, `README Development section omits \`${name}\``).toContain(
+        `\`${name}\``
+      );
     }
   });
 

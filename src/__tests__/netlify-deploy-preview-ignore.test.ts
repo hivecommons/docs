@@ -64,6 +64,9 @@ describe("netlify.toml [context.deploy-preview] ignore", () => {
     "fix/typo",
     "generated/update",
     "docs-rot-2026-10-24",
+    // Scanner lane heads for docs issues: docs-<issue>-<slug>. The digit
+    // anchor keeps a human docs-<word> branch (docs-rotation below) building.
+    "docs-1032-build-env-vars",
     "docs/runbook-postmortem-template",
     "runbook-claims-gate-966",
   ])("skips the preview for bot branch %s", head => {
