@@ -72,6 +72,12 @@ network: when a fetch fails on the build worker, the deploy succeeds and serves 
 committed copies. Use the flag yourself for offline local work. Only the
 meeting-recordings refresh always falls back to its committed data.
 
+Every sync fetch is bounded by a deadline, so a remote that stalls mid-fetch
+fails the step quickly instead of hanging the build until the job timeout:
+30s by default. Set `DOCS_SYNC_FETCH_TIMEOUT_MS` to change it — a positive
+integer of milliseconds, for example `DOCS_SYNC_FETCH_TIMEOUT_MS=60000`;
+any other value is rejected with a warning and the 30s default is kept.
+
 ## Development
 
 Requires Node.js 22.19 or newer (`.nvmrc` pins 22, matching CI).
