@@ -7,13 +7,15 @@ its logic, limits and signing format are in `netlify/nps-relay/relay.ts`.
 
 The relay is not covered by `/api/metrics` or `monitoring/docs-api-alerts.yml`.
 The signal is the function log: one `nps relay request` line per request with
-`route` (`nps`, `nps-register`, `nps-pending`, `nps-ack`), `method`, `status`
-and `durationMs` (plus `installId` on `nps` and `nps-register` lines whose
-signature verified: the public install UUID, never a secret), plus `nps relay: internal error:` and the error class names
-for every 500, and an error-level `nps relay evicted unpulled entries` line with
-`count` (and `installIds`, the distinct install ids of up to 10 evicted
-entries) whenever a submission pushes unpulled responses out of the window. Read them in the Netlify UI under the site's Functions logs for
-`nps`.
+`route` (`nps`, `nps-register`, `nps-pending`, `nps-ack`), `method`, `status`,
+`requestId` and `durationMs` (plus `installId` on `nps` and `nps-register`
+lines whose signature verified: the public install UUID, never a secret), plus
+a single-line JSON error record (`nps relay: internal error:`) with the same
+`requestId` and the error class names for every 500, and an error-level
+`nps relay evicted unpulled entries` line with `count` (and `installIds`, the
+distinct install ids of up to 10 evicted entries) whenever a submission pushes
+unpulled responses out of the window. Read them in the Netlify UI under the
+site's Functions logs for `nps`.
 
 ## Hub pull failing (503 or 401 on `nps-pending`)
 
@@ -85,12 +87,14 @@ see whether its entry was evicted before the hub pulled it.
 
 ## 500 responses
 
-The relay never logs request data on a 500. It emits two single-line JSON
-records for the failed request: `nps relay: internal error:` (with `route`,
-`method`, `status` and the error class names in `error`) and `nps relay
-request`. Both carry the same `requestId`, so search the function log for that
-value to pair them under concurrent invocations. Several 500s in a row usually mean Netlify Blobs is
-failing or a deploy broke the function.
+The relay never logs request data on a 500. A thrown error emits two
+single-line JSON records for the failed request: `nps relay: internal error:`
+(with `route`, `method`, `status` and the error class names in `error`) and the
+`nps relay request` line; both carry the same `requestId`, so search the
+function log for that value to pair them under concurrent invocations. (A
+defensive path that fails to commit a submission answers 500 with only the
+request line and no internal-error record.) Several 500s in a row usually mean
+Netlify Blobs is failing or a deploy broke the function.
 
 1. Check the Netlify status page and the site's Blobs usage.
 2. If the 500s started with a deploy, restore the previous deploy with

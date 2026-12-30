@@ -1066,7 +1066,7 @@ function logMethod(req: Request): string {
 
 /**
  * Routes one request and emits one bounded structured log line (route from a
- * fixed set, method, status, duration, and for the signed `nps` and
+ * fixed set, method, status, requestId, duration, and for the signed `nps` and
  * `nps-register` routes the install id once its signature has verified; no
  * paths, other headers, IPs or bodies).
  * The Netlify function is a thin wrapper around this.
