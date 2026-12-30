@@ -3,65 +3,22 @@
  *
  * These are the pure helpers behind `npm run check-links`. Together they
  * decide which markdown link targets are validated against the docs route
- * table and how nav titles map to URL slugs. A regression here can either
- * silently accept broken links (bad) or reject valid ones (worse — blocks
- * every PR touching content).
+ * table. A regression here can either silently accept broken links (bad) or
+ * reject valid ones (worse — blocks every PR touching content). The
+ * nav-alias derivation itself (slug rules, folder ancestry, general-section
+ * mapping) is shared with the site and covered in
+ * src/__tests__/nav-structures.test.ts and the parity test in
+ * scripts/check-internal-links-helpers.test.ts.
  */
 import { describe, it, expect } from "vitest";
 import {
-  slugify,
   normRoute,
   isExternalOrAnchor,
   ASSET_EXT,
   resolveInternalLink,
-  PROJECT_FOR_NAV,
-  parseNavStructures,
   navEntryRoute,
   type NavAliasEntry,
 } from "../../scripts/check-internal-links-helpers";
-
-// ─────────────────────────────────────────────────────────────────────────
-// slugify — must match the rule buildPageMap() uses on NAV_STRUCTURE_* titles
-// ─────────────────────────────────────────────────────────────────────────
-describe("slugify", () => {
-  it("lowercases ASCII", () => {
-    expect(slugify("Overview")).toBe("overview");
-    expect(slugify("INTRODUCTION")).toBe("introduction");
-  });
-
-  it("collapses spaces to a single dash", () => {
-    expect(slugify("Getting Started")).toBe("getting-started");
-    expect(slugify("A  B   C")).toBe("a-b-c");
-  });
-
-  it("replaces punctuation with a single dash", () => {
-    expect(slugify("Kubestellar/MCP")).toBe("kubestellar-mcp");
-    expect(slugify("What's New?")).toBe("what-s-new");
-    expect(slugify("v1.2.3 release")).toBe("v1-2-3-release");
-  });
-
-  it("trims leading and trailing dashes", () => {
-    expect(slugify("!Hello!")).toBe("hello");
-    expect(slugify("   spaced   ")).toBe("spaced");
-    expect(slugify("--dash--")).toBe("dash");
-  });
-
-  it("returns empty string for input with no alphanumerics", () => {
-    expect(slugify("---")).toBe("");
-    expect(slugify("!!!")).toBe("");
-    expect(slugify("")).toBe("");
-  });
-
-  it("preserves digits", () => {
-    expect(slugify("v0.9.10")).toBe("v0-9-10");
-    expect(slugify("2026 Roadmap")).toBe("2026-roadmap");
-  });
-
-  it("is idempotent on already-slugified input", () => {
-    const s = slugify("Some Nav Title");
-    expect(slugify(s)).toBe(s);
-  });
-});
 
 // ─────────────────────────────────────────────────────────────────────────
 // normRoute — used before every route set membership check
@@ -276,138 +233,11 @@ describe("resolveInternalLink", () => {
 });
 
 // ─────────────────────────────────────────────────────────────────────────
-// PROJECT_FOR_NAV — a regression here would silently break every nav
-// alias for the affected project.
-// ─────────────────────────────────────────────────────────────────────────
-describe("PROJECT_FOR_NAV", () => {
-  it("maps every documented project name to its docs base path", () => {
-    expect(PROJECT_FOR_NAV).toEqual({
-      HIVE: "docs/hive",
-      HOTSHOT: "docs/hotshot",
-      PLUK: "docs/pluk",
-      RATIONGUARD: "docs/rationguard",
-      PROMPTARGS: "docs/promptargs",
-      DIBS: "docs/dibs",
-      CRUX: "docs/crux",
-      SPEKTACULAR: "docs/spektacular",
-      BUZZSAW: "docs/buzzsaw",
-      QUORUM: "docs/quorum",
-      GENERAL: "docs",
-    });
-  });
-
-  it("uses docs/<slug> for every project nav", () => {
-    // The shared GENERAL nav lives at docs/ (no sub-slug); every
-    // other project must be under docs/<slug>. This invariant is what
-    // makes route registration deterministic — breaking it would move
-    // nav aliases to the wrong path and mass-report broken links.
-    for (const [name, base] of Object.entries(PROJECT_FOR_NAV)) {
-      if (name === "GENERAL") {
-        expect(base).toBe("docs");
-      } else {
-        expect(base.startsWith("docs/")).toBe(true);
-        expect(base).not.toBe("docs");
-      }
-    }
-  });
-});
-
-// ─────────────────────────────────────────────────────────────────────────
-// parseNavStructures — the untangled NAV_STRUCTURE_* regex loop.
-// These are the highest-impact tests in this file: a regex regression
-// here silently makes the link checker either permissive (invents nav
-// routes that don't exist) or over-strict (misses real nav routes and
-// mass-reports valid links as broken).
-// ─────────────────────────────────────────────────────────────────────────
-describe("parseNavStructures", () => {
-  it("ignores missing and unknown nav declarations", () => {
-    expect(parseNavStructures("const something = 1")).toEqual([]);
-    expect(
-      parseNavStructures(
-        "const NAV_STRUCTURE_UNKNOWN = [{ title: 'X', items: [{ 'A': 'a.md' }] }]"
-      )
-    ).toEqual([]);
-  });
-
-  it("emits exactly the sidebar route for each entry", () => {
-    const src = `
-      const NAV_STRUCTURE_HIVE = [
-        { title: 'Overview', items: [{ 'Introduction': 'readme.md' }] },
-        { title: 'Security', items: [{ 'Security model': 'security-model.md' }] },
-      ]
-    `;
-    expect(new Set(parseNavStructures(src).map(navEntryRoute))).toEqual(
-      new Set([
-        "/docs/hive/overview/introduction",
-        "/docs/hive/security/security-model",
-      ])
-    );
-  });
-
-  it("tracks nested folders without inventing bare or cross-section routes", () => {
-    const src = `
-      const NAV_STRUCTURE_HIVE = [
-        { title: 'Reference', items: [
-          { 'Architecture Decision Records': [
-            { 'ADR index': 'adr/readme.md' },
-          ] },
-        ] },
-        { title: 'Overview', items: [] },
-      ]
-    `;
-    expect(parseNavStructures(src).map(navEntryRoute)).toEqual([
-      "/docs/hive/reference/architecture-decision-records/adr-index",
-    ]);
-  });
-
-  it("uses file basenames for general-section entries, matching buildPageMap", () => {
-    const src = `
-      const NAV_STRUCTURE_GENERAL = [
-        { title: 'Community', items: [
-          { 'What is Hive Commons?': 'community/what-is-hive-commons.md' },
-        ] },
-      ]
-    `;
-    expect(parseNavStructures(src).map(navEntryRoute)).toEqual([
-      "/docs/community/what-is-hive-commons",
-    ]);
-  });
-
-  it("accepts quoted titles and mdx while excluding external, absolute and non-markdown entries", () => {
-    const src = `
-      const NAV_STRUCTURE_HIVE = [
-        { title: "Guides", items: [
-          { "v1.2 Guide": "guide.mdx" },
-          { 'External': 'https://example.com/x.md' },
-          { 'Absolute': '/elsewhere.md' },
-          { 'Text': 'other.txt' },
-        ] },
-      ]
-    `;
-    expect(parseNavStructures(src).map(navEntryRoute)).toEqual([
-      "/docs/hive/guides/v1-2-guide",
-    ]);
-  });
-
-  it("honors a custom project mapping and ignores references", () => {
-    const src = `
-      const NAV_STRUCTURE_CUSTOM = [
-        { title: 'Overview', items: [{ 'Home': 'home.md' }] },
-      ]
-      const other = NAV_STRUCTURE_CUSTOM
-    `;
-    expect(
-      parseNavStructures(src, { CUSTOM: "docs/custom" }).map(navEntryRoute)
-    ).toEqual(["/docs/custom/overview/home"]);
-  });
-});
-
-// ─────────────────────────────────────────────────────────────────────────
-// navEntryRoute — trivial but pinned by contract with parseNavStructures.
+// navEntryRoute — trivial but pinned by contract with navAliasEntries.
 // ─────────────────────────────────────────────────────────────────────────
 describe("navEntryRoute", () => {
   const base: NavAliasEntry = {
-    navName: "HIVE",
+    projectId: "hive",
     base: "docs/hive",
     sectionSlug: "overview",
     slug: "intro",

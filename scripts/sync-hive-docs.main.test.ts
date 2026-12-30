@@ -411,12 +411,12 @@ describe("sync-hive-docs main() file-list drift (#612)", () => {
     return path.join(caseDir, "scripts", "sync-hive-docs.files.json");
   }
 
-  function pageMapPath(): string {
-    return path.join(caseDir, "src", "app", "docs", "page-map.ts");
+  function navStructuresPath(): string {
+    return path.join(caseDir, "src", "app", "docs", "nav-structures.ts");
   }
 
-  // Minimal page-map.ts with the two markers addToHiveNav edits between.
-  const pageMapFixture = [
+  // Minimal nav-structures.ts with the two markers addToHiveNav edits between.
+  const navStructuresFixture = [
     "const NAV_STRUCTURE_HIVE = [",
     "  {",
     "    title: 'Reference',",
@@ -567,7 +567,7 @@ describe("sync-hive-docs main() file-list drift (#612)", () => {
     expect(fetched.length).toBe(listed.length + 2);
 
     expect(out).toContain(
-      "Healed: appended 2 page(s) to `scripts/sync-hive-docs.files.json`, synced them and added them to NAV_STRUCTURE_HIVE in `src/app/docs/page-map.ts`:"
+      "Healed: appended 2 page(s) to `scripts/sync-hive-docs.files.json`, synced them and added them to NAV_STRUCTURE_HIVE in `src/app/docs/nav-structures.ts`:"
     );
     // A healed page linking to another unlisted page is reported for the
     // next refresh rather than chased here.
@@ -577,14 +577,14 @@ describe("sync-hive-docs main() file-list drift (#612)", () => {
     expect(out).toContain(
       "- `new-root.md` — linked from integrations/drift-sibling-b.md"
     );
-    // Without a page map in the checkout there is nothing to add the nav to.
-    expect(fs.existsSync(pageMapPath())).toBe(false);
+    // Without a nav-structures.ts in the checkout there is nothing to add the nav to.
+    expect(fs.existsSync(navStructuresPath())).toBe(false);
   });
 
   it("heal mode adds each healed page to NAV_STRUCTURE_HIVE, titled by its heading or filename", async () => {
     process.env.SYNC_HIVE_DOCS_HEAL = "1";
-    fs.mkdirSync(path.dirname(pageMapPath()), { recursive: true });
-    fs.writeFileSync(pageMapPath(), pageMapFixture);
+    fs.mkdirSync(path.dirname(navStructuresPath()), { recursive: true });
+    fs.writeFileSync(navStructuresPath(), navStructuresFixture);
     // sibling-b has a `# ` heading; sibling-a has none and falls back to
     // its basename.
     stubUpstream({
@@ -597,7 +597,7 @@ describe("sync-hive-docs main() file-list drift (#612)", () => {
 
     expect(err).toBe("");
     expect(exitSpy).not.toHaveBeenCalled();
-    const pageMap = fs.readFileSync(pageMapPath(), "utf8");
+    const pageMap = fs.readFileSync(navStructuresPath(), "utf8");
     expect(pageMap).toContain(
       "      { 'Environment variable reference': 'env-vars.md' },\n" +
         "      { 'drift-sibling-a': 'integrations/drift-sibling-a.md' },\n" +
@@ -605,7 +605,7 @@ describe("sync-hive-docs main() file-list drift (#612)", () => {
     );
     // The hotshot nav is left byte-for-byte alone.
     expect(pageMap.split("NAV_STRUCTURE_HOTSHOT")[1]).toBe(
-      pageMapFixture.split("NAV_STRUCTURE_HOTSHOT")[1]
+      navStructuresFixture.split("NAV_STRUCTURE_HOTSHOT")[1]
     );
     // The files list gained the same two pages, in the same order.
     const list = JSON.parse(fs.readFileSync(filesListPath(), "utf8"));

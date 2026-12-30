@@ -267,7 +267,7 @@ export function resolveSyncTarget(root: string, target: string): string {
 // $GITHUB_STEP_SUMMARY when set, and never changes the exit code. Heal mode
 // (SYNC_HIVE_DOCS_HEAL=1 or --heal; the scheduled refresh) appends the drift
 // to scripts/sync-hive-docs.files.json, syncs the new pages and adds them to
-// NAV_STRUCTURE_HIVE in src/app/docs/page-map.ts (so the #616 nav guard keeps
+// NAV_STRUCTURE_HIVE in src/app/docs/nav-structures.ts (so the #616 nav guard keeps
 // passing), failing only if that cannot be applied.
 
 export interface DriftEntry {
@@ -349,7 +349,9 @@ export function healFilesList(
   ];
 }
 
-export const PAGE_MAP_PATH = "src/app/docs/page-map.ts";
+// The nav tables live in nav-structures.ts (shared with the link checker,
+// hivecommons/docs#1065); page-map.ts only assembles them into the page map.
+export const NAV_STRUCTURES_PATH = "src/app/docs/nav-structures.ts";
 
 /** Nav title: the page's first `# ` heading, falling back to the filename. */
 function navTitle(content: string, source: string): string {
@@ -407,7 +409,7 @@ export function formatDriftReport(opts: {
   }
   if (opts.healed?.length) {
     lines.push(
-      `Healed: appended ${opts.healed.length} page(s) to \`${FILES_LIST_PATH}\`, synced them and added them to NAV_STRUCTURE_HIVE in \`${PAGE_MAP_PATH}\`:`,
+      `Healed: appended ${opts.healed.length} page(s) to \`${FILES_LIST_PATH}\`, synced them and added them to NAV_STRUCTURE_HIVE in \`${NAV_STRUCTURES_PATH}\`:`,
       "",
       ...opts.healed.map(describeDrift),
       ""
@@ -534,12 +536,12 @@ async function main() {
     const listPath = path.join(process.cwd(), FILES_LIST_PATH);
     fs.mkdirSync(path.dirname(listPath), { recursive: true });
     fs.writeFileSync(listPath, JSON.stringify(files, null, 2) + "\n");
-    const pageMapPath = path.join(process.cwd(), PAGE_MAP_PATH);
-    if (fs.existsSync(pageMapPath)) {
+    const navStructuresPath = path.join(process.cwd(), NAV_STRUCTURES_PATH);
+    if (fs.existsSync(navStructuresPath)) {
       fs.writeFileSync(
-        pageMapPath,
+        navStructuresPath,
         addToHiveNav(
-          fs.readFileSync(pageMapPath, "utf8"),
+          fs.readFileSync(navStructuresPath, "utf8"),
           added.map(f => ({
             title: navTitle(cache.get(f.source) ?? "", f.source),
             target: f.target ?? f.source,

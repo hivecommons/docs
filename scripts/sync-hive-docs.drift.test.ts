@@ -221,7 +221,7 @@ describe("formatDriftReport", () => {
       "Upstream `src/docs` could not be listed; only linked pages were checked."
     );
     expect(report).toContain(
-      "Healed: appended 1 page(s) to `scripts/sync-hive-docs.files.json`, synced them and added them to NAV_STRUCTURE_HIVE in `src/app/docs/page-map.ts`:\n\n- `integrations/cline.md` — unlisted sibling of synced pages\n"
+      "Healed: appended 1 page(s) to `scripts/sync-hive-docs.files.json`, synced them and added them to NAV_STRUCTURE_HIVE in `src/app/docs/nav-structures.ts`:\n\n- `integrations/cline.md` — unlisted sibling of synced pages\n"
     );
     expect(report).toContain("No unlisted upstream pages.");
   });
