@@ -61,3 +61,29 @@ keeps going when an optional page cannot be read.
    mirrors change only after it merges.
 4. If the content itself is wrong, fix it in the project repo. Hand edits
    under `docs/content/` are overwritten by the next sync.
+
+## The run is green but the refresh PR was closed unmerged
+
+The supersession sweep (`hivecommons-hive[bot]`) can close the pull request
+the run opened, so the run stays green while the committed mirrors silently
+stop updating — no failing check, no notification. This ran for seven
+consecutive days in December 2026: the generated PR body ended `Refs #496`,
+the sweep read that as a claim on the long-closed drift issue, and it closed
+every daily refresh PR as superseded within minutes (#1069).
+
+1. Recognize it: the PR from `bot/hive-docs-refresh` is `CLOSED`, not
+   merged, and its closing comment from `hivecommons-hive[bot]` starts with
+   "Supersession sweep found that this PR's claimed issue is already closed
+   by another merged PR."
+2. Recover: the body template no longer references an issue, so re-run the
+   workflow — the new PR is not swept and merges once CI is green:
+
+   ```sh
+   gh workflow run hive-docs-refresh.yml -R hivecommons/docs --ref main
+   ```
+
+3. If it recurs with a different issue number in the generated body, remove
+   that reference from the `body:` template in
+   `.github/workflows/hive-docs-refresh.yml` in a DCO-signed PR. The sweep
+   itself lives in hivecommons/hive and should treat a `Refs #N` mention as
+   prose, not a claim, so report a recurrence there.

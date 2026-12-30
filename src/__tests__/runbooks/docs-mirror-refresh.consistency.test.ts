@@ -102,4 +102,29 @@ describe("runbooks/docs-mirror-refresh.md", () => {
     expect(siblingSync).toContain("if (f.required) throw new Error(");
     expect(siblingSync).toContain("status === 404 && fs.existsSync(stale)");
   });
+
+  it("keeps issue references out of the generated PR body", () => {
+    // The supersession sweep reads a `Refs #N` line as a claim on issue N
+    // and closes the PR unmerged once that issue is closed; the template
+    // ended `Refs #496` and every daily refresh PR was closed unmerged
+    // while the workflow stayed green (#1069). The body is regenerated
+    // verbatim on every run, so any issue number it mentions becomes a
+    // false claim the day that issue closes — including this fix's own.
+    const body = workflow.slice(workflow.indexOf("body: |"));
+    expect(body).not.toMatch(/#\d+/);
+    expect(body).not.toMatch(/Refs\s+#/);
+  });
+
+  it("covers a refresh PR closed unmerged by the supersession sweep", () => {
+    // The run is green while it happens, so only the runbook tells the
+    // operator where to look (#1069).
+    for (const fact of [
+      "supersession sweep",
+      "hivecommons-hive[bot]",
+      "Supersession sweep found that this PR's claimed issue is already closed",
+      "bot/hive-docs-refresh",
+    ]) {
+      expect(runbook).toContain(fact);
+    }
+  });
 });

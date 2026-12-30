@@ -87,6 +87,10 @@ jobs:
 
             Refresh run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
 
-            Refs #496
+            The committed mirrors are the site's rollback fallback
+            (runbooks/site-rollback.md, section 1). This body carries no
+            issue reference on purpose: the hive supersession sweep reads
+            one as a claim on that issue and closes this PR unmerged once
+            the issue is already closed.
 
             The hive sweep merges this PR once CI is green.
