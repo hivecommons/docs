@@ -28,8 +28,7 @@ import {
   normRoute,
   isExternalOrAnchor,
   ASSET_EXT,
-  PROJECT_FOR_NAV,
-  parseNavStructures,
+  navAliasEntries,
   navEntryRoute,
   extractLinkTargets,
 } from "./check-internal-links-helpers";
@@ -60,22 +59,16 @@ collectFlatRoutes(contentRoot);
 
 // (2) Nav-alias routes. Some pages are ALSO served under a nav-section path
 // whose slug derives from the nav title (e.g. hive `readme.md` is aliased at
-// `/docs/hive/overview/introduction`). We derive these from the same page-map
-// source the site uses, WITHOUT importing it directly (page-map.ts pulls in
-// nextra's bundler-only `normalizePageMap` export, which does not resolve under
-// a plain Node/tsx run). Instead we parse the NAV_STRUCTURE_* tables out of
-// page-map.ts and mirror its category/folder/title route rules.
-const pageMapSrc = fs.readFileSync(
-  path.join(process.cwd(), "src", "app", "docs", "page-map.ts"),
-  "utf8"
-);
-// normRoute, isExternalOrAnchor and ASSET_EXT are imported from
-// ./check-internal-links-helpers.ts (side-effect free, unit-tested).
+// `/docs/hive/overview/introduction`). These come from the SAME nav tables
+// and route derivation the site uses (src/app/docs/nav-structures.ts,
+// nextra-free so it resolves under a plain Node/tsx run), via
+// check-internal-links-helpers — no source-text re-parse of page-map.ts that
+// could drift from what buildPageMap() serves (hivecommons/docs#1065).
 
 // Extract every nav-alias entry, then filter to those whose target file
-// actually exists on disk, and register its one sidebar route. Splitting the pure parse (parseNavStructures)
-// from this fs-touching registration keeps the parser unit-testable.
-for (const entry of parseNavStructures(pageMapSrc, PROJECT_FOR_NAV)) {
+// actually exists on disk, and register its one sidebar route. Splitting the pure derivation (navAliasEntries)
+// from this fs-touching registration keeps the derivation unit-testable.
+for (const entry of navAliasEntries()) {
   const fileAbs = path.join(
     contentRoot,
     entry.base.replace(/^docs\/?/, ""),

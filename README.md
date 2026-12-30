@@ -33,7 +33,7 @@ Hive, hotshot, pluk, rationguard, promptargs, dibs, Crux, Spektacular, Buzzsaw, 
   subdirectory pages, or linked from synced pages, that are not listed (so their links fall back to GitHub URLs).
   The report is printed and added to `$GITHUB_STEP_SUMMARY` and never fails the build; with `SYNC_HIVE_DOCS_HEAL=1`
   (or `--heal`), used by the scheduled docs refresh, it appends the drift to the list, syncs the new pages and adds
-  them to `NAV_STRUCTURE_HIVE` in `src/app/docs/page-map.ts`.
+  them to `NAV_STRUCTURE_HIVE` in `src/app/docs/nav-structures.ts`.
   List intentional omissions in `scripts/sync-hive-docs.unsynced-allowlist.txt`.
 - `scripts/sync-sibling-docs.ts` pulls the hotshot, pluk, rationguard, promptargs, dibs, Crux, Spektacular, Buzzsaw, and Quorum docs from their repos.
   Spektacular also pulls its tutorials from `hivecommons/spektacular-website` (MDX, converted to Markdown by
@@ -90,8 +90,9 @@ npm run dev        # http://localhost:3000
 The site is Next.js + Nextra, hosted on Netlify (site `hivecommons-docs`).
 Pushes to `main` are deployed to production by
 `.github/workflows/deploy-production.yml`, not by Netlify's own Git builds.
-Navigation is defined in `src/app/docs/page-map.ts`; project registry in
-`src/config/versions.ts`.
+Navigation is defined in `src/app/docs/nav-structures.ts` (assembled into the served
+page map by `src/app/docs/page-map.ts`, which also shares the tables with the internal
+link checker); project registry in `src/config/versions.ts`.
 
 One page feature is a Netlify build-time toggle: the Kapa.ai "Ask AI" widget
 stays off unless `NEXT_PUBLIC_KAPA_WEBSITE_ID` (the public integration ID,
