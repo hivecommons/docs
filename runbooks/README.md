@@ -10,6 +10,8 @@ Start here when the docs site (docs.hivecommons.dev) is broken after a deploy.
 | `/skins` pages say "Live ... unavailable", or sign in, votes, ratings or publishing fail on the skins storefront    | [skins-storefront.md](skins-storefront.md)       |
 | The meetings page is missing a recording, or **Refresh meeting recordings** fails                                   | [meeting-recordings.md](meeting-recordings.md)   |
 | A page synced from a project repo is stale or gone, or **Refresh docs/content mirrors** fails                       | [docs-mirror-refresh.md](docs-mirror-refresh.md) |
+| The changelog fragment gate fails (`npm test`), or `CHANGELOG.md` needs a rolled-up section                         | [changelog-rollup.md](changelog-rollup.md)       |
+| The Kapa **Ask AI** widget is missing, must be disabled during a Kapa outage or CSP incident, or needs setup        | [kapa-widget.md](kapa-widget.md)                 |
 | An incident is resolved and needs a blameless postmortem                                                            | [postmortem-template.md](postmortem-template.md) |
 
 ## Claims tests
@@ -31,9 +33,13 @@ silently (hivecommons/docs#966; the earlier drift in #765, #870 and after
   `src/__tests__/runbooks/meeting-recordings.consistency.test.ts`
 - [docs-mirror-refresh.md](docs-mirror-refresh.md) —
   `src/__tests__/runbooks/docs-mirror-refresh.consistency.test.ts`
+- [changelog-rollup.md](changelog-rollup.md) —
+  `src/__tests__/runbooks/changelog-rollup.consistency.test.ts`
 - [nps-relay.md](nps-relay.md) — `netlify/nps-relay/runbook.consistency.test.ts`
 - [skins-storefront.md](skins-storefront.md) —
   `src/__tests__/skins/runbook.consistency.test.ts`
+- [kapa-widget.md](kapa-widget.md) —
+  `src/__tests__/runbooks/kapa-widget.consistency.test.ts`
 
 `src/__tests__/monitoring-alerts.consistency.test.ts` guards the alert
 rules in `monitoring/docs-api-alerts.yml` against the metrics registry and

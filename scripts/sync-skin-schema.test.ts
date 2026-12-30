@@ -171,7 +171,6 @@ describe("sync-skin-schema main()", () => {
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.writeFileSync(target, '{"kept":true}\n');
     globalThis.fetch = (async () => {
-      // eslint-disable-next-line no-throw-literal
       throw "net down";
     }) as typeof globalThis.fetch;
     process.argv[1] = scriptPath;

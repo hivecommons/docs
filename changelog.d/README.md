@@ -3,8 +3,13 @@
 Each user-visible change lands here as **one file per PR** so that two PRs
 merging close together never edit the same lines of a shared `CHANGELOG`.
 Fragments are grouped into Keep-a-Changelog headings by their filename prefix
-when a changelog is rolled up, and `npm test` fails on a malformed fragment
+when a changelog is rolled up — `npm run rollup-changelog`
+(`scripts/rollup-changelog.ts`) assembles them into a dated section of the
+root `CHANGELOG.md` and deletes the fragments it consumed; see
+`runbooks/changelog-rollup.md` — and `npm test` fails on a malformed fragment
 (`scripts/changelog-fragments.test.ts`) so it is caught on the PR instead.
+The same test fails once more than 25 unconsumed fragments accumulate, so
+the record users see cannot fall indefinitely behind the changes that ship.
 
 ## Format
 

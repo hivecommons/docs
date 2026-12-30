@@ -395,6 +395,10 @@ const NAV_STRUCTURE_HIVE: Array<{ title: string; items: NavItem[] }> = [
       { 'Simple workflow': 'simple-workflow.md' },
       { 'Which policy rules the runtime enforces': 'policy-enforcement.md' },
       { 'When the hive asks a person': 'one-decision-rule.md' },
+      { 'Flow chart format': 'flow-chart-format.md' },
+      { 'dashboard-shape-admission': 'knowledge/dashboard-shape-admission.md' },
+      { 'docs-one-sentence-per-line': 'knowledge/docs-one-sentence-per-line.md' },
+      { 'wire-contract-ratchet': 'knowledge/wire-contract-ratchet.md' },
     ]
   }
 ]

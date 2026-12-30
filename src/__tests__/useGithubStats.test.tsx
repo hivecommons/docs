@@ -49,12 +49,12 @@ describe("useGithubStats (initial / SSR fallback)", () => {
     vi.restoreAllMocks();
   });
 
-  it("exposes the documented default stars/forks/watchers fallback on first render", () => {
+  it("exposes the placeholder (no invented numbers) on first render", () => {
     const html = renderToStaticMarkup(createElement(Probe));
-    expect(html).toContain('data-stars="30"');
-    expect(html).toContain('data-forks="25"');
-    expect(html).toContain('data-watchers="1"');
-    expect(html).toContain("30|25|1");
+    expect(html).toContain('data-stars="–"');
+    expect(html).toContain('data-forks="–"');
+    expect(html).toContain('data-watchers="–"');
+    expect(html).toContain("–|–|–");
   });
 
   it("does not invoke fetch during the SSR pass (useEffect deferred to client)", () => {
@@ -66,16 +66,13 @@ describe("useGithubStats (initial / SSR fallback)", () => {
     // Assert the type contract by rendering and re-parsing the attribute
     // values, which must be non-empty strings on first paint.
     const html = renderToStaticMarkup(createElement(Probe));
-    const match = html.match(/(\d+)\|(\d+)\|(\d+)/);
+    const match = html.match(/>([^|<]+)\|([^|<]+)\|([^|<]+)</);
     expect(match).not.toBeNull();
     const [, stars, forks, watchers] = match!;
-    expect(typeof stars).toBe("string");
-    expect(typeof forks).toBe("string");
-    expect(typeof watchers).toBe("string");
-    // And the defaults are non-zero — a "0 stars" fallback would look
-    // like a broken repo in the header.
-    expect(Number(stars)).toBeGreaterThan(0);
-    expect(Number(forks)).toBeGreaterThan(0);
-    expect(Number(watchers)).toBeGreaterThan(0);
+    for (const v of [stars, forks, watchers]) {
+      expect(typeof v).toBe("string");
+      // A neutral placeholder, never a number that could pass for live data.
+      expect(Number.isNaN(Number(v))).toBe(true);
+    }
   });
 });

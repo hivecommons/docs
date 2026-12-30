@@ -27,8 +27,8 @@ Official documentation site for [Hive Commons](https://hivecommons.dev), served 
 Hive, hotshot, pluk, rationguard, promptargs, dibs, Crux, Spektacular, Buzzsaw, and Quorum docs are
 **single-sourced from their repositories** and pulled at build time:
 
-- `scripts/sync-hive-docs.ts` pulls Hive docs from `hivecommons/hive` (`src/docs/`, branch `v6`;
-  override with `HIVE_DOCS_OWNER` / `HIVE_DOCS_REPO` / `HIVE_DOCS_REF`). The pages it pulls are listed in
+- `scripts/sync-hive-docs.ts` pulls Hive docs from `hivecommons/hive` (`src/docs/`, the branch named as
+  latest in `src/config/versions.ts`; override with `HIVE_DOCS_OWNER` / `HIVE_DOCS_REPO` / `HIVE_DOCS_REF`). The pages it pulls are listed in
   `scripts/sync-hive-docs.files.json`. After syncing it reports file-list drift: upstream pages next to synced
   subdirectory pages, or linked from synced pages, that are not listed (so their links fall back to GitHub URLs).
   The report is printed and added to `$GITHUB_STEP_SUMMARY` and never fails the build; with `SYNC_HIVE_DOCS_HEAL=1`
@@ -72,6 +72,12 @@ network: when a fetch fails on the build worker, the deploy succeeds and serves 
 committed copies. Use the flag yourself for offline local work. Only the
 meeting-recordings refresh always falls back to its committed data.
 
+Every sync fetch is bounded by a deadline, so a remote that stalls mid-fetch
+fails the step quickly instead of hanging the build until the job timeout:
+30s by default. Set `DOCS_SYNC_FETCH_TIMEOUT_MS` to change it — a positive
+integer of milliseconds, for example `DOCS_SYNC_FETCH_TIMEOUT_MS=60000`;
+any other value is rejected with a warning and the 30s default is kept.
+
 ## Development
 
 Requires Node.js 22.19 or newer (`.nvmrc` pins 22, matching CI).
@@ -86,6 +92,51 @@ Pushes to `main` are deployed to production by
 `.github/workflows/deploy-production.yml`, not by Netlify's own Git builds.
 Navigation is defined in `src/app/docs/page-map.ts`; project registry in
 `src/config/versions.ts`.
+
+One page feature is a Netlify build-time toggle: the Kapa.ai "Ask AI" widget
+stays off unless `NEXT_PUBLIC_KAPA_WEBSITE_ID` (the public integration ID,
+not a secret) is set in the site environment — a redeploy is required for a
+change to apply, and the Content-Security-Policy gains the Kapa hosts only
+while it is set. [`runbooks/kapa-widget.md`](runbooks/kapa-widget.md) covers
+enabling, disabling and verifying it.
+
+### Build-time environment variables
+
+The variables below change site behaviour on their own. Nothing in this
+repository sets them — apart from `NEXT_PUBLIC_BRANCH`, which the
+`netlify.toml` build command derives from Netlify's `BRANCH` — so the
+realistic knob is a Netlify site environment variable, or your shell for a
+local build. They are read when the site is built (and, for the server
+side, when the deployed functions start), so a changed value takes effect
+only on the next build or deploy — setting one on a running instance does
+nothing.
+
+- `NEXT_PUBLIC_BRANCH` — git branch baked into the bundle at build time;
+  defaults to `main` (`CURRENT_BRANCH` in `src/lib/url.ts`). The
+  `netlify.toml` build command sets it from Netlify's `BRANCH` on every
+  production and branch-deploy build.
+- `NEXT_PUBLIC_BASE_URL` — overrides the base URL behind every absolute URL
+  the site generates (`getBaseUrl()`/`getLocalizedUrl()` in
+  `src/lib/url.ts`): each `docs.hivecommons.dev` link is rewritten to it.
+  Unset, links use the request's own host on localhost and Netlify previews,
+  and `https://docs.hivecommons.dev` everywhere else. A wrong value silently
+  points every generated link off-site, so unset it rather than guess.
+- `HIVE_DOCS_PATH` — local directory whose subdirectories are added as extra
+  `/docs/hive/*` routes during static generation (`generateStaticParams` in
+  `src/app/docs/[...slug]/page.tsx`; files directly inside it are skipped).
+  Unset, no extra routes are generated and Hive pages are served from the
+  synced `docs/content/` tree. It is a local-development and test-fixture
+  knob; a production build never needs it.
+
+`NEXT_PUBLIC_HUB_ORIGIN`, which points the skins storefront at a different
+hub origin, is documented in [`runbooks/skins-storefront.md`](runbooks/skins-storefront.md).
+The content-sync variables (`HIVE_DOCS_OWNER`, `SIBLING_DOCS_OWNER`, the
+`*_DOCS_REF` overrides, `DOCS_SYNC_OPTIONAL`, …) are listed under
+["How content is sourced"](#how-content-is-sourced).
+`src/__tests__/readme-env-vars.consistency.test.ts` fails a PR that reads a
+new `process.env.*` variable under `src/` without accounting for it in that
+test — by naming it here or where it is operated — so a variable cannot be
+added undocumented.
 
 ## Observability
 

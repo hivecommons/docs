@@ -172,6 +172,9 @@ function RecordingCard({
             onClick={onPlay}
             aria-label={`Play ${title}`}
           >
+            {/* Remote recording thumbnails: host and size are set by the
+                recording feed, so next/image remote patterns do not apply. */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={recording.thumbnail} alt="" loading="lazy" />
             <span className="hc-meeting-play" aria-hidden="true">
               ▶

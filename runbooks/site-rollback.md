@@ -26,22 +26,28 @@ be re-published.
    `DOCS_SYNC_OPTIONAL=1 so using committed content`, which names the sync
    script that failed. A **Deploy production** run also raises a
    `Docs sync fell back` warning annotation on its summary page — but only
-   when a sync step fails outright (exits non-zero). Some syncs catch their
-   own failure and exit 0 (`sync-skin-schema.ts`, `sync-builtin-skins.ts`,
-   `sync-widget-sources.ts`, `sync-skin-goldens.ts`, `sync-sibling-docs.ts`);
-   those fall back internally and show up only in the **Build with Netlify**
-   log, so a run with no annotation is not proof the content is fresh. The
-   exception is a sibling page that could not be fetched, which raises a
-   `Sibling docs page not refreshed` annotation. CI's
+   when a sync step fails outright (exits non-zero). `sync-widget-sources.ts`
+   and `sync-skin-goldens.ts` do exit non-zero on HTTP errors — a widget
+   missing at the pinned ref (404) or any other non-2xx response — so on
+   Netlify they do raise the annotation; their internal fallback keeps the
+   committed copy only for a thrown network error (unreachable egress), and
+   only when that copy exists. `sync-skin-schema.ts` and
+   `sync-builtin-skins.ts` catch their own failure and exit 0 whenever the
+   committed copy exists, and `sync-sibling-docs.ts` does so for optional
+   pages; those fall back internally and show up only in the **Build with
+   Netlify** log, so a run with no annotation is not proof the content is
+   fresh. The exception is a sibling page that could not be fetched, which
+   raises a `Sibling docs page not refreshed` annotation. CI's
    build (`.github/workflows/build.yml`) does not set the flag, so there a
    failed sync fails the build. Only the
    meeting-recordings refresh always falls back to committed data.
 4. Search the function logs for `search index skipped unreadable pages`
    (route `search`). Its `count` is how many distinct nav source files could
-   not be read when the search index was built; those pages render as not
-   found and are missing from `/api/search`, which still answers 200. A nav
-   entry whose file was renamed or not synced is the usual cause; fix it in
-   the source repo (section 4).
+   not be read when the search index was built, and its `files` lists those
+   pages (up to 10, as `project/path`); those pages render as not found and
+   are missing from `/api/search`, which still answers 200. A nav entry
+   whose file was renamed or not synced is the usual cause; fix it in the
+   source repo (section 4).
 5. Search the function logs for `docs page MDX compilation failed` (route
    `docs`). Its `file` names the content file whose MDX did not compile; the
    page still answers 200 with its raw source, so this line is the only sign

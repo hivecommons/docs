@@ -4,6 +4,8 @@
 
 The queue builds a temporary branch (`buzzsaw/queue/N`) for each batch and waits for CI to report on that commit. Two things must hold for every CI system: CI starts on the temp commit, and CI reports a result on that same commit.
 
+The `buzzsaw/queue` prefix in every recipe below is the queue's `-ref-prefix` default. A run started with a different `-ref-prefix` (for example to run two queues against one repository) needs its CI configuration moved to the new prefix, or no CI starts on the temp branches (see [design-merge-queue.md](https://github.com/hivecommons/buzzsaw/blob/main/docs/design-merge-queue.md#running-it)).
+
 ## Starting CI
 
 Pick one with `buzzsaw queue run -trigger KIND`.
@@ -16,7 +18,7 @@ Pick one with `buzzsaw queue run -trigger KIND`.
 | `tekton` | POST to a Tekton Triggers EventListener | `-trigger-url`, `-trigger-secret-env`, `-trigger-token-env` |
 | `webhook` | signed JSON POST for Jenkins or any custom system | `-trigger-url`, `-trigger-secret-env` |
 
-With GitHub App auth (`-app-id`, `-app-key-file`), `github-actions` also needs `-trigger-token-env` naming an environment variable that holds a separate token with Actions write. The App token is not used for the dispatch, and the queue requests no Actions permission for it. Without that flag the dispatch uses the forge token variable (`GITHUB_TOKEN`, or the one named by `-token-env`), and goes out unauthenticated if that is unset.
+With GitHub App auth (`-app-id`, `-app-key-file`), `github-actions` also needs `-trigger-token-env` naming an environment variable that holds a separate token with Actions write. The App token is not used for the dispatch, and the queue requests no Actions permission for it. Without that flag the dispatch uses the forge token variable (`GITHUB_TOKEN`, then `GH_TOKEN`, then `gh auth token`, or only the variable named by `-token-env`), and goes out unauthenticated if none resolves.
 
 Every HTTP trigger delivers the same fields: `ref`, `sha`, `base` and `prs` (an empty list is `[]`). Credentials are never written into error messages: the GitHub Actions and Tekton triggers quote a bounded prefix (300 bytes) of a non-2xx response body, so the host's reason reaches the tick's error log, with each credential the adapter sent redacted first; the GitLab trigger drops the body entirely, because its host can quote the private token in prose.
 

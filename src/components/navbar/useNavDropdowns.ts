@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef } from "react";
 import { DROPDOWN_HIDE_DELAY_MS } from "./useHoverDropdown";
 
 export interface DropdownState {

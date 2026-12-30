@@ -106,6 +106,9 @@ export default function ErrorFallbackUI({ reset }: { reset: () => void }) {
     <main style={styles.page}>
       <ThemeVars />
       <section style={styles.card} aria-labelledby="runtime-error-title">
+        {/* Error-boundary fallback: plain <img> so rendering the error page
+            cannot fail inside next/image while the app is already broken. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src="/hive-commons-logo.png"
           width="48"

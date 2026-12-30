@@ -274,6 +274,28 @@ describe("sync-sibling-docs main()", () => {
     expect(out).not.toContain("::warning");
   });
 
+  it("annotates Spek style replacements that no longer match upstream", async () => {
+    process.env.GITHUB_ACTIONS = "true";
+    const responses = allReadmes();
+    // Upstream reworded everything except one passage: the readme's pairs
+    // rot silently unless the sync reports them (hivecommons/docs#1017).
+    responses["hivecommons/spektacular/main/README.md"] =
+      "# Spektacular\n\nSpektacular always runs against a project.\n";
+    stubFetch(responses);
+    const { out } = await runSync();
+
+    const prefix =
+      "::warning title=Spek style replacement no longer matches upstream::";
+    expect(out).toContain(
+      `${prefix}sync-sibling-docs: spektacular/readme.md: style replacement no longer matches upstream: "git repository that Spektacular clones"`
+    );
+    // The pair that still matches is applied to the synced page, not reported.
+    expect(
+      fs.readFileSync(outPath("spektacular", "readme.md"), "utf8")
+    ).toContain("Spek always runs against a project.");
+    expect(out).not.toContain('"Spektacular always runs against a project"');
+  });
+
   it("removes a previously synced optional page once its upstream source 404s", async () => {
     const stale = outPath("hotshot", "linux.md");
     fs.mkdirSync(path.dirname(stale), { recursive: true });
@@ -572,12 +594,12 @@ describe("sync-sibling-docs main()", () => {
 
 describe("introduceSpekStyle", () => {
   it("leaves non-spektacular projects untouched", () => {
-    const src = "Spektacular turns it into a plan.";
+    const src = "Spektacular always runs against a project.";
     expect(introduceSpekStyle("pluk", "readme.md", src)).toBe(src);
   });
 
   it("leaves spektacular targets with no replacement table untouched", () => {
-    const src = "Spektacular turns it into a plan.";
+    const src = "Spektacular always runs against a project.";
     expect(introduceSpekStyle("spektacular", "knowledge-base.md", src)).toBe(
       src
     );
@@ -585,16 +607,16 @@ describe("introduceSpekStyle", () => {
 
   it("rewrites prose on the spektacular readme while keeping command names", () => {
     const src = [
-      "Spektacular turns it into a plan.",
+      "Spektacular always runs against a project.",
       "the central `spec`, `plan`, and `changelog` stores",
-      "Spec names are normalised. Spec names are normalised.",
+      "Spektacular's files go inside. Spektacular's files go inside.",
     ].join("\n");
     const out = introduceSpekStyle("spektacular", "readme.md", src);
-    expect(out).toContain("Spek turns it into a plan.");
+    expect(out).toContain("Spek always runs against a project.");
     expect(out).toContain("the central `spec`, `plan`, and `changelog` stores");
     // replaceAll: every occurrence is rewritten, not just the first.
     expect(out).toBe(
-      "Spek turns it into a plan.\nthe central `spec`, `plan`, and `changelog` stores\nSpek names are normalised. Spek names are normalised."
+      "Spek always runs against a project.\nthe central `spec`, `plan`, and `changelog` stores\nSpek's files go inside. Spek's files go inside."
     );
   });
 
@@ -602,8 +624,43 @@ describe("introduceSpekStyle", () => {
     const out = introduceSpekStyle(
       "spektacular",
       "getting-started.md",
-      "In this tutorial you will see how Spektacular's agent works."
+      "review the final specification before the agent starts."
     );
-    expect(out).toBe("In this tutorial you will see how Spek's agent works.");
+    expect(out).toBe("review the final spek before the agent starts.");
+  });
+
+  it("warns when a replacement no longer matches the upstream prose", () => {
+    introduceSpekStyle(
+      "spektacular",
+      "readme.md",
+      "Spektacular always runs against a project."
+    );
+    // A reworded upstream passage leaves its pair as a silent no-op: report
+    // the rotted `from` so the table can be repaired.
+    expect(warnSpy).toHaveBeenCalledWith(
+      'sync-sibling-docs: spektacular/readme.md: style replacement no longer matches upstream: "git repository that Spektacular clones"'
+    );
+    // Identity "pin" entries (from === to) rot the same way: their passage is
+    // gone, so the intentional keep needs reviewing against the new prose.
+    expect(warnSpy).toHaveBeenCalledWith(
+      'sync-sibling-docs: spektacular/readme.md: style replacement no longer matches upstream: "written by Spektacular"'
+    );
+    // The pair that still matches is applied, not reported.
+    const warned = joinCalls(warnSpy);
+    expect(warned).not.toContain('"Spektacular always runs against a project"');
+  });
+
+  it("does not warn for non-spektacular projects or table-less targets", () => {
+    introduceSpekStyle(
+      "pluk",
+      "readme.md",
+      "Spektacular always runs against a project."
+    );
+    introduceSpekStyle(
+      "spektacular",
+      "knowledge-base.md",
+      "Spektacular always runs against a project."
+    );
+    expect(warnSpy).not.toHaveBeenCalled();
   });
 });

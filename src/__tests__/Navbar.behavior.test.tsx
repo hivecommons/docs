@@ -237,13 +237,13 @@ describe("Navbar GitHub stats", () => {
       })
     );
     render(<Navbar />);
-    // Defaults render immediately and are never replaced.
-    expect(screen.getAllByText("30").length).toBeGreaterThan(0);
-    expect(screen.getAllByText("25").length).toBeGreaterThan(0);
+    // Placeholders render immediately and are never replaced.
+    expect(screen.getAllByText("–").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("–").length).toBeGreaterThan(0);
     await act(async () => {
       await new Promise(r => setTimeout(r, 50));
     });
-    expect(screen.getAllByText("30").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("–").length).toBeGreaterThan(0);
   });
 
   it("does not let a click on the repo link propagate past the React root", async () => {

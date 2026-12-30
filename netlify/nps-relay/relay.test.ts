@@ -943,6 +943,30 @@ describe("POST /api/nps (submit)", () => {
       expect(evicted).toEqual([
         expect.objectContaining({ level: "error", route: "nps", count: 3 }),
       ]);
+      expect(evicted[0]).not.toHaveProperty("installIds");
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("names the install ids of the entries it evicted", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const lost = "11111111-1111-4111-8111-111111111111";
+      for (let i = 0; i < MAX_ENTRIES + 1; i++) {
+        const id = `${String(i).padStart(13, "0")}-00000000-0000-0000-0000-000000000000`;
+        store.data.set(`${ENTRY_PREFIX}${id}`, {
+          id,
+          install_id: i < 2 ? lost : "not a uuid",
+        });
+      }
+      expect((await handleRelayRequest(submit(GOOD), deps())).status).toBe(201);
+      const evicted = error.mock.calls
+        .map(([line]) => JSON.parse(String(line)))
+        .filter(record => record.message === EVICTED_LOG_MESSAGE);
+      expect(evicted).toHaveLength(1);
+      expect(evicted[0]).toMatchObject({ count: 2, installIds: [lost] });
     } finally {
       vi.restoreAllMocks();
     }
@@ -1311,6 +1335,58 @@ describe("request logging", () => {
       status: 404,
     });
     expect(JSON.stringify(rec)).not.toContain("secret-id");
+  });
+
+  function infoLines(warn: { mock: { calls: unknown[][] } }) {
+    return warn.mock.calls
+      .map(([line]) => JSON.parse(String(line)))
+      .filter(
+        (record: { message: string }) => record.message === "nps relay request"
+      );
+  }
+
+  it("logs the install id for authenticated submit and register requests", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      await registerOk();
+      expect((await handleRelayRequest(submit(GOOD), deps())).status).toBe(201);
+      const lines = infoLines(warn);
+      expect(lines.map(l => [l.route, l.status, l.installId])).toEqual([
+        ["nps-register", 201, hive.installId],
+        ["nps", 201, hive.installId],
+      ]);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("omits the install id when the signature does not verify", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      await registerOk();
+      const stranger = { ...newHive(), installId: hive.installId };
+      const res = await handleRelayRequest(
+        submit(GOOD, { signer: stranger }),
+        deps()
+      );
+      expect(res.status).toBe(401);
+      expect(infoLines(warn).at(-1)).not.toHaveProperty("installId");
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("does not log an install id on the hub routes", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      await handleRelayRequest(
+        new Request(ORIGIN + PENDING_PATH, { method: "GET" }),
+        deps()
+      );
+      expect(infoLines(warn)[0]).not.toHaveProperty("installId");
+    } finally {
+      warn.mockRestore();
+    }
   });
 });
 

@@ -15,10 +15,18 @@ export type LogFields = {
   status?: number;
   durationMs?: number;
   error?: string;
+  /** Short opaque per-request id that joins a request's log lines. */
+  requestId?: string;
   /** A bounded numeric count, for example how many records an operation dropped. */
   count?: number;
+  /** A pattern-validated, non-secret install UUID that correlates one hive across the relay and hub. */
+  installId?: string;
+  /** A small bounded list of validated install UUIDs. */
+  installIds?: string[];
   /** A content file that exists in this repository, never a raw request path. */
   file?: string;
+  /** A small bounded list of content files that exist in this repository. */
+  files?: string[];
 };
 
 function write(level: "info" | "error", message: string, fields: LogFields) {

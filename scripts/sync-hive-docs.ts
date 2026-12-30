@@ -12,6 +12,7 @@ import { hardenInstallCommands } from "./harden-install-commands";
 import { normalizeFences } from "./markdown-fences";
 import { scrubLegacyBranding } from "./scrub-legacy-branding";
 import filesData from "./sync-hive-docs.files.json";
+import { PROJECTS } from "../src/config/versions";
 
 // Post-migration the canonical hive repo is hivecommons/hive; until the code
 // transfer lands the docs stay in hivecommons/hive. Override with HIVE_DOCS_OWNER.
@@ -19,7 +20,11 @@ const owner = process.env.HIVE_DOCS_OWNER || "hivecommons";
 const repo = process.env.HIVE_DOCS_REPO || "hive";
 // Default tracks the Hive branch that feeds the `stable` release channel (hivecommons/hive#7814, #7721 Phase 3;
 // moved v5 -> v6 when v6 became the default branch and the stable-channel owner, hivecommons/hive#26042).
-const branch = process.env.HIVE_DOCS_REF || "v6";
+// Single-sourced from the site's version table so the branch the site *says*
+// (version selector, breadcrumbs, shared.json) and the branch it *syncs*
+// cannot drift apart (hivecommons/docs#1067); HIVE_DOCS_REF still overrides.
+const branch =
+  process.env.HIVE_DOCS_REF || PROJECTS.hive.versions.latest.branch;
 const docsRoot = path.join(process.cwd(), "docs", "content", "hive");
 
 /** The Hive ref a listed page syncs from: its own `ref`, else the default. */

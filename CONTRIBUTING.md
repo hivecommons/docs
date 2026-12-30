@@ -32,7 +32,7 @@ npm test              # Vitest unit tests
 npx vitest run --coverage   # what CI runs: tests plus the coverage gate
 npm run test:mutation -- --mutate src/lib/foo.ts   # advisory Stryker mutation score of the files you changed; what the Mutation workflow runs
 npm run check-links   # internal docs links
-npm run lint          # ESLint for src/, scripts/ and netlify/
+npm run lint          # ESLint for src/, scripts/ and netlify/; fails on any warning (--max-warnings 0)
 npm run format        # Prettier; CI runs format:check, so run this before pushing
 npm run format:check  # what CI runs: Prettier in check-only mode
 npm run fuzz          # MDX sanitizer fuzz harness with a pinned seed; the TypeScript & Lint Check workflow runs it
@@ -63,6 +63,14 @@ blocks and code spans). Wrap any other token in backticks in the source
 repository to escape it; do not edit `docs/content/` directly.
 
 The Internal Links CI gate re-syncs Hive docs with `npm run sync-hive-docs` and sibling-project docs with `npm run sync-sibling-docs` before running `npm run check-links`, so a local `check-links` alone validates only the committed snapshot. To reproduce the gate exactly, run the sync scripts first (both require network access and fail without it; to check the committed snapshot offline, skip them and run `npm run check-links` alone).
+
+The ESLint gate blocks on warnings, not just errors: `npm run lint` passes
+`--max-warnings 0`, so a warn-severity rule (`@typescript-eslint/no-explicit-any`,
+`@next/next/no-img-element`, the jsx-a11y rules, …) fails the PR exactly like an
+error (#1050). `@typescript-eslint/no-explicit-any` is off for `src/__tests__/**`
+only — test doubles may use `any` — and the handful of intentional `<img>` uses
+and hover-only dropdown wrappers carry inline disables with the reason in the
+comment. Prefer fixing a warning over disabling it.
 
 The Vitest workflow runs `npx vitest run --coverage`, which fails if coverage
 falls below the thresholds in `vitest.config.ts` (lines, functions, branches,
@@ -98,7 +106,11 @@ Then open the local URL printed by Next.js, usually
 
 User-visible changes also need a changelog fragment under `changelog.d/`
 (`<category>-<slug>.md`, body a `- ` bullet list — see
-`changelog.d/README.md`); `npm test` rejects malformed fragments.
+`changelog.d/README.md`); `npm test` rejects malformed fragments. Fragments
+are published by rolling them up: `npm run rollup-changelog` assembles them
+into a dated Keep-a-Changelog section of the root `CHANGELOG.md` and deletes
+the consumed fragments (`runbooks/changelog-rollup.md`); `npm test` also
+fails once more than 25 unconsumed fragments accumulate.
 
 `npm run build` fails if a doc-sync step in `prebuild` fails. When working
 offline, set `DOCS_SYNC_OPTIONAL=1` (for example
@@ -106,7 +118,9 @@ offline, set `DOCS_SYNC_OPTIONAL=1` (for example
 CI's build uses the strict behavior; Netlify sets `DOCS_SYNC_OPTIONAL=1` in
 `netlify.toml`, so production deploys keep the committed content when a fetch fails.
 Sync fetches time out after 30s by default; set `DOCS_SYNC_FETCH_TIMEOUT_MS`
-(milliseconds) to change that.
+to change that — a positive integer of milliseconds, for example
+`DOCS_SYNC_FETCH_TIMEOUT_MS=60000`. Any other value is rejected with a
+warning and the 30s default is kept.
 
 ## Code review requirements
 
@@ -114,7 +128,7 @@ A PR merges once it passes the CI gates defined in `.github/workflows/` — Buil
 Internal Links, Markdown Lint, TypeScript & Lint Check, and Vitest — and every
 commit is DCO-signed (`git commit -s`).
 
-Three more checks run on every PR to `main`:
+Four more checks run on every PR to `main`:
 
 - **npm audit** runs the two audit gates listed above, on production and
   development dependencies. If it fails, update the affected package. If no
@@ -125,6 +139,9 @@ Three more checks run on every PR to `main`:
   it in "Before you open a PR" in the same PR.
 - **FOSSA license scan** checks dependency licenses. It is skipped when the
   `FOSSA_API_KEY` secret is not available, for example on PRs from forks.
+- **AI credit check** (`ai-credit / No AI credit lines in commits`) fails when a
+  commit message credits an AI tool, for example in a co-author line. Its log
+  names the commit and prints the commands that remove the line.
 
 Build also checks that a Bot-authored PR's head branch is skipped by
 `netlify.toml`'s `[context.deploy-preview].ignore` rule. If a new bot lane fails

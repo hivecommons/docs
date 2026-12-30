@@ -98,7 +98,8 @@ straight to GitHub, past the hub's broker and egress proxy, so the container
 entrypoint installs `bin/lib/contributor-commit-msg.sh` as the `commit-msg`
 hook of every repository it clones from launch on (through
 `init.templateDir`, so a repository's own hooks keep working). The hook
-removes a `Co-authored-by:` naming a coding tool and every `Signed-off-by:`
+removes a `Co-authored-by:`, `Assisted-by:` or `Generated-by:` naming a coding
+tool, a line that is only a footer crediting one, and every `Signed-off-by:`
 except the committer's own, and refuses a commit made as a coding tool or one
 whose only sign-off is somebody else's. It is skipped by `git commit
 --no-verify`, by a clone that existed before the container started, by a
@@ -144,19 +145,22 @@ so base-branch history a merge brought in and somebody else's cherry-picked
 commit do not refuse the push: the worker cannot amend a commit that already
 landed.
 
-**Agent co-authors are welcome by default.** CONTRIBUTING.md says an
-`Assisted-by:` or `Co-authored-by:` agent trailer is welcome and is never read
-as a sign-off, so the hooks and the lent push leave a `Co-authored-by:` or
-`Assisted-by:` naming a tool, and a "Generated with" footer, untouched.
-`HIVE_AGENT_STRIP_AI_COAUTHORS=true` (also `1`, `on`, `yes`; off by default)
-in the worker's environment makes them treat those lines like the sign-off:
-removed at commit time, refused at push and lent push. With it on, a local
-worker also starts Claude Code with its attribution keys off (`--settings`),
-and the container seeds `includeCoAuthoredBy: false` into the Copilot CLI's
-`settings.json` when the key is absent. It is an environment variable and not
-a `hive.yaml` key because every step it governs runs in the worker's own
-process, on a contributor's machine or container, where the hub's
-configuration is not read. It does not change the hub's own filters below
+**Agent co-authors are removed by default**
+([#28004](https://github.com/hivecommons/hive/issues/28004)). The hooks and the
+lent push treat a `Co-authored-by:`, `Assisted-by:` or `Generated-by:`
+naming a tool, and a line that is only a footer crediting one ("Generated
+with", "Made with" and the like), like the sign-off: removed at commit time,
+refused at push and lent push. The name is read as a whole, however the tool
+spells it; `testdata/ai-credit-lines.txt` is the table of spellings. A local
+worker also starts Claude Code with its attribution
+keys off (`--settings`), and the container seeds `includeCoAuthoredBy: false`
+into the Copilot CLI's `settings.json` when the key is absent. A human's
+`Co-authored-by:` is never touched. `HIVE_AGENT_STRIP_AI_COAUTHORS=false` (also
+`0`, `off`, `no`) in the worker's environment leaves the tool lines alone, for a
+hive whose repositories accept them. It is an environment variable and not a
+`hive.yaml` key because every step it governs runs in the worker's own process,
+on a contributor's machine or container, where the hub's configuration is not
+read. It does not change the hub's own filters below
 (`HIVE_AGENT_AI_ATTRIBUTION_FILTER`, [#20620](https://github.com/hivecommons/hive/issues/20620))
 or the contributor container's `commit-msg` hook above, which keep removing
 tool co-authors from hive lanes' and container commits as before.
@@ -217,19 +221,27 @@ Coding CLIs credit themselves by default: Claude Code adds
 - **Pull request check.** "Sign-off survives the squash"
   (`src/scripts/check-squash-signoff-attribution.sh`) fails a commit that
   carries a `Signed-off-by:` naming an AI tool or a model beside a real one
-  (`tool-signoff`); before, the real sign-off was enough for it to pass. Agent
-  co-authors are not judged. `AI_TRAILER_CHECK_MODE=warn` or `fail` makes the
-  check report them too, for a repository that runs its workers with
-  `HIVE_AGENT_STRIP_AI_COAUTHORS` on.
+  (`tool-signoff`); before, the real sign-off was enough for it to pass. This
+  repository also sets `AI_TRAILER_CHECK_MODE=fail`, so the check fails an AI
+  tool's co-author line too. Unset, agent co-authors are not judged.
 
-Two kinds of line always match: a `Co-authored-by:` whose name or address
-identifies an AI tool (a tool's own address such as `noreply@anthropic.com`,
-a GitHub noreply address of an AI account such as `Copilot`, or a name such as
-`Claude Opus 5.5`), and a line that is only a `Generated with <AI tool>`
-footer. A third kind is a `Signed-off-by:` naming an AI tool, never on a
-person's commit: the push broker removes it from a commit a hive lane wrote
-itself and the egress proxy refuses it there, the worker git hooks remove it
-from a commit the committer authored, and a squash message hive builds drops
+Two kinds of line always match. The first is a `Co-authored-by:`,
+`Assisted-by:` or `Generated-by:` whose name or address identifies an AI tool: a
+tool's own address such as `noreply@anthropic.com`, a GitHub noreply address of
+an AI account such as `Copilot`, or a name such as `Claude Opus 5.5`. The second
+is a line that is only a footer crediting a tool, such as "Generated with Claude
+Code", "Made with Cursor" or "This commit was generated by Claude Code". The
+name is read as a whole, in any case and with or without an address: every word
+must be a tool's name, a word tools put beside it or a version, so `Claude`,
+`Copilot CLI` and `GPT-5 via Codex` match and `Claude Dupont` does not.
+`Co-authored-by: Claude <claude@example.com>` is a person.
+`testdata/ai-credit-lines.txt` is the table of spellings every copy is tested
+against.
+
+A third kind is a `Signed-off-by:` naming an AI tool, never on a person's
+commit: the push broker removes it from a commit a hive lane wrote itself and
+the egress proxy refuses it there, the worker git hooks remove it from a commit
+the committer authored, and a squash message hive builds drops
 it when the branch carries another sign-off
 ([#26730](https://github.com/hivecommons/hive/issues/26730)). A tool cannot
 certify the DCO, and the real sign-off stays. The address is optional in both

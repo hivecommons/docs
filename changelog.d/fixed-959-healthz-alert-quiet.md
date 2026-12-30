@@ -1,1 +1,0 @@
-- Note in the docs API alert runbook that a quiet `DocsApiHealthzFailing` alert is not proof of health, and how to check `/api/healthz` directly.

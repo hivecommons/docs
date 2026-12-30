@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
+import { PROJECTS } from "../../config/versions";
 
 const read = (...parts: string[]) =>
   fs.readFileSync(path.join(process.cwd(), ...parts), "utf8");
@@ -32,6 +33,44 @@ describe("runbooks/docs-mirror-refresh.md", () => {
     }
   });
 
+  it("names the same hive branch the sync script defaults to", () => {
+    // The workflow comment is what an operator reading the run after a
+    // failed run sees first; it must not point at a branch the sync no
+    // longer reads (v5 lingered after the v6 retarget, #1042). The sync
+    // default is single-sourced from versions.ts (hivecommons/docs#1067),
+    // so pin the comment to the branch that table presents as latest.
+    expect(workflow).toContain(
+      `hivecommons/hive@${PROJECTS.hive.versions.latest.branch}`
+    );
+  });
+
+  it("names every mirror the sibling sync covers", () => {
+    // The header comment is what an operator reading a failed run sees
+    // first, and #598 wrote it to name every mirror the refresh syncs —
+    // the enumeration is load-bearing. Buzzsaw and Quorum joined PROJECTS
+    // in #982 and both lists lagged behind (#1047), so pin them to the
+    // PROJECTS entries: the first list is the docs/content/ mirror set
+    // (hive plus the siblings), the second the sibling repos.
+    const siblings = [
+      ...siblingSync.matchAll(/^ {4}project: "([a-z0-9-]+)",$/gm),
+    ].map(m => m[1]);
+    expect(siblings.length).toBeGreaterThan(1);
+    const headerComment = workflow
+      .slice(0, workflow.indexOf("\non:"))
+      .split("\n")
+      .filter(line => line.startsWith("#"))
+      .map(line => line.replace(/^# ?/, ""))
+      .join(" ");
+    // Groups of bare project names; "(#496)" and other prose
+    // parentheses fail the bare-name filter.
+    const projectLists = [...headerComment.matchAll(/\(([^()]*)\)/g)]
+      .map(m => m[1].split(",").map(item => item.trim()))
+      .filter(items => items.every(item => /^[a-z0-9-]+$/.test(item)));
+    expect(projectLists).toHaveLength(2);
+    expect([...projectLists[0]].sort()).toEqual([...siblings, "hive"].sort());
+    expect([...projectLists[1]].sort()).toEqual([...siblings].sort());
+  });
+
   it("quotes the sync scripts' log lines", () => {
     for (const line of ["failed to fetch", "failed to list"]) {
       expect(runbook).toContain(`\`${line}\``);
@@ -45,10 +84,17 @@ describe("runbooks/docs-mirror-refresh.md", () => {
     }
   });
 
-  it("quotes the annotation title the sibling sync raises", () => {
-    const title = "Sibling docs page not refreshed";
-    expect(runbook).toContain(`\`${title}\``);
-    expect(siblingSync).toContain(`::warning title=${title}::`);
+  it("quotes the annotation titles the sibling sync raises", () => {
+    // The titles are passed to syncWarning(), which renders them into the
+    // `::warning` annotation below.
+    expect(siblingSync).toContain("::warning title=${title}::");
+    for (const title of [
+      "Sibling docs page not refreshed",
+      "Spek style replacement no longer matches upstream",
+    ]) {
+      expect(runbook).toContain(`\`${title}\``);
+      expect(siblingSync).toContain(`"${title}"`);
+    }
   });
 
   it("still describes what an unreadable page does", () => {
