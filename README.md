@@ -87,6 +87,44 @@ Pushes to `main` are deployed to production by
 Navigation is defined in `src/app/docs/page-map.ts`; project registry in
 `src/config/versions.ts`.
 
+### Build-time environment variables
+
+The variables below change site behaviour on their own. Nothing in this
+repository sets them — apart from `NEXT_PUBLIC_BRANCH`, which the
+`netlify.toml` build command derives from Netlify's `BRANCH` — so the
+realistic knob is a Netlify site environment variable, or your shell for a
+local build. They are read when the site is built (and, for the server
+side, when the deployed functions start), so a changed value takes effect
+only on the next build or deploy — setting one on a running instance does
+nothing.
+
+- `NEXT_PUBLIC_BRANCH` — git branch baked into the bundle at build time;
+  defaults to `main` (`CURRENT_BRANCH` in `src/lib/url.ts`). The
+  `netlify.toml` build command sets it from Netlify's `BRANCH` on every
+  production and branch-deploy build.
+- `NEXT_PUBLIC_BASE_URL` — overrides the base URL behind every absolute URL
+  the site generates (`getBaseUrl()`/`getLocalizedUrl()` in
+  `src/lib/url.ts`): each `docs.hivecommons.dev` link is rewritten to it.
+  Unset, links use the request's own host on localhost and Netlify previews,
+  and `https://docs.hivecommons.dev` everywhere else. A wrong value silently
+  points every generated link off-site, so unset it rather than guess.
+- `HIVE_DOCS_PATH` — local directory whose subdirectories are added as extra
+  `/docs/hive/*` routes during static generation (`generateStaticParams` in
+  `src/app/docs/[...slug]/page.tsx`; files directly inside it are skipped).
+  Unset, no extra routes are generated and Hive pages are served from the
+  synced `docs/content/` tree. It is a local-development and test-fixture
+  knob; a production build never needs it.
+
+`NEXT_PUBLIC_HUB_ORIGIN`, which points the skins storefront at a different
+hub origin, is documented in [`runbooks/skins-storefront.md`](runbooks/skins-storefront.md).
+The content-sync variables (`HIVE_DOCS_OWNER`, `SIBLING_DOCS_OWNER`, the
+`*_DOCS_REF` overrides, `DOCS_SYNC_OPTIONAL`, …) are listed under
+["How content is sourced"](#how-content-is-sourced).
+`src/__tests__/readme-env-vars.consistency.test.ts` fails a PR that reads a
+new `process.env.*` variable under `src/` without accounting for it in that
+test — by naming it here or where it is operated — so a variable cannot be
+added undocumented.
+
 ## Observability
 
 The site exposes per-instance API metrics via `/api/metrics` in Prometheus text format.
