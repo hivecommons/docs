@@ -186,10 +186,15 @@ describe("README content-sync variables vs scripts/ reads", () => {
     const reads = docsSyncReadsUnderScripts();
     expect(reads.size).toBeGreaterThan(0);
     for (const name of reads) {
+      // A knob counts as named whether the section quotes it standalone
+      // (`NAME`) or in assignment form (`NAME=1`), the way it quotes usage
+      // flags such as `DOCS_SYNC_OPTIONAL=1`.
+      const named =
+        section.includes(`\`${name}\``) || section.includes(`\`${name}=`);
       expect(
-        section,
+        named,
         `scripts/ reads \`${name}\` but the README "How content is sourced" section omits it — the "Build-time environment variables" subsection points there as the list of content-sync variables`
-      ).toContain(`\`${name}\``);
+      ).toBe(true);
     }
   });
 });
