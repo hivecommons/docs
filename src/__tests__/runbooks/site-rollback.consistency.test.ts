@@ -95,6 +95,58 @@ describe("runbooks/site-rollback.md matches the deploy", () => {
     expect(runSyncStep).toContain("::warning title=Docs sync fell back::");
   });
 
+  it("splits the syncs that catch their own failure from those that exit non-zero", () => {
+    // The triage step splits the prebuild syncs by exit code, because only
+    // a non-zero exit makes run-sync-step raise the `Docs sync fell back`
+    // annotation under DOCS_SYNC_OPTIONAL=1. The runbook once listed
+    // sync-widget-sources.ts and sync-skin-goldens.ts among the exit-0
+    // syncs; both exit 1 on HTTP errors, so on Netlify they DO raise the
+    // annotation (hivecommons/docs#1041). Pin each side of the split to
+    // the script behaviour it claims so the enumeration cannot drift again.
+    const runbookText = runbook.replace(/\s+/g, " ");
+    const widgetSources = read("scripts", "sync-widget-sources.ts");
+    const skinGoldens = read("scripts", "sync-skin-goldens.ts");
+    const skinSchema = read("scripts", "sync-skin-schema.ts");
+    const builtinSkins = read("scripts", "sync-builtin-skins.ts");
+    const siblingDocs = read("scripts", "sync-sibling-docs.ts");
+
+    // Exit-1 side: a widget missing at the pinned ref (404) is an error,
+    // never a warning, by design; any other non-2xx fetch throws; both
+    // scripts end in main().catch(... process.exit(1)).
+    expect(widgetSources).toContain("an error, never a warning");
+    expect(widgetSources).toContain("(404)");
+    expect(widgetSources).toMatch(/process\.exit\(1\)/);
+    expect(skinGoldens).toContain("failed to fetch");
+    expect(skinGoldens).toMatch(/process\.exit\(1\)/);
+    // Their internal fallback covers only a thrown network error while a
+    // committed copy exists — an HTTP error status never falls back.
+    expect(widgetSources).toContain("keeping the committed copy");
+    expect(skinGoldens).toContain("keeping the committed copy");
+
+    // Exit-0 side: these catch their own failure whenever the committed
+    // copy exists, so run-sync-step never sees a non-zero exit from them.
+    expect(skinSchema).toContain("keeping the committed schema");
+    expect(builtinSkins).toContain("keeping the committed manifest");
+    // sync-sibling-docs exits 0 only for optional pages; a required page
+    // that cannot be fetched throws.
+    expect(siblingDocs).toMatch(/if \(f\.required\) throw/);
+
+    // The runbook must keep naming all five with that split, and must not
+    // put widget sources or skin goldens back in an exit-0 enumeration.
+    expect(runbookText).toContain(
+      "`sync-widget-sources.ts` and `sync-skin-goldens.ts` do exit non-zero on HTTP errors"
+    );
+    expect(runbookText).toContain(
+      "`sync-skin-schema.ts` and `sync-builtin-skins.ts` catch their own failure and exit 0"
+    );
+    expect(runbookText).toContain(
+      "`sync-sibling-docs.ts` does so for optional pages"
+    );
+    expect(runbookText).not.toContain(
+      "`sync-skin-schema.ts`, `sync-builtin-skins.ts`,"
+    );
+  });
+
   it("runs every prebuild sync step through run-sync-step.ts", () => {
     // "Every sync step in `prebuild` runs through
     // `scripts/run-sync-step.ts`." The config generator at the end is not a

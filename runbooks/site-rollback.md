@@ -26,13 +26,18 @@ be re-published.
    `DOCS_SYNC_OPTIONAL=1 so using committed content`, which names the sync
    script that failed. A **Deploy production** run also raises a
    `Docs sync fell back` warning annotation on its summary page — but only
-   when a sync step fails outright (exits non-zero). Some syncs catch their
-   own failure and exit 0 (`sync-skin-schema.ts`, `sync-builtin-skins.ts`,
-   `sync-widget-sources.ts`, `sync-skin-goldens.ts`, `sync-sibling-docs.ts`);
-   those fall back internally and show up only in the **Build with Netlify**
-   log, so a run with no annotation is not proof the content is fresh. The
-   exception is a sibling page that could not be fetched, which raises a
-   `Sibling docs page not refreshed` annotation. CI's
+   when a sync step fails outright (exits non-zero). `sync-widget-sources.ts`
+   and `sync-skin-goldens.ts` do exit non-zero on HTTP errors — a widget
+   missing at the pinned ref (404) or any other non-2xx response — so on
+   Netlify they do raise the annotation; their internal fallback keeps the
+   committed copy only for a thrown network error (unreachable egress), and
+   only when that copy exists. `sync-skin-schema.ts` and
+   `sync-builtin-skins.ts` catch their own failure and exit 0 whenever the
+   committed copy exists, and `sync-sibling-docs.ts` does so for optional
+   pages; those fall back internally and show up only in the **Build with
+   Netlify** log, so a run with no annotation is not proof the content is
+   fresh. The exception is a sibling page that could not be fetched, which
+   raises a `Sibling docs page not refreshed` annotation. CI's
    build (`.github/workflows/build.yml`) does not set the flag, so there a
    failed sync fails the build. Only the
    meeting-recordings refresh always falls back to committed data.
