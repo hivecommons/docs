@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
+import { PROJECTS } from "../../config/versions";
 
 const read = (...parts: string[]) =>
   fs.readFileSync(path.join(process.cwd(), ...parts), "utf8");
@@ -35,12 +36,12 @@ describe("runbooks/docs-mirror-refresh.md", () => {
   it("names the same hive branch the sync script defaults to", () => {
     // The workflow comment is what an operator reading the run after a
     // failed run sees first; it must not point at a branch the sync no
-    // longer reads (v5 lingered after the v6 retarget, #1042).
-    const match = hiveSync.match(
-      /const branch = process\.env\.HIVE_DOCS_REF \|\| "([^"]+)"/
+    // longer reads (v5 lingered after the v6 retarget, #1042). The sync
+    // default is single-sourced from versions.ts (hivecommons/docs#1067),
+    // so pin the comment to the branch that table presents as latest.
+    expect(workflow).toContain(
+      `hivecommons/hive@${PROJECTS.hive.versions.latest.branch}`
     );
-    expect(match).not.toBeNull();
-    expect(workflow).toContain(`hivecommons/hive@${match![1]}`);
   });
 
   it("names every mirror the sibling sync covers", () => {

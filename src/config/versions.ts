@@ -9,8 +9,9 @@
 //   branch named by HIVE_DOCS_REF (see scripts/sync-hive-docs.ts), which tracks
 //   hive's current major release line (v6 since it became the default branch
 //   and the stable-channel owner, hivecommons/hive#26042). When hive moves to a
-//   new major line, update this label, currentVersion below, and the
-//   HIVE_DOCS_REF default together.
+//   new major line, update this label, `branch` and currentVersion below; the
+//   sync-hive-docs.ts default follows `latest.branch` from this table
+//   automatically (hivecommons/docs#1067).
 
 // Netlify site name for branch deploys
 export const NETLIFY_SITE_NAME = "hivecommons-docs";

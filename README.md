@@ -27,8 +27,8 @@ Official documentation site for [Hive Commons](https://hivecommons.dev), served 
 Hive, hotshot, pluk, rationguard, promptargs, dibs, Crux, Spektacular, Buzzsaw, and Quorum docs are
 **single-sourced from their repositories** and pulled at build time:
 
-- `scripts/sync-hive-docs.ts` pulls Hive docs from `hivecommons/hive` (`src/docs/`, branch `v6`;
-  override with `HIVE_DOCS_OWNER` / `HIVE_DOCS_REPO` / `HIVE_DOCS_REF`). The pages it pulls are listed in
+- `scripts/sync-hive-docs.ts` pulls Hive docs from `hivecommons/hive` (`src/docs/`, the branch named as
+  latest in `src/config/versions.ts`; override with `HIVE_DOCS_OWNER` / `HIVE_DOCS_REPO` / `HIVE_DOCS_REF`). The pages it pulls are listed in
   `scripts/sync-hive-docs.files.json`. After syncing it reports file-list drift: upstream pages next to synced
   subdirectory pages, or linked from synced pages, that are not listed (so their links fall back to GitHub URLs).
   The report is printed and added to `$GITHUB_STEP_SUMMARY` and never fails the build; with `SYNC_HIVE_DOCS_HEAL=1`
