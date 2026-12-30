@@ -521,6 +521,7 @@ export function SubmitFlow() {
                   {previewImage ? (
                     <div className="flex flex-col gap-2">
                       <div className="relative aspect-video w-full max-w-md rounded border border-line bg-bg-3 overflow-hidden">
+                        {/* eslint-disable-next-line @next/next/no-img-element -- previewImage is a local object URL of an unuploaded file; the optimizer cannot handle blob: URLs */}
                         <img
                           src={previewImage}
                           alt="Widget preview"
@@ -567,6 +568,7 @@ export function SubmitFlow() {
                     </p>
                     <div className="relative aspect-video w-full rounded border border-line bg-bg-3 overflow-hidden mb-3">
                       {previewImage ? (
+                        // eslint-disable-next-line @next/next/no-img-element -- previewImage is a local object URL of an unuploaded file; the optimizer cannot handle blob: URLs
                         <img
                           src={previewImage}
                           alt="Preview"

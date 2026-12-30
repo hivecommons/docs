@@ -106,6 +106,7 @@ export default function ErrorFallbackUI({ reset }: { reset: () => void }) {
     <main style={styles.page}>
       <ThemeVars />
       <section style={styles.card} aria-labelledby="runtime-error-title">
+        {/* eslint-disable-next-line @next/next/no-img-element -- the runtime-error fallback must render without the image optimizer; static local logo with explicit dimensions */}
         <img
           src="/hive-commons-logo.png"
           width="48"

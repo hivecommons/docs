@@ -5,7 +5,6 @@ import {
   getEditUrl,
   getSurveyUrl,
   type SharedConfig,
-  type VersionInfo,
 } from "../hooks/useSharedConfig";
 
 // ---------------------------------------------------------------------------

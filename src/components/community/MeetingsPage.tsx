@@ -172,6 +172,7 @@ function RecordingCard({
             onClick={onPlay}
             aria-label={`Play ${title}`}
           >
+            {/* eslint-disable-next-line @next/next/no-img-element -- thumbnail hosts come from recording data; next/image would need a remotePatterns allowlist per source */}
             <img src={recording.thumbnail} alt="" loading="lazy" />
             <span className="hc-meeting-play" aria-hidden="true">
               ▶

@@ -128,4 +128,28 @@ export default [
       "no-console": "off",
     },
   },
+  {
+    // Test mocks deliberately stub partial Request/Response shapes and
+    // loose route-handler signatures with `any`; production code keeps the
+    // rule. Narrow allowance for hivecommons/docs#1050.
+    files: ["src/__tests__/**/*.{js,ts,tsx,jsx}"],
+    rules: {
+      "@typescript-eslint/no-explicit-any": "off",
+    },
+  },
+  {
+    // The docs navbar wraps its real <button> triggers in hover-only
+    // dropdown containers, and both components close overlays with a
+    // click-to-dismiss backdrop div. These are presentational chrome, not
+    // keyboard-interactive elements, so the two jsx-a11y interaction rules
+    // fire on them by design. Narrow allowance for hivecommons/docs#1050.
+    files: [
+      "src/components/docs/DocsNavbar.tsx",
+      "src/components/docs/MobileOverlay.tsx",
+    ],
+    rules: {
+      "jsx-a11y/no-static-element-interactions": "off",
+      "jsx-a11y/click-events-have-key-events": "off",
+    },
+  },
 ];

@@ -5,7 +5,6 @@ import {
   formatWidgetIssue,
   buildWidgetIssueUrl,
   buildWidgetIssueUrlResult,
-  type WidgetValidationResult,
 } from "@/lib/skins/widget-validate";
 
 // A minimal valid widget source based on the activity.widget.jsx template

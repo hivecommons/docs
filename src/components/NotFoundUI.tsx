@@ -339,6 +339,7 @@ function ThemeVars() {
 function Brand() {
   return (
     <Link href="/docs" style={styles.brand}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- static local logo with explicit dimensions; no optimizer win */}
       <img
         src="/hive-commons-logo.png"
         width={LOGO_SIZE}
