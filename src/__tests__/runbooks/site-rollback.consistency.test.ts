@@ -178,6 +178,18 @@ describe("runbooks/site-rollback.md matches the deploy", () => {
     expect(searchRoute).toContain('recordApiRequest("search"');
   });
 
+  it("says the search-index skip line names the pages it skipped", () => {
+    // "Its `files` lists those pages as `<project>/<file>` content paths
+    // (up to 10 ...)": the line must keep a bounded files list with the
+    // exact count alongside, so on-call can act on it without rebuilding
+    // the index locally (hivecommons/docs#1045).
+    expect(runbook.replace(/\s+/g, " ")).toContain(
+      "and its `files` lists those pages"
+    );
+    expect(searchRoute).toContain("MAX_SKIPPED_LOG_FILES");
+    expect(searchRoute).toContain("count: unreadable.size");
+  });
+
   it("names the docs-page compile-failure log line and its route", () => {
     expect(runbook).toContain("`docs page MDX compilation failed`");
     expect(docsPage).toContain("'docs page MDX compilation failed'");

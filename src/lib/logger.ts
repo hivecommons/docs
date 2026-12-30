@@ -25,6 +25,13 @@ export type LogFields = {
   installIds?: string[];
   /** A content file that exists in this repository, never a raw request path. */
   file?: string;
+  /**
+   * A small bounded list of content files that exist in this repository,
+   * never raw request paths. Callers cap its length (the NPS relay's
+   * eviction line and the search-index skip line both use 10) and keep the
+   * exact `count` alongside.
+   */
+  files?: string[];
 };
 
 function write(level: "info" | "error", message: string, fields: LogFields) {

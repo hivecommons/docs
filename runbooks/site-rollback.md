@@ -43,7 +43,9 @@ be re-published.
    meeting-recordings refresh always falls back to committed data.
 4. Search the function logs for `search index skipped unreadable pages`
    (route `search`). Its `count` is how many distinct nav source files could
-   not be read when the search index was built; those pages render as not
+   not be read when the search index was built, and its `files` lists those
+   pages as `<project>/<file>` content paths (up to 10; when `count` is
+   higher, only the first 10 are listed). Those pages render as not
    found and are missing from `/api/search`, which still answers 200. A nav
    entry whose file was renamed or not synced is the usual cause; fix it in
    the source repo (section 4).
