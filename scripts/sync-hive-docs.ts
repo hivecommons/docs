@@ -147,13 +147,21 @@ const blobBaseFor = (ref: string = branch) =>
 // hand-edited with SITE-relative links (e.g. `../architecture.md` written to
 // resolve at `/docs/hive/...` rather than in GitHub's file browser). Rather
 // than push such a link out to GitHub, keep it internal.
+// A page on the unsynced allowlist is a real upstream page that shares only its
+// file name with a synced one (inception.md and api-reference/inception.md), so
+// it is never recovered: that would point the link at the wrong page (#1028).
 // Returning undefined falls through to Case 2 (absolute GitHub URL).
+let unsyncedPages: Set<string> | undefined;
 function resolveSyncedRoute(
   resolved: string,
   pathPart: string
 ): string | undefined {
   if (syncedRepoPaths.has(resolved)) {
     return repoPathToSiteRoute.get(resolved)!;
+  }
+  unsyncedPages ??= readAllowlist();
+  if (unsyncedPages.has(resolved.replace(/^src\/docs\//, ""))) {
+    return undefined;
   }
   const base = pathPart.split("/").pop() ?? "";
   return basenameToSiteRoute.get(base);
