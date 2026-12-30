@@ -6,6 +6,7 @@ import {
   DOCS_ROUTE_BASE,
   deriveNavTree,
   getNavStructure,
+  isGeneralSectionFile,
   projectRouteBase,
   type NavTreeNode,
 } from './nav-structures'

@@ -8,6 +8,7 @@ import {
   navLeaves,
   navProjectIds,
   projectRouteBase,
+  slugify,
   type NavSection,
 } from "../app/docs/nav-structures";
 import { PROJECTS, type ProjectId } from "../config/versions";
