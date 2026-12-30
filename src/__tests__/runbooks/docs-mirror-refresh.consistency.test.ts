@@ -37,7 +37,7 @@ describe("runbooks/docs-mirror-refresh.md", () => {
     // failed run sees first; it must not point at a branch the sync no
     // longer reads (v5 lingered after the v6 retarget, #1042).
     const match = hiveSync.match(
-      /const branch = process\.env\.HIVE_DOCS_REF \|\| "([^"]+)"/,
+      /const branch = process\.env\.HIVE_DOCS_REF \|\| "([^"]+)"/
     );
     expect(match).not.toBeNull();
     expect(workflow).toContain(`hivecommons/hive@${match![1]}`);

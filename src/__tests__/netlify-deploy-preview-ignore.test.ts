@@ -62,6 +62,10 @@ describe("netlify.toml [context.deploy-preview] ignore", () => {
     "reviewer/docs",
     "feat/new-page",
     "fix/typo",
+    // Bot fix heads for docs issues: fix-<issue>-<slug>, the hyphen form the
+    // slash pattern above does not cover. The digit anchor keeps a human
+    // fix-<word> branch (fix-typo below) building its preview.
+    "fix-1042-docs-refresh-comment",
     "generated/update",
     "docs-rot-2026-10-24",
     // Scanner lane heads for docs issues: docs-<issue>-<slug>. The digit
@@ -82,6 +86,7 @@ describe("netlify.toml [context.deploy-preview] ignore", () => {
     "feature/scanner/dashboard",
     "mydocs-rot-update",
     "docs-rotation",
+    "fix-typo",
     "myquality/notes",
     "myops/notes",
     "myguide/notes",
