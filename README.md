@@ -65,12 +65,20 @@ Hive, hotshot, pluk, rationguard, promptargs, dibs, Crux, Spektacular, Buzzsaw, 
 Edit the canonical source in the project repository — not the synced copies under
 `docs/content/`. By default, if a sync source is unreachable at build time, the build
 fails. `DOCS_SYNC_OPTIONAL=1` keeps the committed copies instead and prints a warning
-(`<script> failed (exit N); DOCS_SYNC_OPTIONAL=1 so using committed content`). CI's
-build (`.github/workflows/build.yml`) uses the strict behavior. Netlify sets
-`DOCS_SYNC_OPTIONAL=1` in `netlify.toml`, so a deploy does not depend on build-time
-network: when a fetch fails on the build worker, the deploy succeeds and serves the
-committed copies. Use the flag yourself for offline local work. Only the
-meeting-recordings refresh always falls back to its committed data.
+(`<script> failed (exit N); DOCS_SYNC_OPTIONAL=1 so using committed content`). Two
+steps fall back on their own, with or without the flag:
+`scripts/sync-skin-schema.ts` and `scripts/sync-builtin-skins.ts` catch a failed
+fetch themselves and exit 0 whenever their committed artifact exists — and
+`src/lib/skins/schema.json` and `src/lib/skins/builtin.generated.json` are
+committed, so in practice they always do. Those two print `keeping the committed
+schema` / `keeping the committed manifest` instead of the `DOCS_SYNC_OPTIONAL=1`
+message (see `runbooks/site-rollback.md` for how each step's fallback shows up in a
+deploy log), so `DOCS_SYNC_OPTIONAL=1` changes behavior only for the remaining
+prebuild steps. CI's build (`.github/workflows/build.yml`) uses the strict behavior.
+Netlify sets `DOCS_SYNC_OPTIONAL=1` in `netlify.toml`, so a deploy does not depend
+on build-time network: when a fetch fails on the build worker, the deploy succeeds
+and serves the committed copies. Use the flag yourself for offline local work. The
+meeting-recordings refresh also always falls back to its committed data.
 
 Every sync fetch is bounded by a deadline, so a remote that stalls mid-fetch
 fails the step quickly instead of hanging the build until the job timeout:

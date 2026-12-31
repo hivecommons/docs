@@ -124,8 +124,13 @@ fails once more than 25 unconsumed fragments accumulate.
 `npm run build` fails if a doc-sync step in `prebuild` fails. When working
 offline, set `DOCS_SYNC_OPTIONAL=1` (for example
 `DOCS_SYNC_OPTIONAL=1 npm run build`) to keep the committed content instead.
-CI's build uses the strict behavior; Netlify sets `DOCS_SYNC_OPTIONAL=1` in
-`netlify.toml`, so production deploys keep the committed content when a fetch fails.
+The skin-schema and built-in-skins steps (`scripts/sync-skin-schema.ts`,
+`scripts/sync-builtin-skins.ts`) fall back to their committed artifacts on
+their own — with or without the flag — so a failed fetch there keeps the build
+green while the artifact is committed (README "How content is sourced" states
+the full rule). CI's build uses the strict behavior; Netlify sets
+`DOCS_SYNC_OPTIONAL=1` in `netlify.toml`, so production deploys keep the
+committed content when a fetch fails.
 Sync fetches time out after 30s by default; set `DOCS_SYNC_FETCH_TIMEOUT_MS`
 to change that — a positive integer of milliseconds, for example
 `DOCS_SYNC_FETCH_TIMEOUT_MS=60000`. Any other value is rejected with a
