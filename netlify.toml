@@ -62,6 +62,13 @@
 [context.deploy-preview]
   ignore = "case \"${HEAD:-$BRANCH}\" in arch/*|guide/*|scanner/*|quality/*|sec/*|outreach/*|ops/*|automation/*|hive/*|dependabot/*|reviewer/*|feat/*|fix/*|fix-[0-9]*-*|refactor/*|generated/*|bot/*|docs-rot-*|docs-[0-9]*-*|docs/runbook-*|runbook-*|telemetry/*) exit 0;; *) exit 1;; esac"
 
+# Previews that do build fail while uploading blobs, because this site's Blob
+# store answers 403 (#871). Delete the payload first, as deploy-production.yml
+# does. Preview context only: if git-triggered builds of main succeeded, Netlify
+# would publish them alongside that workflow.
+[[context.deploy-preview.plugins]]
+  package = "./netlify/plugins/drop-blobs"
+
 # Enable branch deploys for documentation versioning
 # Version branches follow the pattern: docs/{version}
 [context.branch-deploy]

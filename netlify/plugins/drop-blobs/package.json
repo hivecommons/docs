@@ -1,0 +1,6 @@
+{
+  "name": "drop-blobs",
+  "private": true,
+  "type": "module",
+  "main": "index.mjs"
+}
