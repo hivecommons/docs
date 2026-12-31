@@ -39,7 +39,8 @@ be re-published.
    fresh. The exception is a sibling page that could not be fetched, which
    raises a `Sibling docs page not refreshed` annotation. CI's
    build (`.github/workflows/build.yml`) does not set the flag, so there a
-   failed sync fails the build. Only the
+   failed sync fails the build unless the step catches that failure itself
+   (the split above). The
    meeting-recordings refresh always falls back to committed data.
 4. Search the function logs for `search index skipped unreadable pages`
    (route `search`). Its `count` is how many distinct nav source files could

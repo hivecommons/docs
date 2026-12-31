@@ -145,6 +145,16 @@ describe("runbooks/site-rollback.md matches the deploy", () => {
     expect(runbookText).not.toContain(
       "`sync-skin-schema.ts`, `sync-builtin-skins.ts`,"
     );
+
+    // CI's build sets no DOCS_SYNC_OPTIONAL, but that strictens only the
+    // steps without their own fallback: the runbook must not claim every
+    // failed sync fails CI's build, nor call the meeting-recordings
+    // refresh the only internal fallback (#1090) — README cites this
+    // runbook as the authority for that split.
+    expect(runbookText).toContain(
+      "failed sync fails the build unless the step catches that failure itself"
+    );
+    expect(runbookText).not.toMatch(/Only the meeting-recordings refresh/);
   });
 
   it("runs every prebuild sync step through run-sync-step.ts", () => {
@@ -162,7 +172,7 @@ describe("runbooks/site-rollback.md matches the deploy", () => {
   });
 
   it("pins the always-falling-back meeting-recordings refresh", () => {
-    // "Only the meeting-recordings refresh always falls back to committed
+    // "The meeting-recordings refresh always falls back to committed
     // data": its fallback is its own catch, not the DOCS_SYNC_OPTIONAL gate.
     expect(runbook).toContain(
       "meeting-recordings refresh always falls back to committed data"
