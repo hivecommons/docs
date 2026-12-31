@@ -121,4 +121,31 @@ jobs:
               failed=1
               ;;
           esac
+
+          # Docs pages are rendered on demand and never cached (their HTML
+          # carries a CSP nonce), so a page whose markdown is compiled inside
+          # the request is slow for every reader (hivecommons/docs#1079).
+          # Request every docs page in the sitemap and fail if the server
+          # logged a compile. The log is the gate rather than a time limit,
+          # which would depend on the runner.
+          curl -s --max-time 20 "$base/sitemap.xml" \
+            | grep -oE '<loc>[^<]*/docs/[^<]*' \
+            | sed -E 's#<loc>https?://[^/]*##' | sort -u >/tmp/docs-paths.txt || true
+          if [ ! -s /tmp/docs-paths.txt ]; then
+            echo "::error::/sitemap.xml lists no docs pages, so the docs render check has nothing to test"
+            failed=1
+          fi
+          while read -r path; do
+            curl -s -o /dev/null -w "%{time_total}s %{http_code} $path\n" --max-time 60 "$base$path" || true
+          done </tmp/docs-paths.txt >/tmp/docs-times.txt
+          echo "requested $(wc -l </tmp/docs-times.txt) docs pages; slowest:"
+          sort -rn /tmp/docs-times.txt | sed -n 1,5p
+          if grep -v ' 200 ' /tmp/docs-times.txt; then
+            echo "::error::the docs pages listed above did not return 200 on the built server"
+            failed=1
+          fi
+          if grep 'docs page compiled on demand' /tmp/next-start.log; then
+            echo "::error::the docs pages listed above compiled their markdown inside the request; scripts/compile-docs.ts should have compiled them during the build"
+            failed=1
+          fi
           exit "$failed"

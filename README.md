@@ -94,6 +94,14 @@ Navigation is defined in `src/app/docs/nav-structures.ts` (assembled into the se
 page map by `src/app/docs/page-map.ts`, which also shares the tables with the internal
 link checker); project registry in `src/config/versions.ts`.
 
+Docs pages are rendered on demand and never cached, because their HTML carries a
+per-request CSP nonce. To keep that fast, `scripts/compile-docs.ts` (the last
+`prebuild` step) compiles every file under `docs/content/` into `compiled-docs/`
+(not committed), and the page reads that copy. If a page has no matching copy it
+compiles its markdown inside the request, which takes several seconds for the
+largest pages, and logs `docs page compiled on demand`; the Build workflow fails
+on that line. `npm run dev` always compiles in place.
+
 One page feature is a Netlify build-time toggle: the Kapa.ai "Ask AI" widget
 stays off unless `NEXT_PUBLIC_KAPA_WEBSITE_ID` (the public integration ID,
 not a secret) is set in the site environment — a redeploy is required for a

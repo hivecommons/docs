@@ -149,8 +149,8 @@ describe("runbooks/site-rollback.md matches the deploy", () => {
 
   it("runs every prebuild sync step through run-sync-step.ts", () => {
     // "Every sync step in `prebuild` runs through
-    // `scripts/run-sync-step.ts`." The config generator at the end is not a
-    // sync step; anything else in prebuild must be a wrapped sync script.
+    // `scripts/run-sync-step.ts`." The config generator and the docs compiler at the
+    // end are not sync steps; anything else in prebuild must be a wrapped sync script.
     expect(runbook).toContain("`scripts/run-sync-step.ts`");
     const commands = packageJson.scripts.prebuild
       .split("&&")
@@ -158,7 +158,10 @@ describe("runbooks/site-rollback.md matches the deploy", () => {
     const unwrapped = commands.filter(
       command => !command.startsWith("tsx scripts/run-sync-step.ts ")
     );
-    expect(unwrapped).toEqual(["tsx scripts/generate-shared-config.ts"]);
+    expect(unwrapped).toEqual([
+      "tsx scripts/generate-shared-config.ts",
+      "tsx scripts/compile-docs.ts",
+    ]);
   });
 
   it("pins the always-falling-back meeting-recordings refresh", () => {
