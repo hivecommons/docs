@@ -96,8 +96,9 @@ link checker); project registry in `src/config/versions.ts`.
 
 Docs pages are rendered on demand and never cached, because their HTML carries a
 per-request CSP nonce. To keep that fast, `scripts/compile-docs.ts` (the last
-`prebuild` step) compiles every file under `docs/content/` into `compiled-docs/`
-(not committed), and the page reads that copy. If a page has no matching copy it
+`prebuild` step) compiles every markdown file (`.md`/`.mdx`) under
+`docs/content/` into `compiled-docs/` (not committed), and the page reads that
+copy. If a page has no matching copy it
 compiles its markdown inside the request, which takes several seconds for the
 largest pages, and logs `docs page compiled on demand`; the Build workflow fails
 on that line. `npm run dev` always compiles in place.

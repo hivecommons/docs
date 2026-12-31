@@ -25,6 +25,8 @@ const meetingRecordings = read("scripts", "update-meeting-recordings.ts");
 const searchRoute = read("src", "app", "api", "search", "route.ts");
 const docsPage = read("src", "app", "docs", "[...slug]", "page.tsx");
 const relaySource = read("netlify", "nps-relay", "relay.ts");
+const nextConfig = read("next.config.ts");
+const compileDocsScript = read("scripts", "compile-docs.ts");
 const packageJson = JSON.parse(read("package.json")) as {
   scripts: { prebuild: string };
 };
@@ -196,6 +198,51 @@ describe("runbooks/site-rollback.md matches the deploy", () => {
     // The runbook reads it "in the function logs (route `docs`)": the docs
     // page must still label its log route `docs`.
     expect(docsPage).toContain("route: 'docs'");
+  });
+
+  it("names the on-demand-compile log line and its route", () => {
+    // "Search the function logs for `docs page compiled on demand` (route
+    // `docs`)": a page that answers 200 but is slow because its build-time
+    // copy is missing or stale. The page emits the line, the Build workflow
+    // fails on it, and the runbook must keep telling on-call to grep for it.
+    expect(runbook).toContain("`docs page compiled on demand`");
+    expect(docsPage).toContain("'docs page compiled on demand'");
+    expect(docsPage).toContain("route: 'docs'");
+    expect(buildWorkflow).toContain("'docs page compiled on demand'");
+  });
+
+  it("pins how the build-time copies reach the deployed function", () => {
+    // "The copies are written by the last `prebuild` step,
+    // `scripts/compile-docs.ts`, and shipped with the server function
+    // through `outputFileTracingIncludes` in `next.config.ts`": without the
+    // tracing entry every deploy would serve slow pages, and the runbook's
+    // stated cause would be wrong.
+    expect(runbook).toContain("`scripts/compile-docs.ts`");
+    expect(runbook).toContain("`compiled-docs/`");
+    expect(nextConfig).toContain('"./compiled-docs/**/*"');
+    // "Check the run's build log for the `compile-docs: compiled` line": the
+    // script must keep printing it, and must stay the last prebuild step so
+    // it compiles the content the syncs wrote.
+    expect(compileDocsScript).toContain("compile-docs: compiled");
+    const commands = packageJson.scripts.prebuild
+      .split("&&")
+      .map(command => command.trim());
+    expect(commands[commands.length - 1]).toBe("tsx scripts/compile-docs.ts");
+  });
+
+  it("pins the 10-second largest-page smoke criterion", () => {
+    // "It requires `/docs/hive/contributor-relay`, the largest page, to load
+    // within 10 seconds (`large_page_ok` in its retry lines)": that check is
+    // the only gate that the compiled copies reached the deployed function,
+    // so the runbook must keep quoting the page, the limit and the flag.
+    expect(runbook).toContain("`/docs/hive/contributor-relay`");
+    expect(runbook).toContain("within 10 seconds");
+    expect(runbook).toContain("`large_page_ok`");
+    expect(deployWorkflow).toContain(
+      '--max-time 10 "$base/docs/hive/contributor-relay"'
+    );
+    expect(deployWorkflow).toContain('large_page_ok="true"');
+    expect(deployWorkflow).toContain("did not load in 10 seconds");
   });
 
   it("names the NPS function shipped with the site and its secret", () => {
