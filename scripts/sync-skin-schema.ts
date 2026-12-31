@@ -10,9 +10,11 @@
  * deliberately, like every other sync pin in this repo; bump it in the same
  * PR that needs a newer schema.
  *
- * Runs as a prebuild step via scripts/run-sync-step.ts: a failed fetch fails
- * the build (CI and Netlify) unless DOCS_SYNC_OPTIONAL=1 keeps the committed
- * copy for offline local work. Spokes and the hub always re-validate in Go;
+ * Runs as a prebuild step via scripts/run-sync-step.ts: a failed fetch falls
+ * back to the committed copy below (src/lib/skins/schema.json) and exits 0 —
+ * this script catches its own failure, so the build stays green without
+ * DOCS_SYNC_OPTIONAL=1 wherever the committed schema exists; only a checkout
+ * with no committed copy fails. Spokes and the hub always re-validate in Go;
  * the copied schema is a convenience for the web Studio and submit flow, not
  * the gate.
  */

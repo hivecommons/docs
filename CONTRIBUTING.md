@@ -126,7 +126,11 @@ offline, set `DOCS_SYNC_OPTIONAL=1` (for example
 `DOCS_SYNC_OPTIONAL=1 npm run build`) to keep the committed content instead.
 CI's build uses the strict behavior; Netlify sets `DOCS_SYNC_OPTIONAL=1` in
 `netlify.toml`, so production deploys keep the committed content when a fetch fails.
-Sync fetches time out after 30s by default; set `DOCS_SYNC_FETCH_TIMEOUT_MS`
+Two prebuild steps need no flag to stay green offline: `sync-skin-schema.ts`
+and `sync-builtin-skins.ts` keep their committed artifacts on any fetch
+failure and exit 0 (printing `keeping the committed schema` / `keeping the
+committed manifest`), so `DOCS_SYNC_OPTIONAL=1` matters only for the other
+steps. Sync fetches time out after 30s by default; set `DOCS_SYNC_FETCH_TIMEOUT_MS`
 to change that — a positive integer of milliseconds, for example
 `DOCS_SYNC_FETCH_TIMEOUT_MS=60000`. Any other value is rejected with a
 warning and the 30s default is kept. Transient fetch failures (HTTP
