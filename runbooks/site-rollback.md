@@ -56,6 +56,23 @@ be re-published.
    view. Content resynced daily from a project repo is the usual cause — a
    resync can break a page with no change authored here; fix it in the source
    repo (section 4).
+6. Search the function logs for `docs page compiled on demand` (route
+   `docs`). Its `file` names the page whose build-time compiled copy is
+   missing or no longer matches its markdown (`src/lib/compiledDocs.ts`
+   hashes each copy against its source). The page still answers 200 and
+   renders correctly, but its markdown is compiled inside the request, so it
+   takes several seconds for every reader; the largest pages answer in
+   roughly 15 seconds. The copies are written by the last `prebuild` step,
+   `scripts/compile-docs.ts`, and shipped with the server function through
+   `outputFileTracingIncludes` in `next.config.ts`, so the usual cause is a
+   deploy whose function bundle does not include `compiled-docs/`. Check the
+   run's build log for the `compile-docs: compiled` line, then mitigate
+   (section 2) or fix forward (section 3) and redeploy; the content itself is
+   not wrong. The deploy smoke check catches the worst case on the way in:
+   it requires `/docs/hive/contributor-relay`, the largest page, to load
+   within 10 seconds (`large_page_ok` in its retry lines), and its error
+   names that page when it does not — but like every smoke check in this
+   runbook it runs after the deploy is already published.
 
 ## 2. Mitigate: restore the last good deploy
 

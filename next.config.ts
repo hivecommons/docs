@@ -17,6 +17,12 @@ const nextConfig: NextConfig = {
   experimental: {
     optimizePackageImports: ["@/components"],
   },
+  // Ship the docs pages compiled by scripts/compile-docs.ts with the server.
+  // Without them every /docs request compiles its markdown again, which took
+  // up to 15 seconds per page (hivecommons/docs#1079).
+  outputFileTracingIncludes: {
+    "/docs/**": ["./compiled-docs/**/*"],
+  },
   pageExtensions: ["js", "jsx", "ts", "tsx", "md", "mdx"],
   // Do not advertise the framework on every response (x-powered-by).
   poweredByHeader: false,

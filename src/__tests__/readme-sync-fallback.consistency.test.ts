@@ -4,7 +4,8 @@
 // and built-in-skins steps the opposite is true and intended: both catch
 // their own failure and exit 0 whenever their committed artifact exists
 // (both artifacts are committed, so in practice always), so the flag changes
-// nothing there (#1090). The runbook side of that split is pinned in
+// nothing there (#1090; the wording landed through #1097). The runbook side
+// of that split is pinned in
 // src/__tests__/runbooks/site-rollback.consistency.test.ts; this test pins
 // the three documents that drifted, so the claim cannot grow back.
 import { existsSync, readFileSync } from "node:fs";
@@ -38,26 +39,29 @@ describe("README and CONTRIBUTING state the skin syncs' internal fallback", () =
 
   it("names both skin sync steps and their exit-0 fallback in README", () => {
     for (const step of FALLBACK_STEPS) {
-      expect(section).toContain(`scripts/${step}`);
+      expect(section).toContain(step);
     }
     expect(section).toContain("fall back on their own");
-    expect(section).toContain(
-      "exit 0 whenever their committed artifact exists"
-    );
+    expect(section).toContain("exit 0 whenever those exist");
     // The flag matters only for the steps without an internal fallback.
-    expect(section).toContain("changes behavior only for the remaining");
+    expect(section).toContain("`DOCS_SYNC_OPTIONAL=1` changes nothing there");
+    // README points readers at the runbook for the remaining partial
+    // fallbacks, so the two documents cannot drift apart silently.
+    expect(section).toContain("runbooks/site-rollback.md");
   });
 
   it("no longer calls the meeting-recordings refresh the only internal fallback", () => {
     expect(section).not.toMatch(/Only the meeting-recordings refresh/);
+    expect(section).toContain("The meeting-recordings refresh likewise");
   });
 
   it("mirrors the exception in CONTRIBUTING's offline paragraph", () => {
     for (const step of FALLBACK_STEPS) {
-      expect(contributing).toContain(`scripts/${step}`);
+      expect(contributing).toContain(step);
     }
+    expect(contributing).toContain("need no flag to stay green offline");
     expect(contributing).toContain(
-      "fall back to their committed artifacts on their own"
+      "keep their committed artifacts on any fetch failure and exit 0"
     );
   });
 
@@ -68,7 +72,7 @@ describe("README and CONTRIBUTING state the skin syncs' internal fallback", () =
     expect(builtinSkins).toContain("keeping the committed manifest");
     expect(builtinSkins).toMatch(/!fs\.existsSync\(TARGET_FILE\)/);
     // Both artifacts are committed, so the exists-condition always holds in
-    // practice — the README says "in practice they always do" on that basis.
+    // practice — the README says "both are committed" on that basis.
     for (const artifact of [
       "src/lib/skins/schema.json",
       "src/lib/skins/builtin.generated.json",
@@ -86,7 +90,8 @@ describe("README and CONTRIBUTING state the skin syncs' internal fallback", () =
     const header = skinSchema
       .slice(0, skinSchema.indexOf("import"))
       .replace(/[*\s]+/g, " ");
-    expect(header).toContain("keeps the committed copy and exits 0");
+    expect(header).toContain("falls back to the committed copy");
+    expect(header).toContain("exits 0");
     expect(header).not.toContain("a failed fetch fails the build");
   });
 });

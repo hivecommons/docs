@@ -65,20 +65,24 @@ Hive, hotshot, pluk, rationguard, promptargs, dibs, Crux, Spektacular, Buzzsaw, 
 Edit the canonical source in the project repository — not the synced copies under
 `docs/content/`. By default, if a sync source is unreachable at build time, the build
 fails. `DOCS_SYNC_OPTIONAL=1` keeps the committed copies instead and prints a warning
-(`<script> failed (exit N); DOCS_SYNC_OPTIONAL=1 so using committed content`). Two
-steps fall back on their own, with or without the flag:
-`scripts/sync-skin-schema.ts` and `scripts/sync-builtin-skins.ts` catch a failed
-fetch themselves and exit 0 whenever their committed artifact exists — and
-`src/lib/skins/schema.json` and `src/lib/skins/builtin.generated.json` are
-committed, so in practice they always do. Those two print `keeping the committed
-schema` / `keeping the committed manifest` instead of the `DOCS_SYNC_OPTIONAL=1`
-message (see `runbooks/site-rollback.md` for how each step's fallback shows up in a
-deploy log), so `DOCS_SYNC_OPTIONAL=1` changes behavior only for the remaining
-prebuild steps. CI's build (`.github/workflows/build.yml`) uses the strict behavior.
-Netlify sets `DOCS_SYNC_OPTIONAL=1` in `netlify.toml`, so a deploy does not depend
-on build-time network: when a fetch fails on the build worker, the deploy succeeds
-and serves the committed copies. Use the flag yourself for offline local work. The
-meeting-recordings refresh also always falls back to its committed data.
+(`<script> failed (exit N); DOCS_SYNC_OPTIONAL=1 so using committed content`). CI's
+build (`.github/workflows/build.yml`) uses the strict behavior. Netlify sets
+`DOCS_SYNC_OPTIONAL=1` in `netlify.toml`, so a deploy does not depend on build-time
+network: when a fetch fails on the build worker, the deploy succeeds and serves the
+committed copies. Use the flag yourself for offline local work.
+
+Two steps fall back on their own, flag or not: `sync-skin-schema.ts` and
+`sync-builtin-skins.ts` catch their own fetch failure, keep their committed
+artifacts and exit 0 whenever those exist — and both are committed
+(`src/lib/skins/schema.json`, `src/lib/skins/builtin.generated.json`), so an
+unreachable pinned hive ref does not fail the build for them and
+`DOCS_SYNC_OPTIONAL=1` changes nothing there. The trace of that fallback is
+the script's own warning (`keeping the committed schema` / `keeping the
+committed manifest`), not the `DOCS_SYNC_OPTIONAL=1 so using committed
+content` message above; `runbooks/site-rollback.md` covers the remaining
+partial fallbacks (thrown network errors in the widget and golden syncs) and
+how to read a deploy log for them. The meeting-recordings refresh likewise
+always falls back to its committed data.
 
 Every sync fetch is bounded by a deadline, so a remote that stalls mid-fetch
 fails the step quickly instead of hanging the build until the job timeout:
@@ -109,6 +113,15 @@ Pushes to `main` are deployed to production by
 Navigation is defined in `src/app/docs/nav-structures.ts` (assembled into the served
 page map by `src/app/docs/page-map.ts`, which also shares the tables with the internal
 link checker); project registry in `src/config/versions.ts`.
+
+Docs pages are rendered on demand and never cached, because their HTML carries a
+per-request CSP nonce. To keep that fast, `scripts/compile-docs.ts` (the last
+`prebuild` step) compiles every markdown file (`.md`/`.mdx`) under
+`docs/content/` into `compiled-docs/` (not committed), and the page reads that
+copy. If a page has no matching copy it
+compiles its markdown inside the request, which takes several seconds for the
+largest pages, and logs `docs page compiled on demand`; the Build workflow fails
+on that line. `npm run dev` always compiles in place.
 
 One page feature is a Netlify build-time toggle: the Kapa.ai "Ask AI" widget
 stays off unless `NEXT_PUBLIC_KAPA_WEBSITE_ID` (the public integration ID,

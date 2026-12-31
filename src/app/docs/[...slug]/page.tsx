@@ -1,18 +1,14 @@
-import { compileMdx } from 'nextra/compile'
 import { Callout, Mermaid, Tabs } from 'nextra/components'
 import { evaluate } from 'nextra/evaluate'
 import { useMDXComponents as getMDXComponents } from '../../../../mdx-components'
 import { convertHtmlScriptsToJsxComments } from '@/lib/transformMdx'
-import { escapeStrayBraces } from '@/lib/escapeStrayBraces'
-import { sanitizeHtmlForMdx, removeCommentPatterns } from '@/lib/sanitizeHtml'
-import { rewriteRelativeImagePaths } from '@/lib/rewriteImagePaths'
-import { rewriteRelativeDocLinks } from '@/lib/rewriteDocLinks'
+import { compileDocSource, prepareDocSource } from '@/lib/compileDoc'
+import { readCompiledDoc } from '@/lib/compiledDocs'
 import { DESIGN_RECORD_ATTRIBUTE, DESIGN_RECORD_VALUE, isDesignRecordPage } from '@/lib/designRecord'
 import { canonicalUpstreamUrl } from '@/lib/canonicalUpstream'
-import { remarkStripMdxJs } from '@/lib/remarkStripMdxJs'
 import { logger } from '@/lib/logger'
 import { buildPageMap, canonicalRouteForFile, docsContentPath, getContentPath, isGeneralSectionFile } from '../page-map'
-import { CURRENT_VERSION, PROJECT_IDS, PROJECTS, getProjectFromSegment, type ProjectId } from '@/config/versions'
+import { PROJECT_IDS, PROJECTS, getProjectFromSegment, type ProjectId } from '@/config/versions'
 import { MeetingsPage } from '@/components/community/MeetingsPage'
 import fs from 'fs'
 import path from 'path'
@@ -109,6 +105,7 @@ function integrationsJsonLd() {
 
 // Rendered per request so that the inline hydration scripts carry the CSP nonce
 // from src/proxy.ts (#922). Prerendered HTML cannot, and would not hydrate.
+// The markdown itself is compiled at build time (#1079, src/lib/compiledDocs.ts).
 export const dynamic = 'force-dynamic'
 export const dynamicParams = false
 
@@ -116,31 +113,8 @@ type Props = {
   params: Promise<{ slug: string[] }>
 }
 
-// Template variables substituted into docs content; also the source of truth
-// for the macro allowlist in the docs-content double-brace test.
-export function templateVariables(): Record<string, string> {
-  return {
-    'config.ks_branch': 'main',
-    'config.ks_tag': `v${CURRENT_VERSION.replace(/^v/, '')}`,
-    'config.ks_latest_release': CURRENT_VERSION,
-    'config.ks_latest_regular_release': CURRENT_VERSION,
-    'config.docs_url': 'https://docs.hivecommons.dev',
-    'config.repo_url': 'https://github.com/hivecommons/hive',
-    'config.site_url': 'https://docs.hivecommons.dev'
-  }
-}
-
-// Replace template variables with actual values
-function replaceTemplateVariables(content: string): string {
-  const vars = templateVariables()
-
-  let result = content
-  for (const [key, value] of Object.entries(vars)) {
-    result = result.replace(new RegExp(`\\{\\{\\s*${key.replace('.', '\\.')}\\s*\\}\\}`, 'g'), value)
-  }
-  
-  return result
-}
+// Re-exported for the docs-content double-brace test.
+export { templateVariables } from '@/lib/compileDoc'
 
 function readLocalFile(filePath: string, contentPath: string = docsContentPath): string | null {
   // Reject path traversal attempts (mirrors protection in docs-image/route.ts)
@@ -179,8 +153,6 @@ type PageContent = {
   // Path of the resolved source file, relative to the content directory.
   // Used by the DocsLayout wrapper to build "edit this page" links.
   filePath: string
-  // Canonical GitHub blob URL from a synced page's banner, when present.
-  sourceUrl?: string
 }
 
 async function getPageContent(slug: string[], projectId?: ProjectId): Promise<PageContent | null> {
@@ -240,26 +212,6 @@ function sourceBaseDir(filePath: string, projectId: ProjectId | undefined): stri
   const fullRelPath = contentPrefix ? `${contentPrefix}/${filePath}` : filePath
   const fileDir = path.posix.dirname(fullRelPath)
   return fileDir === '.' ? '' : fileDir
-}
-
-function rewriteImagePaths(content: string, filePath: string, projectId: ProjectId | undefined): string {
-  return rewriteRelativeImagePaths(content, sourceBaseDir(filePath, projectId))
-}
-
-async function buildContent(slug: string[], projectId?: ProjectId): Promise<PageContent | null> {
-  const page = await getPageContent(slug, projectId)
-
-  if (!page) return null
-
-  let content = page.content
-  content = replaceTemplateVariables(content)
-  content = rewriteImagePaths(content, page.filePath, projectId)
-  // Relative doc links 404 at nav-alias routes; make them root-absolute.
-  content = rewriteRelativeDocLinks(content, sourceBaseDir(page.filePath, projectId))
-  content = removeCommentPatterns(content)
-  content = sanitizeHtmlForMdx(content)
-
-  return { content, filePath: page.filePath, sourceUrl: syncedSourceUrl(page.content) }
 }
 
 // Synced sibling pages open with a banner written by scripts/sync-sibling-docs.ts
@@ -363,17 +315,17 @@ export default async function DocPage({ params }: Props) {
   const { slug } = await params
   const { projectId, docSlug } = getProjectFromSlug(slug)
 
-  const page = await buildContent(docSlug, projectId)
+  const page = await getPageContent(docSlug, projectId)
 
   if (!page) {
     notFound()
   }
 
-  const { content, filePath } = page
+  const { content: source, filePath } = page
   // General-section files live in this repo, not in any synced project.
   const sourceUrl = isGeneralSectionFile(filePath)
     ? `https://github.com/hivecommons/docs/blob/main/docs/content/${filePath}`
-    : (page.sourceUrl ??
+    : (syncedSourceUrl(source) ??
       // No "Synced from" banner: the page is authored in this repo, so the
       // project's upstream path would 404.
       `https://github.com/hivecommons/docs/blob/main/docs/content/${projectId ?? 'hive'}/${filePath}`)
@@ -403,26 +355,31 @@ export default async function DocPage({ params }: Props) {
     )
   }
 
+  const contentFile = path.posix.join(sourceBaseDir(filePath, projectId), path.posix.basename(filePath))
+  // `next dev` compiles in place: nextra's evaluate() needs the development
+  // JSX output there, and edits must show without a rebuild.
+  const prebuilt = process.env.NODE_ENV === 'production' ? readCompiledDoc(contentFile, source) : null
+  if (!prebuilt && process.env.NODE_ENV === 'production') {
+    // Correct but slow. The Build workflow fails on this line.
+    logger.error('docs page compiled on demand', {
+      route: 'docs',
+      file: contentFile,
+      error: 'no build-time copy matches this page',
+    })
+  }
+  const content = prebuilt ? source : prepareDocSource(source, contentFile)
+
   let evaluated: ReturnType<typeof evaluate> | null = null
   let compilationFailed = false
   try {
-    const compiled = await compileMdx(escapeStrayBraces(content), {
-      mdxOptions: {
-        // Content is synced from other repositories; never let it ship
-        // JavaScript (ESM, {expressions}, JSX attribute expressions) into
-        // the component that evaluate() runs below.
-        remarkPlugins: [remarkStripMdxJs],
-        rehypePlugins: []
-      }
-    })
-
+    const compiled = prebuilt ?? (await compileDocSource(content))
     evaluated = evaluate(compiled, components)
   } catch (error) {
     // If MDX compilation fails, fall back to plain text rendering. The page
     // still answers 200, so this line is the only sign that it is broken.
     logger.error('docs page MDX compilation failed', {
       route: 'docs',
-      file: path.posix.join(sourceBaseDir(filePath, projectId), path.posix.basename(filePath)),
+      file: contentFile,
       error: error instanceof Error ? error.message : String(error),
     })
     compilationFailed = true
