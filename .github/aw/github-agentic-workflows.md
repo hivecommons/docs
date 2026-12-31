@@ -855,7 +855,7 @@ Use GitHub Actions context expressions throughout the workflow content. **Note: 
 - **`${{ github.repository }}`** - Repository name in "owner/name" format
 - **`${{ github.run_id }}`** - Unique ID of the workflow run
 - **`${{ github.run_number }}`** - Number of the workflow run
-- **`${{ github.server_url }}`** - Base URL of the server, e.g. https://github.com
+- **`${{ github.server_url }}`** - Base URL of the server, e.g. `https://github.com`
 - **`${{ github.workflow }}`** - Name of the workflow
 - **`${{ github.workspace }}`** - The default working directory on the runner for steps
 
@@ -1198,7 +1198,7 @@ Analyze the issue and provide feedback.
 Add a comment to the issue with your analysis.
 ```
 
-## Permission Patterns
+## Permission Pattern Examples
 
 ### Read-Only Pattern
 
@@ -1603,4 +1603,4 @@ gh aw logs <workflow-id>
 
 ### Documentation
 
-For complete CLI documentation, see: https://githubnext.github.io/gh-aw/setup/cli/
+For complete CLI documentation, see: <https://githubnext.github.io/gh-aw/setup/cli/>

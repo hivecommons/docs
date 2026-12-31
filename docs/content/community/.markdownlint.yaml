@@ -1,0 +1,3 @@
+# The community pages are written in this repository, not synced, so they use
+# the full first-party rule set (#1082) rather than docs/content's synced one.
+extends: ../../../.markdownlint.yaml

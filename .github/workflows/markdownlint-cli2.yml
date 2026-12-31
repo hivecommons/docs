@@ -12,6 +12,9 @@ on:
       - ".github/**/*.md"
       - "docs/**/*.md"
       - "docs/**/*.mdx"
+      # The rule set and the lint:md globs: a change to either re-runs the gate.
+      - "**/.markdownlint.yaml"
+      - "package.json"
 
 permissions: read-all # default read; writes scoped to job below
 

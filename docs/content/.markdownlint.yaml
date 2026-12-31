@@ -1,0 +1,15 @@
+# Markdown Lint rules for the project pages synced into docs/content/ from
+# their own repositories (see README "How content is sourced"). These pages are
+# overwritten on every sync, so a fix made here would not last: fix the page in
+# its source repository instead. Only two rules apply, because the sync
+# guarantees them (scripts/markdown-fences.ts) and both mark constructs that
+# break the MDX compiler: MD031 blank lines around fences and MD040 a language
+# on every fence. docs/content/community/ is edited in this repository and
+# uses the full rule set in the root .markdownlint.yaml instead (#1082).
+default: false
+# MD031
+blanks-around-fences:
+  list_items: true
+# MD040
+fenced-code-language:
+  allowed_languages: []

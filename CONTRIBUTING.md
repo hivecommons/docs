@@ -10,7 +10,7 @@ Thank you for helping improve the Hive Commons documentation site
 - Sign your commits with the DCO: `git commit -s`.
 - Operating the deployed site (for example rolling back a bad deploy): see [`runbooks/`](runbooks/README.md).
 - Changing a runbook, or the workflow, alert or function it describes? Extend its claims test in the same PR: see [Claims tests](runbooks/README.md#claims-tests).
-- Open an issue at https://github.com/hivecommons/docs/issues for anything unclear.
+- Open an issue at <https://github.com/hivecommons/docs/issues> for anything unclear.
 
 ## Finding something to work on
 
@@ -26,7 +26,7 @@ validation commands that cover the PR gates. You need Node.js 22.19 or newer
 
 ```bash
 npm ci
-npm run lint:md      # markdownlint for docs content
+npm run lint:md      # markdownlint: all default rules for first-party markdown, fence rules for synced docs
 npm run type-check    # TypeScript without emitting files
 npm test              # Vitest unit tests
 npx vitest run --coverage   # what CI runs: tests plus the coverage gate
@@ -51,6 +51,15 @@ typos                 # spell check (https://github.com/crate-ci/typos); not an 
 The audit gate reads the JSON report, so generate it with `npm audit` first, as
 above. The two report files are not gitignored; delete `npm-audit.json` and
 `npm-audit-dev.json` before you commit.
+
+The Markdown Lint gate (`npm run lint:md`) applies every markdownlint default
+rule to first-party markdown — `README.md`, `CONTRIBUTING.md`, `.github/`,
+`src/` and `docs/content/community/` — with the exceptions listed, each with
+its reason, in the root `.markdownlint.yaml`. A broken in-page anchor link
+(MD051) or a repeated sibling heading (MD024) fails the PR. Synced project
+pages under `docs/content/` are checked only for the two fence rules in
+`docs/content/.markdownlint.yaml`; fix anything else in their source
+repository.
 
 The TypeScript & Lint Check workflow also runs `typos` with the configuration in
 `_typos.toml`. Synced docs under `docs/content/` are excluded there — fix their
@@ -105,7 +114,7 @@ Then open the local URL printed by Next.js, usually
 `npm run build` followed by `npm run start`.
 
 User-visible changes also need a changelog fragment under `changelog.d/`
-(`<category>-<slug>.md`, body a `- ` bullet list — see
+(`<category>-<slug>.md`, body a list of `-` bullets — see
 `changelog.d/README.md`); `npm test` rejects malformed fragments. Fragments
 are published by rolling them up: `npm run rollup-changelog` assembles them
 into a dated Keep-a-Changelog section of the root `CHANGELOG.md` and deletes

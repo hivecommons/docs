@@ -1,0 +1,37 @@
+# Markdown Lint gate (`npm run lint:md`, .github/workflows/markdownlint-cli2.yml)
+# for first-party markdown: README.md, CONTRIBUTING.md, .github/**, src/**, and
+# the pages edited here under docs/content/community/.
+#
+# Every markdownlint default rule applies (#1082), so broken in-page anchors
+# (MD051), duplicate headings (MD024), repeated blank lines (MD012), missing
+# final newlines (MD047) and the rest fail the PR. Synced project pages under
+# docs/content/ use the narrower rule set in docs/content/.markdownlint.yaml.
+# markdownlint uses the nearest .markdownlint.yaml to each file; a directory's
+# file replaces this one rather than merging with it, unless it `extends` it.
+default: true
+
+# Exceptions, each a style this repository uses on purpose:
+# MD013 line-length: prose is not hard-wrapped to 80 columns; long lines,
+# links and tables are normal here.
+line-length: false
+# MD033 inline HTML: the README header uses <p>/<img>/<h2>, and MDX pages
+# embed site components such as <MeetingsPage />.
+no-inline-html: false
+# MD041 first line a top-level heading: docs pages take their title from front
+# matter, and the PR template and .github/pr-fixes notes have no H1.
+first-line-heading: false
+# MD060 table column style: table cell padding is not enforced; tables stay
+# compact or aligned as written.
+table-column-style: false
+
+# MD024: the same heading under different parents (a "### Example" in two
+# sections) is fine; a repeated heading among siblings is not, because its
+# anchor gets a numeric suffix and links to it land on the first one.
+no-duplicate-heading:
+  siblings_only: true
+# MD031: blank lines around fences, list items included.
+blanks-around-fences:
+  list_items: true
+# MD040: every fence names a language; any language is accepted.
+fenced-code-language:
+  allowed_languages: []
