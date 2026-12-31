@@ -30,6 +30,10 @@ function runUpdate(preloadPath: string, extraEnv: Record<string, string> = {}) {
     env: {
       ...process.env,
       GITHUB_EVENT_NAME: "",
+      // These cases assert exit codes and fallbacks, not the retry window a
+      // persistent failure sleeps through (~15.5s per case); the transient
+      // retry itself is covered in process and in fetch-with-timeout.test.ts.
+      DOCS_SYNC_TRANSIENT_RETRIES: "0",
       ...extraEnv,
       NODE_OPTIONS: `--import ${preloadPath}`,
     },

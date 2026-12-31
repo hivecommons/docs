@@ -126,7 +126,8 @@ export function fetchBytesWithTimeout(
 // such flake fails the whole "Lint and build" job. Retrying transient statuses
 // and thrown network errors a few times with a doubling backoff rides them
 // out; everything else — 4xx responses, timeouts, a genuinely down remote —
-// fails exactly as before.
+// fails exactly as before. Override the retry count with
+// DOCS_SYNC_TRANSIENT_RETRIES (non-negative integer; 0 disables retrying).
 
 /** HTTP statuses a retry can plausibly fix: request-timeout and 5xx/429. */
 export function isTransientHttpStatus(status: number): boolean {
@@ -134,7 +135,10 @@ export function isTransientHttpStatus(status: number): boolean {
 }
 
 export interface TransientRetryOptions {
-  /** Attempts after the first; 0 disables retrying. Default 5 (6 tries). */
+  /**
+   * Attempts after the first; 0 disables retrying. Defaults to
+   * DOCS_SYNC_TRANSIENT_RETRIES, itself 5 (6 tries) when unset.
+   */
   retries?: number;
   /** Delay before the first retry in ms; doubles each attempt. Default 500. */
   backoffMs?: number;
@@ -146,6 +150,32 @@ export const DEFAULT_TRANSIENT_RETRIES = 5;
 export const DEFAULT_TRANSIENT_RETRY_BACKOFF_MS = 500;
 
 /**
+ * The retry count from DOCS_SYNC_TRANSIENT_RETRIES, mirroring parseTimeoutMs:
+ * a non-negative integer of retries after the first attempt (0 disables
+ * retrying), any other value rejected with a warning that keeps the default.
+ */
+export function parseTransientRetries(env: SyncEnv = process.env): number {
+  const raw = env.DOCS_SYNC_TRANSIENT_RETRIES;
+  const trimmed = raw?.trim();
+  if (trimmed && /^\d+$/.test(trimmed)) {
+    const value = Number(trimmed);
+    if (Number.isSafeInteger(value)) return value;
+  }
+  // A set-but-unusable value must not fall back invisibly: the operator tuned
+  // the retry window for a reason (a sustained remote incident), so say the
+  // value was rejected and which count actually applies — the same way
+  // parseTimeoutMs warns on a DOCS_SYNC_FETCH_TIMEOUT_MS fallback.
+  if (raw !== undefined) {
+    const message = `DOCS_SYNC_TRANSIENT_RETRIES=${JSON.stringify(raw)} is not a non-negative integer; using the default ${DEFAULT_TRANSIENT_RETRIES} retries`;
+    console.warn(message);
+    if (env.GITHUB_ACTIONS === "true") {
+      console.log(`::warning title=Docs sync transient retries::${message}`);
+    }
+  }
+  return DEFAULT_TRANSIENT_RETRIES;
+}
+
+/**
  * Runs `attempt` until it yields a non-transient response, retrying transient
  * statuses and network errors. When the retries are exhausted the last
  * transient response is returned (or the last error rethrown) so the caller
@@ -155,7 +185,7 @@ export async function retryTransientFetchFailures<T>(
   attempt: () => Promise<TimedResponse<T>>,
   opts: TransientRetryOptions = {}
 ): Promise<TimedResponse<T>> {
-  const retries = Math.max(0, opts.retries ?? DEFAULT_TRANSIENT_RETRIES);
+  const retries = Math.max(0, opts.retries ?? parseTransientRetries());
   const backoffMs = opts.backoffMs ?? DEFAULT_TRANSIENT_RETRY_BACKOFF_MS;
   const sleep =
     opts.sleep ?? (ms => new Promise<void>(resolve => setTimeout(resolve, ms)));

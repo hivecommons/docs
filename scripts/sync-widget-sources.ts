@@ -16,7 +16,10 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { fetchTextWithTimeout } from "./fetch-with-timeout";
+import {
+  fetchTextWithTimeout,
+  retryTransientFetchFailures,
+} from "./fetch-with-timeout";
 import { HIVE_WIDGET_PINNED_REF } from "../src/lib/skins/source-ref";
 
 /** Hive ref the widget sources are copied from. Same pin as the skin schema. */
@@ -49,7 +52,9 @@ interface FetchResult {
 
 async function fetchWidget(name: string): Promise<FetchResult> {
   const url = `${BASE_SOURCE}${name}.widget.jsx`;
-  return fetchTextWithTimeout(url);
+  // raw.githubusercontent.com occasionally flakes with a transient 503
+  // ("Backend.max_conn reached", #975); retry those before failing the build.
+  return retryTransientFetchFailures(() => fetchTextWithTimeout(url));
 }
 
 function ensureTargetDir(): void {

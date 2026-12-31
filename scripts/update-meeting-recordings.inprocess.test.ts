@@ -162,6 +162,9 @@ describe("update-meeting-recordings (in-process)", () => {
         throw new Error("network down");
       })
     );
+    // Retries off: this case asserts the fallback, not the ~15.5s retry
+    // window the fetch would otherwise sleep through before failing.
+    vi.stubEnv("DOCS_SYNC_TRANSIENT_RETRIES", "0");
 
     await runInProcess();
 
@@ -177,6 +180,9 @@ describe("update-meeting-recordings (in-process)", () => {
   it("marks a scheduled refresh failed when the feed cannot be read", async () => {
     vi.stubEnv("GITHUB_EVENT_NAME", "schedule");
     vi.stubEnv("npm_lifecycle_event", "npx");
+    // Retries off: a persistent 503 is transient-class, so the retry window
+    // would sleep ~15.5s before the run gives up and marks itself failed.
+    vi.stubEnv("DOCS_SYNC_TRANSIENT_RETRIES", "0");
     stubFeed("", false, 503);
 
     try {
@@ -194,6 +200,9 @@ describe("update-meeting-recordings (in-process)", () => {
       channelId: CHANNEL_ID,
       recordings: [],
     });
+    // Retries off, as above: the case asserts the reported status, not the
+    // retry window a persistent 503 sleeps through first.
+    vi.stubEnv("DOCS_SYNC_TRANSIENT_RETRIES", "0");
     stubFeed("", false, 503);
 
     await runInProcess();
@@ -217,6 +226,7 @@ describe("update-meeting-recordings (in-process)", () => {
         throw "plain string failure";
       })
     );
+    vi.stubEnv("DOCS_SYNC_TRANSIENT_RETRIES", "0");
 
     await runInProcess();
 

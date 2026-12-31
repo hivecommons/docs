@@ -1,1 +1,0 @@
-- The navbar GitHub stats now show "–" until live shields.io data loads, and keep it if the fetch fails, instead of showing made-up star/fork/watcher counts (hivecommons/docs#1027).

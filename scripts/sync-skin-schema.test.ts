@@ -95,6 +95,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   cwdSpy.mockRestore();
   exitSpy.mockRestore();
   logSpy.mockRestore();
@@ -158,6 +159,9 @@ describe("sync-skin-schema main()", () => {
     globalThis.fetch = (async () => {
       throw new Error("net down");
     }) as typeof globalThis.fetch;
+    // Retries off: this case asserts the fallback, not the retry window the
+    // fetch would otherwise spend ~15.5s sleeping through before failing.
+    vi.stubEnv("DOCS_SYNC_TRANSIENT_RETRIES", "0");
     process.argv[1] = scriptPath;
     vi.resetModules();
     await import(scriptPath);
@@ -173,11 +177,44 @@ describe("sync-skin-schema main()", () => {
     globalThis.fetch = (async () => {
       throw "net down";
     }) as typeof globalThis.fetch;
+    vi.stubEnv("DOCS_SYNC_TRANSIENT_RETRIES", "0");
     process.argv[1] = scriptPath;
     vi.resetModules();
     await import(scriptPath);
     await new Promise(resolve => setTimeout(resolve, 50));
     expect(exitSpy).not.toHaveBeenCalled();
+  });
+
+  it("retries a transient 503 and syncs the schema anyway", async () => {
+    // The Fastly "Backend.max_conn reached" flake from hivecommons/docs#975:
+    // the first fetch answers 503, the retry succeeds, and the run must not
+    // fail (or silently keep the committed copy) on the flake alone.
+    let flaked = false;
+    requestedUrls = [];
+    globalThis.fetch = (async (input: string | URL | Request) => {
+      const url = String(input instanceof Request ? input.url : input);
+      requestedUrls.push(url);
+      if (!flaked) {
+        flaked = true;
+        return new Response("busy", {
+          status: 503,
+          statusText: "Service Unavailable",
+        });
+      }
+      return new Response(SCHEMA_BODY, { status: 200, statusText: "OK" });
+    }) as typeof globalThis.fetch;
+    await runScript();
+    expect(flaked).toBe(true);
+    expect(requestedUrls).toEqual([
+      `https://raw.githubusercontent.com/hivecommons/hive/${HIVE_SKIN_PINNED_REF}/src/pkg/dashboard/skin/skin.schema.json`,
+      `https://raw.githubusercontent.com/hivecommons/hive/${HIVE_SKIN_PINNED_REF}/src/pkg/dashboard/skin/skin.schema.json`,
+    ]);
+    expect(
+      fs.readFileSync(
+        path.join(caseDir, "src", "lib", "skins", "schema.json"),
+        "utf8"
+      )
+    ).toBe(NORMALIZED);
   });
 
   it("honours the HIVE_SKIN_REF override", async () => {

@@ -4,6 +4,7 @@ import {
   fetchBytesWithTimeout,
   fetchTextWithTimeout,
   parseTimeoutMs,
+  parseTransientRetries,
   retryTransientFetchFailures,
 } from "./fetch-with-timeout";
 
@@ -143,6 +144,12 @@ describe("FetchTimeoutError", () => {
 
 describe("retryTransientFetchFailures", () => {
   const noSleep = async () => {};
+
+  afterEach(() => {
+    // The DOCS_SYNC_TRANSIENT_RETRIES test below stubs the environment; a
+    // leaked value would change the default-retry tests' attempt counts.
+    vi.unstubAllEnvs();
+  });
 
   it("returns the first non-transient response without retrying", async () => {
     const attempt = vi.fn(async () => ({
@@ -322,6 +329,19 @@ describe("retryTransientFetchFailures", () => {
     await expect(p).resolves.toMatchObject({ status: 200 });
     expect(attempt).toHaveBeenCalledTimes(2);
   });
+
+  it("reads the retry count from DOCS_SYNC_TRANSIENT_RETRIES", async () => {
+    vi.stubEnv("DOCS_SYNC_TRANSIENT_RETRIES", "1");
+    const attempt = vi.fn(async () => ({
+      ok: false,
+      status: 503,
+      statusText: "Service Unavailable",
+      body: "",
+    }));
+    const res = await retryTransientFetchFailures(attempt, { sleep: noSleep });
+    expect(res.status).toBe(503);
+    expect(attempt).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("parseTimeoutMs", () => {
@@ -374,6 +394,77 @@ describe("parseTimeoutMs", () => {
     parseTimeoutMs({ DOCS_SYNC_FETCH_TIMEOUT_MS: "0", GITHUB_ACTIONS: "true" });
     expect(logSpy).toHaveBeenCalledWith(
       '::warning title=Docs sync fetch timeout::DOCS_SYNC_FETCH_TIMEOUT_MS="0" is not a positive integer of milliseconds; using the default 30000 ms'
+    );
+  });
+});
+
+describe("parseTransientRetries", () => {
+  let warnSpy: ReturnType<typeof vi.spyOn>;
+  let logSpy: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    warnSpy.mockRestore();
+    logSpy.mockRestore();
+  });
+
+  it("falls back to the default for missing or invalid values", () => {
+    expect(parseTransientRetries({})).toBe(5);
+    expect(parseTransientRetries({ DOCS_SYNC_TRANSIENT_RETRIES: "abc" })).toBe(
+      5
+    );
+    expect(parseTransientRetries({ DOCS_SYNC_TRANSIENT_RETRIES: "-1" })).toBe(
+      5
+    );
+    expect(parseTransientRetries({ DOCS_SYNC_TRANSIENT_RETRIES: "1.5" })).toBe(
+      5
+    );
+    // Beyond Number.MAX_SAFE_INTEGER: an integer the runtime cannot count.
+    expect(
+      parseTransientRetries({ DOCS_SYNC_TRANSIENT_RETRIES: "9007199254740993" })
+    ).toBe(5);
+  });
+
+  it("accepts a non-negative integer, including 0 to disable retrying", () => {
+    expect(parseTransientRetries({ DOCS_SYNC_TRANSIENT_RETRIES: "3" })).toBe(3);
+    expect(parseTransientRetries({ DOCS_SYNC_TRANSIENT_RETRIES: "0" })).toBe(0);
+  });
+
+  it("warns when a set value is rejected, naming the variable, value and fallback", () => {
+    expect(parseTransientRetries({ DOCS_SYNC_TRANSIENT_RETRIES: "nope" })).toBe(
+      5
+    );
+    expect(warnSpy).toHaveBeenCalledWith(
+      'DOCS_SYNC_TRANSIENT_RETRIES="nope" is not a non-negative integer; using the default 5 retries'
+    );
+    // Whitespace-only counts as set-and-rejected too, and the raw value is
+    // quoted so the emptiness is visible in the warning.
+    expect(parseTransientRetries({ DOCS_SYNC_TRANSIENT_RETRIES: "  " })).toBe(
+      5
+    );
+    expect(warnSpy).toHaveBeenLastCalledWith(
+      'DOCS_SYNC_TRANSIENT_RETRIES="  " is not a non-negative integer; using the default 5 retries'
+    );
+  });
+
+  it("does not warn when the variable is unset or valid", () => {
+    parseTransientRetries({});
+    parseTransientRetries({ DOCS_SYNC_TRANSIENT_RETRIES: "0" });
+    expect(warnSpy).not.toHaveBeenCalled();
+    expect(logSpy).not.toHaveBeenCalled();
+  });
+
+  it("raises the rejection as a GitHub Actions annotation under Actions", () => {
+    parseTransientRetries({
+      DOCS_SYNC_TRANSIENT_RETRIES: "-1",
+      GITHUB_ACTIONS: "true",
+    });
+    expect(logSpy).toHaveBeenCalledWith(
+      '::warning title=Docs sync transient retries::DOCS_SYNC_TRANSIENT_RETRIES="-1" is not a non-negative integer; using the default 5 retries'
     );
   });
 });

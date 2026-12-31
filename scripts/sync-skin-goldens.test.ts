@@ -133,6 +133,9 @@ describe("sync-skin-goldens main()", () => {
     async thrown => {
       seed("kept");
       failFetch(thrown);
+      // Retries off: eight goldens would otherwise each burn the full
+      // ~15.5s retry window before falling back to the committed copy.
+      vi.stubEnv("DOCS_SYNC_TRANSIENT_RETRIES", "0");
       await runScript(() => warnSpy.mock.calls.length === NAMES.length);
       expect(exitSpy).not.toHaveBeenCalled();
       expect(read("week")).toBe("kept");
@@ -141,6 +144,7 @@ describe("sync-skin-goldens main()", () => {
 
   it("fails when the network fails and there is no copy", async () => {
     failFetch(new Error("net down"));
+    vi.stubEnv("DOCS_SYNC_TRANSIENT_RETRIES", "0");
     await runScript(() => exitSpy.mock.calls.length > 0);
     expect(exitSpy).toHaveBeenCalledWith(1);
   });

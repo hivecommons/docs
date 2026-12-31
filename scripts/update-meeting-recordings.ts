@@ -1,6 +1,9 @@
 import fs from "fs";
 import path from "path";
-import { fetchTextWithTimeout } from "./fetch-with-timeout";
+import {
+  fetchTextWithTimeout,
+  retryTransientFetchFailures,
+} from "./fetch-with-timeout";
 
 const DATA_PATH = path.join(process.cwd(), "data", "meeting-recordings.json");
 const FEED_URL =
@@ -124,7 +127,11 @@ async function main() {
   let fetched: Recording[] = [];
 
   try {
-    const response = await fetchTextWithTimeout(FEED_URL);
+    // The feed flakes like any other remote (#975); retry transient statuses
+    // so a scheduled refresh does not fail on a blip it has no re-run for.
+    const response = await retryTransientFetchFailures(() =>
+      fetchTextWithTimeout(FEED_URL)
+    );
     if (!response.ok)
       throw new Error(`YouTube feed returned ${response.status}`);
     // A 200 that carries no entries (an interstitial page, a changed format)

@@ -20,7 +20,10 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { fetchTextWithTimeout } from "./fetch-with-timeout";
+import {
+  fetchTextWithTimeout,
+  retryTransientFetchFailures,
+} from "./fetch-with-timeout";
 import { HIVE_SKIN_PINNED_REF } from "../src/lib/skins/source-ref";
 
 /** Hive ref the built-in skins are read from. Same pin as the schema. */
@@ -99,7 +102,12 @@ export function extractFontUi(css: string): string {
 }
 
 async function fetchText(pathSuffix: string): Promise<string | null> {
-  const response = await fetchTextWithTimeout(`${BASE_SOURCE}${pathSuffix}`);
+  // raw.githubusercontent.com occasionally flakes with a transient 503
+  // ("Backend.max_conn reached", #975); retry those so a flake does not
+  // silently skip the catalogue refresh.
+  const response = await retryTransientFetchFailures(() =>
+    fetchTextWithTimeout(`${BASE_SOURCE}${pathSuffix}`)
+  );
   if (!response.ok) {
     return null;
   }

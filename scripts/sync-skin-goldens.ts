@@ -14,7 +14,10 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { fetchTextWithTimeout } from "./fetch-with-timeout";
+import {
+  fetchTextWithTimeout,
+  retryTransientFetchFailures,
+} from "./fetch-with-timeout";
 import { HIVE_SKINMARKET_PINNED_REF } from "../src/lib/skins/source-ref";
 
 /** Hive ref the goldens are copied from. */
@@ -48,7 +51,11 @@ async function syncGolden(name: string): Promise<void> {
 
   let response: Awaited<ReturnType<typeof fetchTextWithTimeout>>;
   try {
-    response = await fetchTextWithTimeout(url);
+    // raw.githubusercontent.com occasionally flakes with a transient 503
+    // ("Backend.max_conn reached", #975); retry those before falling back.
+    response = await retryTransientFetchFailures(() =>
+      fetchTextWithTimeout(url)
+    );
   } catch (error) {
     if (previous === undefined) throw error;
     console.warn(

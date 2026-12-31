@@ -117,6 +117,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   cwdSpy.mockRestore();
   exitSpy.mockRestore();
   logSpy.mockRestore();
@@ -207,6 +208,9 @@ describe("sync-builtin-skins main()", () => {
   it("treats a helper result with no body as missing", async () => {
     vi.doMock("./fetch-with-timeout", () => ({
       fetchTextWithTimeout: async () => ({ ok: true, status: 200 }),
+      // The script routes fetchTextWithTimeout through the retry helper;
+      // pass it through so this case still exercises the missing body.
+      retryTransientFetchFailures: async (attempt: () => unknown) => attempt(),
     }));
     try {
       process.argv[1] = scriptPath;
@@ -250,6 +254,9 @@ describe("sync-builtin-skins main()", () => {
     globalThis.fetch = (async () => {
       throw new Error("net down");
     }) as typeof globalThis.fetch;
+    // Retries off: this case asserts the fallback, not the ~15.5s retry
+    // window the fetch would otherwise sleep through before failing.
+    vi.stubEnv("DOCS_SYNC_TRANSIENT_RETRIES", "0");
     await runScript();
     expect(exitSpy).not.toHaveBeenCalled();
     expect(fs.readFileSync(generatedPath(), "utf8")).toBe(
@@ -263,6 +270,7 @@ describe("sync-builtin-skins main()", () => {
     globalThis.fetch = (async () => {
       throw "net down";
     }) as typeof globalThis.fetch;
+    vi.stubEnv("DOCS_SYNC_TRANSIENT_RETRIES", "0");
     await runScript();
     expect(exitSpy).not.toHaveBeenCalled();
   });

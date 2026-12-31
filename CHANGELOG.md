@@ -5,6 +5,160 @@ this file. The format is based on Keep a Changelog; each dated section is
 rolled up from `changelog.d/` fragments by `npm run rollup-changelog`
 (see `changelog.d/README.md` and `runbooks/changelog-rollup.md`).
 
+## [2026-12-31]
+
+### Added
+
+- `CHANGELOG.md` now exists: the 230 `changelog.d/` fragments accumulated
+  since #253 are rolled up into a dated Keep-a-Changelog section, and
+  `npm run rollup-changelog` (`runbooks/changelog-rollup.md`) assembles future
+  fragments into new sections and deletes the ones it consumed. `npm test`
+  now fails once more than 25 unconsumed fragments accumulate, so the
+  user-visible change record can no longer fall indefinitely behind the
+  changes that ship (hivecommons/docs#1019).
+- The NPS relay's request log line and internal-error line now share a short
+  `requestId`, and the internal-error line is single-line JSON with route,
+  method and status, so a 500 can be joined to its request
+  (hivecommons/docs#1020).
+- The NPS relay now logs the verified `installId` on `nps` and `nps-register`
+  request lines and lists the evicted entries' `installIds` (up to 10) on the
+  `nps relay evicted unpulled entries` line, so an operator can trace one
+  hive's submission across the hive, relay and hub (hivecommons/docs#1021).
+- The Kapa.ai "Ask AI" widget's only switch, the build-time
+  `NEXT_PUBLIC_KAPA_WEBSITE_ID` Netlify variable, is now documented: the
+  README Development section names it, and `runbooks/kapa-widget.md` covers
+  enabling, disabling (Kapa outage or CSP incident) and verifying the widget,
+  pinned by a claims test like every other runbook
+  (hivecommons/docs#1031).
+- The repository README now documents the site's build-time environment
+  variables (`NEXT_PUBLIC_BRANCH`, `NEXT_PUBLIC_BASE_URL`, `HIVE_DOCS_PATH`)
+  in a "Build-time environment variables" list under Development, and a new
+  consistency test fails a PR that reads a `process.env.*` variable under
+  `src/` without accounting for it, so a variable cannot be added
+  undocumented (hivecommons/docs#1032).
+- The `search index skipped unreadable pages` line now lists the skipped
+  pages themselves (up to 10 `project/path` values, alongside the existing
+  `count`), so an operator can fix the missing nav files without
+  reproducing the index build locally; the site-rollback runbook step and
+  its claims test pin the new field (hivecommons/docs#1045).
+- The production deploy smoke check now probes the NPS relay: an
+  unauthenticated `GET /api/nps/pending` must return `401`, so an unset or
+  malformed `NPS_RELAY_HUB_SECRET_SHA256` (503) or a missing `nps` function
+  (404) fails the deploy instead of silently evicting unpulled responses
+  (hivecommons/docs#1074).
+
+### Changed
+
+- The ESLint gate now fails on any warning: `npm run lint` runs with
+  `--max-warnings 0`, taking the interim `--max-warnings 68` ratchet from
+  hivecommons/docs#1059 to zero by clearing the 68 warnings it still allowed —
+  stale `eslint-disable` directives and unused imports removed,
+  `no-explicit-any` turned off for `src/__tests__/**` test doubles, and the
+  intentional `<img>` uses and hover-only dropdown wrappers now carry inline
+  disables that state the reason (hivecommons/docs#1050).
+
+### Fixed
+
+- `npm run sync-sibling-docs` now warns (and raises a GitHub Actions annotation
+  on the run) when a Spek style replacement no longer matches the current
+  upstream Spektacular prose, instead of silently skipping the rotted pair
+  (hivecommons/docs#1017).
+- The navbar GitHub stats now show "–" until live shields.io data loads, and keep it if the fetch fails, instead of showing made-up star/fork/watcher counts (hivecommons/docs#1027).
+- Links in synced Hive pages to `inception.md` now open that page on GitHub, not the unrelated Inception API reference page that has the same file name, so their section anchors work again (hivecommons/docs#1028).
+- Setting `DOCS_SYNC_FETCH_TIMEOUT_MS` to a value that is not a positive
+  integer of milliseconds now prints a warning naming the rejected value and
+  the 30s default actually used, instead of silently falling back to it
+  (hivecommons/docs#1030).
+- The `runbooks/site-rollback.md` triage section no longer lists
+  `sync-widget-sources.ts` and `sync-skin-goldens.ts` among the syncs that
+  catch their own failure and exit 0: both exit 1 on HTTP errors (a widget
+  missing at the pinned ref, any non-2xx fetch), so on Netlify they do raise
+  the `Docs sync fell back` annotation. The runbook's claims test now pins
+  that split so the enumeration cannot drift again (hivecommons/docs#1041).
+- The `Refresh docs/content mirrors` workflow no longer says in its source
+  comment that the syncs fetch `hivecommons/hive@v5`: they have fetched `v6`
+  since the docs source retarget in #932. A claims test now asserts the
+  workflow comment and the `sync-hive-docs.ts` default branch stay in sync,
+  so a future retarget cannot leave the comment behind again
+  (hivecommons/docs#1042).
+- The meeting-recordings runbook no longer presents the Netlify build hook as the daily site rebuild; it names dispatching `deploy-production.yml` as the way to republish (#1046).
+- The `Refresh docs/content mirrors` workflow's source comment no longer
+  omits Buzzsaw and Quorum from its two project lists: both have been
+  synced into `docs/content/` daily since #982, and an operator reading a
+  failed run was told those mirrors were covered elsewhere. The workflow's
+  claims test now pins both lists to `PROJECTS` in
+  `scripts/sync-sibling-docs.ts`, so the next project addition cannot
+  leave the comment behind again (hivecommons/docs#1047).
+- The README "How content is sourced" section now documents
+  `DOCS_SYNC_FETCH_TIMEOUT_MS` (30s default, a positive integer of
+  milliseconds), so the section the "Build-time environment variables"
+  subsection points at as the list of content-sync variables names every
+  `DOCS_SYNC_*` knob instead of leaving the sync fetch timeout documented
+  only in CONTRIBUTING.md (hivecommons/docs#1048). A consistency test now
+  fails a PR that reads a new `DOCS_SYNC_*` variable under `scripts/`
+  without naming it in that section.
+- The Spek style-replacement tables for the Spektacular README and its two
+  tutorials no longer carry the 63 entries (22 readme, 35 getting-started,
+  6 unknown-criteria) whose upstream prose was reworded to use the Spek
+  nickname natively, so production deploys stop raising a standing wall of
+  "style replacement no longer matches upstream" annotations that buried the
+  `Docs sync fell back` signals the rollback runbook triages on
+  (hivecommons/docs#1049).
+- `npm run lint` now fails when ESLint reports more than 68 warnings
+  (`--max-warnings 68`), so warn-severity rules can no longer accumulate
+  unnoticed; lower the cap as existing warnings are fixed
+  (hivecommons/docs#1050).
+- The daily **Refresh docs/content mirrors** pull request body no longer ends
+  `Refs #496`: the hive supersession sweep read that as a claim on the
+  long-closed drift issue and closed each day's resync PR unmerged while the
+  workflow stayed green, so the committed mirrors under `docs/content/` — the
+  production rollback fallback — silently stopped updating. The
+  `docs-mirror-refresh` runbook now covers recognizing and recovering from a
+  refresh PR closed unmerged (hivecommons/docs#1069).
+- The GitHub Agentic Workflows reference (`.github/aw/github-agentic-workflows.md`)
+  renders as documentation again: a stray four-backtick fence swallowed 374
+  lines of the `jobs:`, `engine:` and `safe-outputs:` schema reference into one
+  unlabeled code block (hivecommons/docs#1073).
+- `npm run lint:md` and the Markdown Lint workflow now also cover
+  `.github/**/*.md`, so markdown under `.github/` is checked by the same
+  markdown lint as the rest of the repository and this corruption class is
+  caught before merge (hivecommons/docs#1073).
+- Authored pages no longer link the Hive repository at the frozen `v5`
+  branch while the site serves and syncs `v6`: the community intro, the join
+  page, the integrations page, the governor reference and the Spektacular
+  runs guide now link this site's own pages for sandbox isolation, OpenBao,
+  upstream watch, governor thresholds and the Spektacular stage runner, and
+  `ADOPTERS.md` and unsynced Hive files at `v6`; the Spektacular runs guide's
+  "which Hive" note now names `v6` (hivecommons/docs#1081). A new claims
+  test fails when an authored page links any non-current Hive version
+  branch, so the next retarget cannot leave frozen-branch links behind
+  again.
+- The site-rollback runbook's post-restore verification step no longer tells
+  on-call that a 404 URL renders `public/404.html`, which production never
+  serves as an error page; it now names the branded not-found page
+  (`NotFoundUI`) that a root 404 URL actually renders, so the acceptance
+  check can be executed as written (hivecommons/docs#1083).
+- All prebuild sync fetches now retry transient failures (HTTP 5xx/429/408
+  and thrown network errors) with a doubling backoff, not just the hive and
+  sibling-project doc syncs (hivecommons/docs#1087). A sub-second CDN flake
+  from `raw.githubusercontent.com` could previously fail the whole Build job
+  — or silently skip a skin schema/goldens/widget/catalogue refresh or the
+  meeting-recordings refresh — with no automatic re-run. The retry count is
+  tunable via `DOCS_SYNC_TRANSIENT_RETRIES` (default 5 retries after the
+  first attempt, ~15.5s in total; `0` fails on the first attempt).
+
+### Security
+
+- The `/docs` Content-Security-Policy now sets `object-src 'none'` explicitly
+  instead of inheriting `default-src 'self'`, and the baseline tests pin it
+  (hivecommons/docs#1058).
+- The development tree no longer locks `qs` 6.15.1 and `minimatch` 10.2.6
+  under `@stryker-mutator/core`: the scoped overrides now force `minimatch`
+  `^11.0.25` and `typed-rest-client`'s `qs` to `^6.17.1`, clearing the six
+  published advisories against those versions (GHSA-4mjr-xmp4-gh2g and
+  others); `npm audit` on the lockfile now reports no advisories
+  (hivecommons/docs#1076).
+
 ## [2026-12-30 — initial roll-up]
 
 ### Added

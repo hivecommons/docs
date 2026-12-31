@@ -129,7 +129,12 @@ CI's build uses the strict behavior; Netlify sets `DOCS_SYNC_OPTIONAL=1` in
 Sync fetches time out after 30s by default; set `DOCS_SYNC_FETCH_TIMEOUT_MS`
 to change that — a positive integer of milliseconds, for example
 `DOCS_SYNC_FETCH_TIMEOUT_MS=60000`. Any other value is rejected with a
-warning and the 30s default is kept.
+warning and the 30s default is kept. Transient fetch failures (HTTP
+5xx/429/408 and thrown network errors) are retried with a doubling backoff
+before a sync step fails on them; set `DOCS_SYNC_TRANSIENT_RETRIES` to
+change the number of retries after the first attempt — a non-negative
+integer, `0` to fail on the first attempt. Any other value is rejected with
+a warning and the default of 5 retries is kept.
 
 ## Code review requirements
 

@@ -78,6 +78,14 @@ fails the step quickly instead of hanging the build until the job timeout:
 integer of milliseconds, for example `DOCS_SYNC_FETCH_TIMEOUT_MS=60000`;
 any other value is rejected with a warning and the 30s default is kept.
 
+Transient fetch failures — HTTP 5xx/429/408 responses and thrown network
+errors — are retried with a doubling backoff (six tries, ~15.5s in total)
+before a sync step fails on them, so a sub-second CDN flake does not fail the
+build. Set `DOCS_SYNC_TRANSIENT_RETRIES` to change the number of retries
+after the first attempt — a non-negative integer, for example
+`DOCS_SYNC_TRANSIENT_RETRIES=0` to fail on the first attempt; any other
+value is rejected with a warning and the default of 5 retries is kept.
+
 ## Development
 
 Requires Node.js 22.19 or newer (`.nvmrc` pins 22, matching CI).

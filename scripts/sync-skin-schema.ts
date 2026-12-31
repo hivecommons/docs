@@ -19,7 +19,10 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { fetchTextWithTimeout } from "./fetch-with-timeout";
+import {
+  fetchTextWithTimeout,
+  retryTransientFetchFailures,
+} from "./fetch-with-timeout";
 import { HIVE_SKIN_PINNED_REF } from "../src/lib/skins/source-ref";
 
 /** Hive ref the schema is copied from. v6-only package; newest v6 tag. */
@@ -38,7 +41,11 @@ export function formatSchema(raw: string): string {
 }
 
 async function main() {
-  const response = await fetchTextWithTimeout(SCHEMA_SOURCE);
+  // raw.githubusercontent.com occasionally flakes with a transient 503
+  // ("Backend.max_conn reached", #975); retry those before failing the build.
+  const response = await retryTransientFetchFailures(() =>
+    fetchTextWithTimeout(SCHEMA_SOURCE)
+  );
   if (!response.ok) {
     throw new Error(
       `failed to fetch ${SCHEMA_SOURCE}: ${response.status} ${response.statusText}`

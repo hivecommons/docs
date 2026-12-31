@@ -1,1 +1,0 @@
-- Links in synced Hive pages to `inception.md` now open that page on GitHub, not the unrelated Inception API reference page that has the same file name, so their section anchors work again (hivecommons/docs#1028).

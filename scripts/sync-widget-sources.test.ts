@@ -111,6 +111,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllEnvs();
   cwdSpy.mockRestore();
   exitSpy.mockRestore();
   logSpy.mockRestore();
@@ -253,6 +254,9 @@ describe("sync-widget-sources main()", () => {
     globalThis.fetch = (async () => {
       throw new Error("net down");
     }) as typeof globalThis.fetch;
+    // Retries off: seven widgets would otherwise each burn the full ~15.5s
+    // retry window before falling back to the committed copy.
+    vi.stubEnv("DOCS_SYNC_TRANSIENT_RETRIES", "0");
     await runScript();
     expect(exitSpy).not.toHaveBeenCalled();
     expect(fs.readFileSync(path.join(dir, "activity.widget.jsx"), "utf8")).toBe(
@@ -264,6 +268,7 @@ describe("sync-widget-sources main()", () => {
     globalThis.fetch = (async () => {
       throw new Error("net down");
     }) as typeof globalThis.fetch;
+    vi.stubEnv("DOCS_SYNC_TRANSIENT_RETRIES", "0");
     await runScript();
     await vi.waitFor(() => expect(exitSpy).toHaveBeenCalledWith(1));
     // The build must fail on the fetch error itself: deleting the rethrow in
@@ -288,6 +293,9 @@ describe("sync-widget-sources main()", () => {
       if (name !== "hive-status") statusForWidget[name] = 200;
     }
     stubFetch();
+    // Retries off: a persistent 500 is transient-class, so the retry window
+    // would sleep ~15.5s before the script gives up and exits 1.
+    vi.stubEnv("DOCS_SYNC_TRANSIENT_RETRIES", "0");
     await runScript();
     expect(exitSpy).toHaveBeenCalledWith(1);
   });
