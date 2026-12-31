@@ -51,7 +51,7 @@ Not ready to bring a whole project? You're still welcome:
 
 - **Run a hive** against your own repositories — see
   [Getting started with Hive](/docs/hive/getting-started) and add yourself to
-  [ADOPTERS.md](https://github.com/hivecommons/hive/blob/v5/ADOPTERS.md).
+  [ADOPTERS.md](https://github.com/hivecommons/hive/blob/v6/ADOPTERS.md).
 - **Contribute** to any repository in the organization —
   [CONTRIBUTING.md](https://github.com/hivecommons/.github/blob/main/CONTRIBUTING.md)
   covers the contributor ladder.

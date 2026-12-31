@@ -66,7 +66,7 @@ The result is an **elastic swarm**: a three-person project can have a dozen cont
 
 **We require design discussion before non-trivial PRs.** That is a trust level, not a workaround: [*Measured* mode](/docs/hive/acmm-policy-matrix#policy-modes) = agents may only file findings and proposals as issues — no code, no PRs — so the discussion happens first; *Holdgated* = PRs are opened with a `hold` label and a human must review and release; *Full* (L6) = merge on green. Start at Measured. You never have to move up.
 
-**Can it open PRs to our upstream repo?** Yes, if you install it there. Or run it on a fork ([`upstream_watch`](https://github.com/hivecommons/hive/blob/v5/src/docs/upstream-watch.md) keeps the fork current) and push reviewed PRs upstream yourself.
+**Can it open PRs to our upstream repo?** Yes, if you install it there. Or run it on a fork ([`upstream_watch`](/docs/hive/operations/automation-and-review/upstream-watch) keeps the fork current) and push reviewed PRs upstream yourself.
 
 **Do maintainers have to run it?** A maintainer configures it (or uses the hosted hub). Optionally, outside contributors can work your curated queue through the [contributor relay](#contributor-relay-a-swarm-working-on-your-behalf) with their own models and compute, under your prompts and limits, without repo permissions.
 
@@ -74,7 +74,7 @@ The result is an **elastic swarm**: a three-person project can have a dozen cont
 
 **Our AI policy needs AI use disclosed.** [`governor.attribution_trailer`](/docs/hive/governor) (default on) ends each agent pull request description with a footer that names the agent, backend and model. It is not a commit trailer.
 
-**Who already runs Hive?** Hive's [ADOPTERS.md](https://github.com/hivecommons/hive/blob/v5/ADOPTERS.md) lists the organizations that use it, each marked Production, Pre-production or Evaluation. If you run Hive, add your organization with a pull request against that file.
+**Who already runs Hive?** Hive's [ADOPTERS.md](https://github.com/hivecommons/hive/blob/v6/ADOPTERS.md) lists the organizations that use it, each marked Production, Pre-production or Evaluation. If you run Hive, add your organization with a pull request against that file.
 
 **Showcase in 5 steps:** fork → pick one clear issue → set Hive to Holdgated on that area → review the PR it opens → push upstream if you like it. That is the intended first run.
 
@@ -99,7 +99,7 @@ The result is an **elastic swarm**: a three-person project can have a dozen cont
 
 - [Get started with Crux](/docs/crux/overview/introduction)
 - [Getting started](/docs/hive/getting-started)
-- [Who runs Hive (ADOPTERS.md)](https://github.com/hivecommons/hive/blob/v5/ADOPTERS.md)
+- [Who runs Hive (ADOPTERS.md)](https://github.com/hivecommons/hive/blob/v6/ADOPTERS.md)
 - [Hive introduction](/docs/hive/overview/introduction)
 - [Video: How Hive works](https://www.youtube.com/watch?v=uo1KGTyJJyU)
 - [KubeCon NA 2026 lightning talk: Maintaining at Agent Speed with Hive Commons](https://www.youtube.com/watch?v=TidpxLvNwFU)

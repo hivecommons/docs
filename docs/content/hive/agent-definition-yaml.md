@@ -2,9 +2,9 @@
 
 **The `AgentDefinition` YAML is hive's *portable* agent format — a single, self-contained document (`kind: AgentDefinition`) that describes one whole agent: its identity, its engine, its behavior, and even its work prompt. This is the file the dashboard's `+ agent → Import from URL` overlay points you at, and it is exactly the schema that overlay reads. This page documents every field, grouped to match the file's structure.**
 
-If you clicked **+ agent** in the dashboard and were sent to [`src/examples/agents/customized-agent.yaml`](https://github.com/hivecommons/hive/blob/v5/src/examples/agents/customized-agent.yaml) for an example, this is the reference for that file. For the *other* way agents are configured — inline entries under `agents:` in `hive.yaml`, using snake_case keys — see [Agent Configuration](agent-configuration.md). The two describe the same underlying agent; they differ only in shape and casing (see [How this maps to `hive.yaml`](#how-this-maps-to-hiveyaml) below).
+If you clicked **+ agent** in the dashboard and were sent to [`src/examples/agents/customized-agent.yaml`](https://github.com/hivecommons/hive/blob/v6/src/examples/agents/customized-agent.yaml) for an example, this is the reference for that file. For the *other* way agents are configured — inline entries under `agents:` in `hive.yaml`, using snake_case keys — see [Agent Configuration](agent-configuration.md). The two describe the same underlying agent; they differ only in shape and casing (see [How this maps to `hive.yaml`](#how-this-maps-to-hiveyaml) below).
 
-> **Which Hive does this document?** This page tracks the current **Hive `v5` branch** — the active release line (`v4` is frozen; see [Release channels](release-channels.md)). The dashboard's **Import from URL** overlay links to the example at `https://github.com/hivecommons/hive/blob/HEAD/src/examples/agents/customized-agent.yaml`; `HEAD` resolves to the repository's default branch, which carries the same file.
+> **Which Hive does this document?** This page tracks the current **Hive `v6` branch** — the active release line (`v5` and `v4` are frozen; see [Release channels](release-channels.md)). The dashboard's **Import from URL** overlay links to the example at `https://github.com/hivecommons/hive/blob/HEAD/src/examples/agents/customized-agent.yaml`; `HEAD` resolves to the repository's default branch, which carries the same file.
 
 ## The document envelope
 
@@ -229,7 +229,7 @@ spec:
 
 ## Complete annotated example
 
-This mirrors the shipped [`src/examples/agents/customized-agent.yaml`](https://github.com/hivecommons/hive/blob/v5/src/examples/agents/customized-agent.yaml). Import it from the dashboard via **+ agent → Import from URL**, or copy it as a starting point and edit the fields above.
+This mirrors the shipped [`src/examples/agents/customized-agent.yaml`](https://github.com/hivecommons/hive/blob/v6/src/examples/agents/customized-agent.yaml). Import it from the dashboard via **+ agent → Import from URL**, or copy it as a starting point and edit the fields above.
 
 ```yaml
 apiVersion: hive.kubestellar.io/v1

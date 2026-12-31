@@ -87,12 +87,12 @@ Agent sandboxes and the spoke keystore. The keystore moves spoke secrets on the 
 
 | Integration | Hive config | Status | Notes |
 | --- | --- | --- | --- |
-| ![OpenShell sandbox runtime](/integrations/openshell.svg) OpenShell | sandbox runtime | Opt-in (phase 1) | NVIDIA's agent sandbox runtime. See [sandbox isolation](https://github.com/hivecommons/hive/blob/v5/src/docs/sandbox-isolation.md#running-sandboxed-kicks-in-an-openshell-sandbox) and epic [hive#17642](https://github.com/hivecommons/hive/issues/17642). |
-| ![Agent Substrate sandbox runtime](/integrations/agent-substrate.png) Agent Substrate | sandbox runtime | Opt-in (phase 2) | CNCF Sandbox project. See [sandbox isolation](https://github.com/hivecommons/hive/blob/v5/src/docs/sandbox-isolation.md#running-sandboxed-kicks-in-a-substrate-actor) and epic [hive#17695](https://github.com/hivecommons/hive/issues/17695). |
-| ![OpenBao keystore](/integrations/openbao.svg) OpenBao | keystore provider `openbao` | Opt-in | Delegates secret encryption to an OpenBao Transit engine for operators who already run a key manager. See [OpenBao Transit as the spoke keystore](https://github.com/hivecommons/hive/blob/v5/src/docs/integrations/openbao.md). |
+| ![OpenShell sandbox runtime](/integrations/openshell.svg) OpenShell | sandbox runtime | Opt-in (phase 1) | NVIDIA's agent sandbox runtime. See [sandbox isolation](/docs/hive/security/sandbox-isolation#running-sandboxed-kicks-in-an-openshell-sandbox) and epic [hive#17642](https://github.com/hivecommons/hive/issues/17642). |
+| ![Agent Substrate sandbox runtime](/integrations/agent-substrate.png) Agent Substrate | sandbox runtime | Opt-in (phase 2) | CNCF Sandbox project. See [sandbox isolation](/docs/hive/security/sandbox-isolation#running-sandboxed-kicks-in-a-substrate-actor) and epic [hive#17695](https://github.com/hivecommons/hive/issues/17695). |
+| ![OpenBao keystore](/integrations/openbao.svg) OpenBao | keystore provider `openbao` | Opt-in | Delegates secret encryption to an OpenBao Transit engine for operators who already run a key manager. See [OpenBao Transit as the spoke keystore](/docs/hive/integrations/openbao). |
 | Built-in keystore | keystore provider `env` | Supported (default) | AES-256-GCM keyed from the per-hive key the hub already provisions; no new infrastructure. Shipped in [hive#18222](https://github.com/hivecommons/hive/pull/18222). |
-| ![Podman agent sandbox](/integrations/podman.svg) Podman | rootless agent sandbox | Opt-in | Hub-side agent sandbox, off by default. See [sandbox isolation](https://github.com/hivecommons/hive/blob/v5/src/docs/sandbox-isolation.md#current-wiring). |
-| ![Kubernetes Job sandbox runtime](/integrations/kubernetes.svg) Kubernetes | Job sandbox runtime | Opt-in | Runs sandboxed kicks as Kubernetes Jobs. See [sandbox isolation](https://github.com/hivecommons/hive/blob/v5/src/docs/sandbox-isolation.md#running-sandboxed-kicks-as-kubernetes-jobs). |
+| ![Podman agent sandbox](/integrations/podman.svg) Podman | rootless agent sandbox | Opt-in | Hub-side agent sandbox, off by default. See [sandbox isolation](/docs/hive/security/sandbox-isolation#current-wiring). |
+| ![Kubernetes Job sandbox runtime](/integrations/kubernetes.svg) Kubernetes | Job sandbox runtime | Opt-in | Runs sandboxed kicks as Kubernetes Jobs. See [sandbox isolation](/docs/hive/security/sandbox-isolation#running-sandboxed-kicks-as-kubernetes-jobs). |
 
 Logos are trademarks of their owners and are used for identification only. Sources and licenses:
 

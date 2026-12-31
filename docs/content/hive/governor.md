@@ -32,7 +32,7 @@ The governor has four modes. Queue depth (actionable issues + open PRs) selects 
 | `quiet` | depth > 2 | light workload |
 | `idle` | depth ≤ 2 | little or no work; slowest cadences |
 
-The defaults are **per-repo base values** multiplied by the number of repos in `project.repos` (`governor.threshold_scaling: linear | sqrt | none`, default `linear`), so a 3-repo hive surges at 60 and "surge" means the same thing at any hive size. A threshold you set yourself is used verbatim and never scaled. ACMM packs ship their own ladders (L3: 15/10/3; L4–L6: 10/5/2). Full details: [Governor mode thresholds and repo-count scaling](https://github.com/hivecommons/hive/blob/v5/src/docs/governor-thresholds.md).
+The defaults are **per-repo base values** multiplied by the number of repos in `project.repos` (`governor.threshold_scaling: linear | sqrt | none`, default `linear`), so a 3-repo hive surges at 60 and "surge" means the same thing at any hive size. A threshold you set yourself is used verbatim and never scaled. ACMM packs ship their own ladders (L3: 15/10/3; L4–L6: 10/5/2). Full details: [Governor mode thresholds and repo-count scaling](/docs/hive/operations/agent-and-governor-controls/governor-thresholds).
 
 Thresholds are overridable per mode. A threshold left unset (or set to `0`) falls back to its built-in default, so an unset value never accidentally makes the queue surge:
 

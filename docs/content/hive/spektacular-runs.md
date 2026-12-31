@@ -208,7 +208,7 @@ The Runs card on the dashboard and `!runs` in chat show the same data.
 
 ## Reference
 
-- [Spektacular stage runner](https://github.com/hivecommons/hive/blob/v5/src/docs/spektacular.md) — the full contract, receipt shape and fake-CLI scenarios
-- [Runs](https://github.com/hivecommons/hive/blob/v5/src/docs/runs.md) — `/api/runs`, checkpoint policy, acceptance tests
+- [Spektacular stage runner](/docs/hive/operations/automation-and-review/spektacular-stage-runner) — the full contract, receipt shape and fake-CLI scenarios
+- [Runs](https://github.com/hivecommons/hive/blob/v6/src/docs/runs.md) — `/api/runs`, checkpoint policy, acceptance tests
 - [Work sources](/docs/hive/work-sources) — `run_stages: true` and the `<repo>!<runKey>:<stage>` key
 - [Spektacular (Spek) README](/docs/spektacular/readme) and [How to use Spek](/docs/spektacular/getting-started) — the CLI itself
