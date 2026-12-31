@@ -67,8 +67,15 @@ be re-published.
    it. While the lock is on, the workflow cannot publish, whatever its run
    reports.
 4. Verify the live site: the home page, `/docs/hive/overview/introduction`,
-   a page from each synced project, and a 404 URL (the branded
-   `public/404.html` should render).
+   a page from each synced project, and a 404 URL. Use a root path such as
+   `/unknown-page`: it answers 404 with the branded not-found page —
+   `NotFoundUI`, rendered by `src/app/[locale]/not-found.tsx`, whose heading
+   reads "Page not found" — and that page is self-contained (inline styles
+   only), so it renders even mid-deploy when hashed asset bundles may be
+   unavailable. An unknown `/docs/...` path is not a usable check: it answers
+   404 with the Next.js error shell, which carries no branded not-found
+   markup. `public/404.html` is a static file served only at its literal
+   path, never as the error page (hivecommons/docs#1083).
 
 ## 3. Fix forward
 

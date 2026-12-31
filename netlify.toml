@@ -42,16 +42,21 @@
     Cache-Control = "public, max-age=31536000, immutable"
 
 # ---------------------------------------------------------------------------
-# Custom error pages
+# Static branded pages (not the served 404)
 #
-# public/404.html and public/403.html are fully self-contained branded error
-# pages (inline CSS, no external requests) so they render correctly even
-# mid-deploy when hashed asset bundles may be unavailable.
+# public/404.html and public/403.html are fully self-contained branded pages
+# (inline CSS, no external requests), but they are NOT what a 404 URL serves:
+# with @netlify/plugin-nextjs every path, unmatched ones included, routes to
+# the Next server function, so the 404 a visitor sees is the Next.js
+# not-found route — src/app/[locale]/not-found.tsx rendering NotFoundUI,
+# which is also self-contained. The static files are only ever served at
+# their literal paths, /404.html and /403.html (HTTP 200), never as error
+# pages (hivecommons/docs#1083).
 #
 # NOTE: do NOT add a catch-all `from = "/*" to = "/404.html" status = 404`
-# rule here. With @netlify/plugin-nextjs, netlify.toml redirects take
-# precedence over Next.js routing, and a non-forced /* rule would shadow
-# every server-rendered route and 404 the whole site.
+# rule here to change that. With @netlify/plugin-nextjs, netlify.toml
+# redirects take precedence over Next.js routing, and a non-forced /* rule
+# would shadow every server-rendered route and 404 the whole site.
 # ---------------------------------------------------------------------------
 
 # Skip deploy previews for bot branches so they do not drain the build-minute

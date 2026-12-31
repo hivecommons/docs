@@ -217,12 +217,30 @@ describe("runbooks/site-rollback.md matches the deploy", () => {
     expect(deployWorkflow).toContain('"$base/api/nps/pending"');
   });
 
-  it("links the postmortem template and the branded 404 page", () => {
+  it("links the postmortem template and names the 404 page that renders", () => {
     expect(runbook).toContain("[postmortem template](postmortem-template.md)");
     expect(
       existsSync(join(repoRoot, "runbooks", "postmortem-template.md"))
     ).toBe(true);
-    expect(runbook).toContain("`public/404.html`");
-    expect(existsSync(join(repoRoot, "public", "404.html"))).toBe(true);
+    // The verification step once told on-call that a 404 URL renders
+    // public/404.html. With @netlify/plugin-nextjs every path routes to the
+    // Next server function, so that static file is only served at its
+    // literal path and the check could never pass (hivecommons/docs#1083).
+    // The runbook must name the not-found route that actually renders, and
+    // may mention the static file only to disclaim it as the error page.
+    expect(runbook).not.toContain("`public/404.html` should render");
+    expect(runbook).toContain("never as the error page");
+    expect(runbook).toContain("`src/app/[locale]/not-found.tsx`");
+    expect(runbook).toContain("`NotFoundUI`");
+    expect(runbook).toContain('"Page not found"');
+    const localeNotFound = read("src", "app", "[locale]", "not-found.tsx");
+    expect(localeNotFound).toContain("NotFoundUI");
+    // The heading the runbook tells on-call to look for on the rendered page.
+    const notFoundUI = read("src", "components", "NotFoundUI.tsx");
+    expect(notFoundUI).toContain("Page not found");
+    // netlify.toml's error-page comment must not claim the static pages are
+    // what a 404 URL serves either; it names the Next.js not-found route.
+    expect(netlifyToml).toContain("src/app/[locale]/not-found.tsx");
+    expect(netlifyToml).not.toContain("render correctly even");
   });
 });
