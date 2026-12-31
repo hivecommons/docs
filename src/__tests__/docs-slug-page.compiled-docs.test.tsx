@@ -7,7 +7,6 @@
 import fs from "fs";
 import os from "os";
 import path from "path";
-import { gzipSync } from "zlib";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const { compileMdx, evaluate } = vi.hoisted(() => ({
@@ -72,8 +71,8 @@ describe("DocPage with docs compiled at build time", () => {
       "is corrupt",
       () => {
         store.writeCompiledDoc(FILE, SOURCE, PREBUILT);
-        const entry = path.join(store.COMPILED_DOCS_DIR, `${FILE}.js.gz`);
-        fs.writeFileSync(entry, gzipSync(PREBUILT).subarray(0, 12));
+        const entry = path.join(store.COMPILED_DOCS_DIR, `${FILE}.js.br`);
+        fs.writeFileSync(entry, fs.readFileSync(entry).subarray(0, 12));
       },
     ],
   ])("compiles and logs the page when the copy %s", async (_name, arrange) => {

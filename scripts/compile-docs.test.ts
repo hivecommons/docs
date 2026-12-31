@@ -41,7 +41,7 @@ describe("compile-docs", () => {
       writeContent("top.mdx", "# Top\n");
       writeContent("hive/broken.md", "<details>\n\nnever closed\n");
       writeContent("hive/images/notes.txt", "not a page");
-      const stale = path.join(root, COMPILED_DIR, "hive", "gone.md.js.gz");
+      const stale = path.join(root, COMPILED_DIR, "hive", "gone.md.js.br");
       fs.mkdirSync(path.dirname(stale), { recursive: true });
       fs.writeFileSync(stale, "");
       vi.spyOn(console, "error").mockImplementation(() => {});
