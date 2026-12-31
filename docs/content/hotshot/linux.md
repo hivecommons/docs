@@ -73,7 +73,10 @@ cd hotshot/linux
 Choose **one** installer variant. Instead of the last command, GNOME users
 can run `./install.sh --gnome-hotkey` to also bind Ctrl+Shift+PrintScreen.
 For a custom destination, use `./install.sh --prefix DIR` instead.
-The installer reports missing helpers for your session type.
+The installer reports missing helpers for your session type, and records the
+checkout's release into the installed copy (a checkout not exactly at a
+release tag installs as `dev`) so `hotshot-capture --version` can report it —
+see [Version and updates](#version-and-updates).
 Uninstall from this checkout with `./install.sh --uninstall`.
 
 ## Hotkey binding
@@ -96,7 +99,11 @@ Uninstall from this checkout with `./install.sh --uninstall`.
 
 ```text
 hotshot-capture [--region|--full] [--no-type] [--dir DIR]
+                [--version] [--check-update] [--update]
 ```
+
+The version and update flags are described in
+[Version and updates](#version-and-updates) below.
 
 - `--region` (default): drag-select a region
 - `--full`: capture the whole screen
@@ -109,6 +116,37 @@ folder and a path in the terminal input; press Enter when ready. With
 `--no-type`, expect only the file and clipboard image. If capture fails, check
 the installer's missing-helper report and the dependencies for your session;
 if only typing fails, read [focus tracking](#parity-notes) and [Logging](#logging).
+
+## Version and updates
+
+The script has no menu, so showing the version and updating are commands:
+
+```bash
+hotshot-capture --version        # prints the installed version, e.g. "hotshot 0.3.1"
+hotshot-capture --check-update   # says whether a newer release is published
+hotshot-capture --update         # updates to the newest release when one is newer
+```
+
+- `linux/install.sh` records the release it installs, so `--version` can
+  report it. A copy with no recorded version — a git checkout, or one
+  installed from a checkout that is not exactly at a release tag — prints
+  `hotshot dev`.
+- `--check-update` looks only when you run it: one short anonymous HTTPS
+  request to this project's releases (five seconds by default; override the
+  ceiling with `HOTSHOT_UPDATE_TIMEOUT`), sending nothing about you.
+- `--update` does nothing when the installed copy is already current, and
+  never moves backwards: a development copy, or one ahead of the latest
+  release, is left alone. To move a development copy to a release, install
+  one with `linux/install.sh` from a release tag.
+- The update downloads only over HTTPS from this project's own releases,
+  replaces the script where it is installed — the `--prefix` you installed
+  with is kept — and never uses `sudo`: it only ever writes the file it is.
+- Nothing touches the installed script until the downloaded one has been
+  checked: the staged copy must parse, run, and report exactly the release
+  asked for. After it is installed, the installed copy is verified the same
+  way, and the previous copy is put back if that check fails.
+- Pressing the capture hotkey never contacts the network and never waits
+  for an update: the capture path makes no request at all.
 
 ## Parity notes
 
@@ -141,13 +179,20 @@ Diagnostics go to `stderr` as stable event names and severities (e.g.
 screenshot directory, filenames, and other local values — matching the macOS
 app. Every run also logs two INFO events — `terminal.cli_detected` (the
 detected CLI, so the chosen path format leaves a greppable line) and
-`injection.typed` (a typed injection was attempted), matching the macOS app's
-informational events. Because the documented primary launch mode is a global
+`injection.typed` (a typed injection was attempted). `terminal.cli_detected`
+is the one informational event the macOS app also emits; `injection.typed` is
+the Linux and Windows attempt event and has no macOS counterpart — the macOS
+app logs `injection.iterm2` for iTerm2 typing, `injection.ctrl_v` for the
+Ctrl-V paste, and no attempt event when typing into any other terminal.
+Because the documented primary launch mode is a global
 hotkey, which gives the process no terminal, every diagnostic and fatal line
 is also mirrored to a size-capped per-user log at
 `${XDG_STATE_HOME:-$HOME/.local/state}/hotshot/capture.log`
 (override the location with `HOTSHOT_LOG_FILE` and the cap with
-`HOTSHOT_LOG_MAX_BYTES`), so a failed capture can still be diagnosed after the
+`HOTSHOT_LOG_MAX_BYTES`, which must be a positive integer byte count — a
+non-numeric value is warned about and falls back to the 65536 default, and
+leading zeros are read as decimal, so `080` caps the log at 80 bytes), so a
+failed capture can still be diagnosed after the
 fact. Set `HOTSHOT_VERBOSE_LOGGING=1` before running `hotshot-capture.sh` to
 include the redacted values for local debugging. This stays local only; no
 telemetry is sent anywhere.

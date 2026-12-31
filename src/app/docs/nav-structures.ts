@@ -361,6 +361,10 @@ const NAV_STRUCTURE_HIVE: Array<{ title: string; items: NavItem[] }> = [
       { 'dashboard-shape-admission': 'knowledge/dashboard-shape-admission.md' },
       { 'docs-one-sentence-per-line': 'knowledge/docs-one-sentence-per-line.md' },
       { 'wire-contract-ratchet': 'knowledge/wire-contract-ratchet.md' },
+      { 'Adjudicator recommendations': 'adjudicator-recommendations.md' },
+      { 'The hive-coverage contract': 'coverage-contract.md' },
+      { 'The Flow panel': 'flow-panel.md' },
+      { 'Keeping one workflow\'s changes out of the others': 'workflows/isolation.md' },
     ]
   }
 ]

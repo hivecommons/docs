@@ -898,5 +898,17 @@
   },
   {
     "source": "knowledge/wire-contract-ratchet.md"
+  },
+  {
+    "source": "adjudicator-recommendations.md"
+  },
+  {
+    "source": "coverage-contract.md"
+  },
+  {
+    "source": "flow-panel.md"
+  },
+  {
+    "source": "workflows/isolation.md"
   }
 ]

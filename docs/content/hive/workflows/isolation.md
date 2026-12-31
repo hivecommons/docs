@@ -1,0 +1,117 @@
+> **Synced from Hive.** This page is pulled from [hivecommons/hive@v6](https://github.com/hivecommons/hive/blob/v6/src/docs/workflows/isolation.md) during the docs build. Edit the canonical source in the Hive repository.
+
+# Keeping one workflow's changes out of the others
+
+A hive can run several [lifecycle workflows](/docs/hive/workflows/workflows-in-hive#lifecycle-workflow-models) at once, one per
+repository. They share one engine. This page says what belongs to a workflow, what belongs to the
+engine, and what stops a change to one from moving another.
+
+## What belongs to whom
+
+| | Where | Who it affects |
+|---|---|---|
+| A workflow | One model document: an example under `src/examples/workflows/`, a curated model under `src/pkg/hub/marketplace/curated/`, or a model saved on a hive | The repositories bound to it |
+| hive-default | `src/pkg/workflowmodel/hivedefault/`, generated from the engine's own stage table | Every repository with no binding |
+| The engine | `src/pkg/stageengine`, `src/pkg/stagelabels`, the rest of `src/pkg/workflowmodel`, and the code that binds and dispatches | Every workflow |
+
+A workflow can change its columns, state names, derivation rules, stage label spellings, extra
+labels, comment replies, and which agent profile gets an item with which instructions. Merge rules,
+review perspectives, worker lanes, cadences and role policies are still settings of the whole hive;
+[#28638](https://github.com/hivecommons/hive/issues/28638) tracks moving them into the workflow.
+
+## Start from hive-default
+
+On Settings → Workflows → Library, **Duplicate** on hive-default saves a copy under your name. Bind
+a repository to it on Settings → Repos. `src/examples/workflows/bluefin-default/1.json` is such a
+copy, in the form `POST /api/workflows` takes.
+
+An unedited copy behaves as hive-default does: the hive's own agents keep working its issues, its
+replies stay dashboard actions, and the engine keeps its stage labels. A copy takes over what it
+declares itself:
+
+- an agent profile gets items only from a grant with its own `dispatch` block;
+- a reply is a `/hive` comment verb when it is not one of hive-default's own actions (`decide:...`,
+  `accept-triage`, `hold`);
+- a state's `stageLabel` replaces the built-in spelling.
+
+This holds while the model keeps `meta.source: built-in` and `derivation.mode: builtin`, which a copy
+does. A model that changes either is a workflow of its own: its agent grants hand items out by the
+[usual convention](/docs/hive/design/workflow-models).
+
+## What the tests hold
+
+- `src/pkg/workflowmodel/hivedefault/golden_test.go` pins hive-default's whole definition, with a
+  hash of what each built-in review perspective is told to look for.
+- `src/pkg/workflowmodel/conformance` runs every shipped workflow through the engine, from a filed
+  issue to a merged pull request, and compares each with its own transcript. An engine change that
+  moves a workflow fails the test that carries that workflow's name. Each transcript's header names
+  the ACMM level its script ran under, L6 today: the scripts feed the engine a merge lane's reason,
+  and merge lanes stage pull requests only at L6. The level becomes a test input with the evaluator
+  ([#28656](https://github.com/hivecommons/hive/issues/28656)), which is what scenarios at the other
+  levels and for restricted openers
+  ([#28679](https://github.com/hivecommons/hive/issues/28679)) wait on.
+- `src/cmd/hive/workflow_isolation_test.go` edits one workflow and checks that hive-default stays
+  byte for byte the same, and the other way round. It also runs two repositories on two workflows
+  through one engine, and a broken workflow next to hive-default.
+- `src/cmd/hive/workflow_bluefin_test.go` checks that `bluefin-default` is still an exact copy of
+  hive-default and behaves as one, and that an edit to it reaches only its own repositories.
+
+The golden files change only when a workflow is meant to change:
+
+```bash
+cd src
+HIVE_UPDATE_GOLDEN=1 go test ./pkg/workflowmodel/hivedefault/ ./pkg/workflowmodel/conformance/
+```
+
+Review the diff of every golden file: each one is a workflow whose repositories will behave
+differently.
+
+## What CI refuses
+
+`.github/workflow-boundary.json` lists the engine's files and each workflow's own. The required
+`changelog-fragment-guard` check compares a pull request with it — reading the manifest and the
+guard script from the base branch, so the pull request cannot change the rules that judge it — and
+fails when the pull request:
+
+- changes one workflow's files together with the engine's or another workflow's;
+- changes or removes a golden file, which is a workflow's pinned behaviour.
+
+If that is what the pull request is for, name each workflow it changes in a commit trailer:
+
+```text
+Workflow-Change: hive-default
+```
+
+An engine change that moves no workflow needs no trailer. A new workflow needs an entry in the
+manifest. The trailer makes the change visible; it does not approve it.
+
+## What waits for a person
+
+A pull request that changes the manifest, the guard script, either of its tests, or any pinned workflow file
+under `src/pkg/workflowmodel/conformance/testdata/` or `src/pkg/workflowmodel/hivedefault/testdata/`
+waits for a person on every merge path
+([#28724](https://github.com/hivecommons/hive/issues/28724)). It is held by the same
+workflow-file fence that holds a pull request editing CI workflow files
+([#28413](https://github.com/hivecommons/hive/pull/28413)), and an owner's approval of the exact
+head releases it. The fence is why the guard can be strict about these files: nobody's own pull
+request slips new rules or a moved pin past review.
+
+The guard also reads its manifest and its script from the base branch, not from the pull request's
+head, so a pull request cannot change the rules that judge it. The base branch's exact commit is
+pinned by a step immediately after checkout, before any of the pull request's own code runs
+anywhere in the job — the changelog and api-reference checks later in the same job run the
+pull request's own scripts, which could otherwise repoint the local `origin/<base>` ref — and the
+extraction, the judge and the diff it computes all read that immutable commit, never the ref.
+Inside the boundary step, the judge also runs before the pull request's own unit test: the test
+still runs the pull request's own copies, but only after the trusted judge has extracted and
+applied the base branch's rules. The unit test validates the pull request's changes to the guard
+and judges nothing.
+
+A hive that sets `auto_merge.contributor_lane.workflow_fence_scope` to `human_merge_paths` narrows
+this fence, like the workflow-file one, to the files the repository lists under
+[`auto_merge.human_merge_paths`](/docs/hive/operator-reference/readme). To keep the pinned workflow files
+held under that scope, add the two golden folders, `src/pkg/workflowmodel/conformance/testdata/**`
+and `src/pkg/workflowmodel/hivedefault/testdata/**`, to that list.
+
+This protects what the golden files hold: stages, labels and hand-outs, at ACMM level 6. Merging,
+reviews and worker lanes are not covered until scenarios for them exist.

@@ -157,14 +157,17 @@ does. Two alert families come from the GitHub integration:
 
 ## Übersicht widget
 
-The account/avatar menu's **Export → ⬇ macOS widgets** row exports a ready
-`hive-status.widget/` for
-[Übersicht](https://github.com/felixhageloh/uebersicht) (owner only): the
-canonical widget source with this hive's origin, a freshly minted read-only
-widget token and the skin choice baked in, shown in the dashboard's in-app
+The account/avatar menu's **Export → ⬇ macOS widgets** row opens the export
+dialog at once (owner only): it says that exporting creates a new widget
+token and that a widget exported earlier stops updating until it is
+re-exported, and it mints the token only when **Export widget** is pressed
+(#28844). The ready `hive-status.widget/` for
+[Übersicht](https://github.com/felixhageloh/uebersicht) — the canonical
+widget source with this hive's origin, a freshly minted read-only widget
+token and the skin choice baked in — then lands in the dashboard's in-app
 export viewer to copy into `~/Library/Application Support/Übersicht/widgets/`.
-Minting rotates the hive's single widget token, so a previously exported
-widget stops updating until it is re-exported.
+Minting rotates the hive's single widget token, which is why the dialog
+asks first and sends a `POST /api/widget/export`.
 
 An installed Übersicht widget keeps itself current without a re-export or a
 manual re-copy. On start and at most once a day it fetches its own latest
@@ -276,8 +279,9 @@ There is one box and one bar per section. The section itself is the scroll box (
 
 A background refresh never moves you inside a box ([#28434](https://github.com/hivecommons/hive/issues/28434)).
 At the top you stay at the top, and what is new appears there.
-At the end of the activity monitor's list, on any page, you stay at its end: the rows above change, the last row and the pager stay on screen.
-Anywhere else the first row or card on screen stays where it is, and the box is scrolled by exactly what changed above it, a notice over the box included.
+Anywhere else the first row or card on screen stays where it is, and the box is scrolled by exactly what changed above it, a notice over the box included ([#28759](https://github.com/hivecommons/hive/issues/28759)).
+Near the end of a page of the activity monitor's list, the page keeps the same number of rows below you, so its end and the pager stay too; it can then hold a few rows more or fewer than the page size.
+An update that arrives while you are scrolling, or while a row menu, a text selection or a note is open in the list, is drawn as soon as you are done, or after 30 seconds.
 If the hive answers with a short or empty list, as it can while it starts, your page and place come back with the rows for up to two minutes, unless you scroll, change page or change a filter or the view first.
 Only your own click, key or scroll moves the list.
 
@@ -317,7 +321,7 @@ The arrangement is browser-local, stored as `hive.dashboard.navGroupsOrder` and 
 
 ## Default collapsed cards
 
-A browser that has never stored any dashboard state (a new hive, or a first visit from a fresh profile) starts with the non-critical cards collapsed so a new operator first sees the cards that say whether the hive is alive and merging: **Overview**, **Governor**, **Projects**, **Review**, **Approvals**, **Control panel** and **Activity** open expanded; **Throughput**, **Tokens**, **Cost**, **Advisory**, **Knowledge**, **Contributors**, **Inception**, **ACMM Eval**, **Diagnostics**, **Audit log**, **Agent Logs**, **Experiment Lab** and **FAQ** start collapsed with their one-line summaries visible. The set is the `DASHBOARD_DEFAULT_COLLAPSED_SECTIONS` constant in the dashboard page. A browser that already holds dashboard state when it first loads this version is marked `legacy` in `localStorage` (`hive.dashboard.collapseDefaults`) and keeps the historical all-expanded default, including after **Reset layout to default**. An operator's explicit choice always wins: expanding a default-collapsed card stores `hive-section-collapsed-<id>=0`, collapsing any card stores `1`, and saved presets, JSON export/import and reset round-trip those values. The avatar menu's **Layout** section also offers **Expand all sections** and **Collapse all sections**.
+A browser that has never stored any dashboard state (a new hive, or a first visit from a fresh profile) starts with the non-critical cards collapsed so a new operator first sees the cards that say whether the hive is alive and merging: **Overview**, **Governor**, **Projects**, **Review**, **Approvals**, **Control panel** and **Activity** open expanded; **Throughput**, **Tokens**, **Cost**, **Advisory**, **Knowledge**, **Contributors**, **Inception**, **ACMM Eval**, **Diagnostics**, **Audit log**, **Agent Logs**, **Experiment Lab**, **Hive News** and **FAQ** start collapsed with their one-line summaries visible. The set is the `DASHBOARD_DEFAULT_COLLAPSED_SECTIONS` constant in the dashboard page. A browser that already holds dashboard state when it first loads this version is marked `legacy` in `localStorage` (`hive.dashboard.collapseDefaults`) and keeps the historical all-expanded default, including after **Reset layout to default**. An operator's explicit choice always wins: expanding a default-collapsed card stores `hive-section-collapsed-<id>=0`, collapsing any card stores `1`, and saved presets, JSON export/import and reset round-trip those values. The avatar menu's **Layout** section also offers **Expand all sections** and **Collapse all sections**.
 
 To hide a dashboard section, hover or focus its left-menu row and press the small eye-off control. The row remains in the sidebar in a muted state, while the matching dashboard card is removed from the main layout. The same control changes to **Unhide <section>** with an eye icon; choosing it, or clicking the hidden row, restores the card in its saved order and jumps to it. Hidden sections are stored locally as `hive.dashboard.hiddenSections`; Overview cannot be hidden.
 
@@ -1015,7 +1019,7 @@ possible security override, privilege escalation or codebase damage, and Hive
 will not merge it until a maintainer reviews it and removes the label. Trusted
 authors normally get a sentinel comment rather than the label, so their PRs are
 usually not red. The label name reaches the page through `/api/role`
-(`sentinel_label`, every role); until it is known no row is drawn red. Repository cards also show a labelled auto-merge switch: it is effectively off below L6, switching the hive to L6 turns it on for every active repo, and owners may toggle individual repos afterward.
+(`sentinel_label`, every role); until it is known no row is drawn red. Repository cards also show a labelled auto-merge switch: it is effectively off below the L6 level in force for the repository, switching the hive to L6 turns it on for every active repo except one held below L6 with `project.repo_policies[].acmm_level` ([#28676](https://github.com/hivecommons/hive/issues/28676)), and owners may toggle individual repos afterward.
 
 Actionable issue pills are grouped client-side for display only; enumeration,
 holds, filters, ranking, and agent kick behaviour are unchanged. Bands are
@@ -1163,12 +1167,13 @@ An item is your turn only when no agent lane will move it at the repository's
 current autonomy level without a human action. The decision accounts for the
 repository's effective ACMM level (the hive level, lowered by a
 repository-policy override), whether agent-filed proposals need acknowledgment
-(the self-authorization hold, resolved at the hive-wide level), the sources of
-any hold, reporter trust, which parking label an issue carries, whether an
-issue Hive verified as done could not be closed, and whether the adjudicator
-lane has already passed on a pull request. It reads only the status snapshot,
-so it never calls GitHub, and it never changes how Hive admits, routes, claims,
-reviews, merges or closes anything: it only decides what the dashboard shows.
+(the self-authorization hold, resolved at the repository's level in force),
+the sources of any hold, reporter trust, which parking label an issue carries,
+whether an issue Hive verified as done could not be closed, and whether the
+adjudicator lane has already passed on a pull request. It reads only the
+status snapshot, so it never calls GitHub, and it never changes how Hive
+admits, routes, claims, reviews, merges or closes anything: it only decides
+what the dashboard shows.
 
 **Verbs.** Exactly one of: `DECIDE` (parked for a decision), `STEER` (parked
 for direction), `SPEC` (parked until it has a spec), `REVIEW` (a person must
@@ -1237,6 +1242,22 @@ buckets the scanner records (`needs_human`, `needs_direction`,
 `needs-decision`, `needs-spec`, which owners can rename: the bucket decides).
 **Yours** is your turn with the verb shown; **Not yours** shows no marker; **—**
 means the situation cannot occur at that level.
+
+Where a row turns on an ACMM level, the level is the one in force for the
+item's repository — the hive's level, lowered by a repository-policy override
+(`project.repo_policies[].acmm_level`, hivecommons/hive#28677) — so a
+repository held below the hive's level keeps the rows of its own level: on an
+L6 hive, a hive PR with `needs-human` in a repository held below L5 is a
+person's at once, with no adjudicator wait and no adjudicator-recommended-close
+row, and an agent PR opened in a repository held at L3–L5 carries the level
+gate's hold exactly as it would if the whole hive ran at that level. The
+self-authorization hold row is no exception: the hold, too, is resolved at
+the level in force for the repository — on by default below L6, off at L6 —
+so on an L6 hive a repository held below L6 keeps the hold on, and an
+agent-filed issue there is yours to triage. The repository's own hold switch
+(`project.repo_policies[].self_authorization_hold`), or the hive-wide
+`github.self_authorization_hold` override, can turn the hold on or off at any
+level.
 
 The PR rows below have two additional exceptions at every applicable level.
 A person's PR carrying `needs-human` waits on the hive (`fork_rehome_takeover`)
@@ -1390,8 +1411,8 @@ hold" is offered only when `level_gate` is the hold's only source, and an
 by precedence rules 1 to 8 and is otherwise Not yours; a hold Hive's own record
 does not attribute to a Hive source counts as `person`.
 
-**Adjudicator wait rule.** A hive-authored `needs-human` PR on a hive whose
-hive-wide level is L5 or L6 is your turn immediately, with `reviewer_unavailable`,
+**Adjudicator wait rule.** A hive-authored `needs-human` PR in a repository
+whose level in force is L5 or L6 is your turn immediately, with `reviewer_unavailable`,
 when no agent that runs the reviewer lane serves the repository or every such
 agent is paused or unscheduled in the current mode (the advisory `reviewer`
 agent does not count). It is also your turn immediately, with
@@ -1797,7 +1818,7 @@ Hive-wide controls, under **Clanker-requested PRs**:
 - **Action for unapproved PRs**: `park` (the default: label, hold and one notice), `close` (one close notice, then close) or `report` (no change on GitHub; a `clanker_requested_would_close` audit entry).
 - **Approved tiers**: one checkbox per contributor trust tier for `clanker_requested_approved_tiers`. Unconfigured, `trusted`, `merger` and `advisor` are checked. A tier approves an author only with a verified GitHub login and never when the contributor is revoked.
 - **Approved accounts**: add a GitHub login and the dashboard looks up its account ID (`POST /api/clanker-requested/accounts/resolve`, owner only; an unknown login returns `404` and is not added). Each entry shows the login and the ID, and is matched on the ID, so it survives a rename.
-- **Close notice** and **Park notice** textareas (max 4000 bytes; empty uses the built-in wording) with the `{linked_issues}`, `{relay_setup_url}` and `{contribute_url}` placeholders. `{contribute_url}` renders a link to this hive's contributor page (`dashboard.public_url`, else `hub.dashboard_url`, plus `/contribute`); a line that carries it is left out when neither is set. **Preview** renders the notice with an example linked issue, the relay link and the addendum through `POST /api/clanker-requested/notice/preview` and posts nothing to GitHub. **Reset** restores the built-in wording.
+- **Close notice** and **Park notice** textareas (max 4000 bytes; empty uses the built-in wording) with the `{linked_issues}`, `{relay_setup_url}` and `{contribute_url}` placeholders. `{contribute_url}` renders a link to this hive's contributor page (`dashboard.public_url`, else `hub.dashboard_url`, plus `/contribute`); a line that carries it is left out when neither is set. **Preview** renders the notice for both cases the built-in wording splits on — a PR that links an example issue and one that links none — with the relay link and the addendum through `POST /api/clanker-requested/notice/preview`, and posts nothing to GitHub. **Reset** restores the built-in wording.
 
 Association approval (the trusted associations and trusted logins above in the same block) always applies, and PRs from the hive's App and identities, from GitHub bot accounts and through the relay are always exempt; no control removes them.
 

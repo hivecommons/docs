@@ -804,7 +804,9 @@ hive acts on them on an issue lane's fix work (`fix_ci`, `fix_review`,
   author's own relay is connected, the report binds its
   reporter only: that login is not offered or granted the head again, others
   that can push are, and the limit on turns that move nothing still applies
-  ([#28233](https://github.com/hivecommons/hive/issues/28233)).
+  ([#28233](https://github.com/hivecommons/hive/issues/28233)). A head whose
+  commit messages must be rewritten is offered to nobody after the first report:
+  the hive [carries it on](/docs/hive/simple-workflow#when-no-worker-may-push-the-fix-the-hive-carries-it-on).
 
 On an issue, `no_work_needed` and `blocked` (each with a one-line `reason`) are
 booked exactly as a relay's completion verdict is.
@@ -2064,7 +2066,8 @@ ordinary `fix-pr` task at that `ready`. What decides:
   relays get first refusal for `contribute.rework_author_first_window` (10m)
   from the moment the PR was returned, and only while one of them is online.
   One kind of rework never changes hands: a PR whose failing check is
-  "Sign-off survives the squash" needs its commit messages rewritten, so it
+  "Sign-off survives the squash" or "ai-credit / No AI credit lines in
+  commits" needs its commit messages rewritten, so it
   goes only to its author's relay or, when the hive's App opened it, to the
   contributors `contribute.hive_pr_rewrite_logins` names ([#28004](https://github.com/hivecommons/hive/issues/28004)).
 - **Pacing.** One head is handed out at most once per
@@ -2679,6 +2682,12 @@ Which agent gets the lane: the agent named `adjudicator`, and any agent whose
 **Level gate.** The lane is dormant below ACMM level 5, exactly as for the
 in-pod adjudicator: the listing is empty and carries the reason, and claims and
 verdicts are refused. At that level the `needs-human` queue belongs to people.
+The gate reads the level in force for each repository
+(`project.repo_policies[].acmm_level`, hivecommons/hive#28677): a repository a
+repo policy holds below level 5 keeps its needs-human queue for people even on
+a higher hive, and one held below level 6 is adjudicated without close
+authority — the in-pod work list carries the `close: operator-only` note on
+its rows, and a farm outcome never closes a pull request at any level.
 
 **The per-kick cap.** The in-pod adjudicator takes at most three rows per kick.
 That cap bounds one agent's turn and is not applied to a farm: a farm worker
@@ -2703,7 +2712,9 @@ taken and when a verdict arrives, so what the list missed is refused there.
   work list and count; a row a kick handed the in-pod adjudicator is withheld
   from the farm (`in_pod_adjudicator`) for 30 minutes, renewed by each kick that
   hands it over again. With both running, the in-pod adjudicator takes the
-  oldest rows up to its cap and the farm takes the rest.
+  oldest rows up to its cap and the farm takes the rest. The hold
+  starts when the kick is delivered. A kick that was deferred or withheld holds
+  nothing.
 - Reviewer workers: a pull request under a live review claim cannot be claimed
   for adjudication, and one under adjudication cannot be claimed for review or
   offered to a relay for review.
@@ -2842,6 +2853,16 @@ adjudicating is not the lane: it also counts pull requests already handed to a
 person or already ruled on. The adjudicator's queue effect is `resolves`, so
 Drain mode, which pauses agents that produce, does not pause it.
 
+**Recording a recommendation.** For any item that asks a person, an
+adjudicator can record what it recommends with
+`POST /api/contribute/role-work/recommendation`. The hive checks an approval
+against facts it reads itself. The record, the checks and what a reader sees
+are in [Adjudicator recommendations](/docs/hive/adjudicator-recommendations). The same
+worker is handed those items when it names the source `your_turn`, which
+`bin/scanner-worker.sh` does by default. A worker with its own
+`HIVE_SCANNER_REST_SOURCES` must add it. `offerable_total` counts them only for a
+worker that names the source.
+
 ## Point Clankers at CI work
 
 CI work is per pull request (a failing check on a specific head), not per
@@ -2966,13 +2987,24 @@ scheduler (for example one Kubernetes CronJob per role) starts
 `bin/producer-entrypoint.sh`, which runs one bounded agent turn that files
 issues and exits. The turn files on GitHub with the contributor's own token,
 so the hive never sees the write and cannot stop the scheduler. The entry
-point is the control point, and it asks the hive two questions before it
-stages a credential or starts a turn:
+point is the control point, and it asks the hive three questions, in the
+order it asks them — the repository list is resolved before the turn is
+asked for, so the question that starts the turn names the resolved list and
+a role the hive covers nowhere skips the tick without consuming cadence:
 
 1. `GET /api/contribute/role-trust?role=<role>`: may this identity run the
    role at all.
-2. `GET /api/contribute/producer-allowed?role=<role>`: may a turn of this
-   role start now.
+2. `GET /api/contribute/role-repos?role=<role>`: which repositories the
+   role's turn covers
+   ([#28769](https://github.com/hivecommons/hive/issues/28769)) — every
+   repository the hive manages for the role, minus those a pause holds back
+   entirely (write-restricting settings are named, not dropped). See [The turn's repository
+   list](#the-turns-repository-list) below.
+3. `GET /api/contribute/producer-allowed?role=<role>`: may a turn of this
+   role start now — asked with the resolved list as `repos`, so while
+   `governor.producer_repo_weighting` is on the hive weighs the
+   repositories this run really rotates over
+   ([#28991](https://github.com/hivecommons/hive/issues/28991)).
 
 ```bash
 curl -sS -H "Authorization: Bearer $HIVE_REVIEWER_TOKEN" \
@@ -3031,10 +3063,10 @@ The entry point reads its settings from the environment:
 | Variable | Meaning |
 | --- | --- |
 | `HIVE_PRODUCER_ROLE` | The role to run. Required. |
-| `HIVE_PRODUCER_REPOS` | Comma-separated repositories; one is the focus of each run. Required. |
-| `HIVE_PRODUCER_MAX_ISSUES` | Issue cap passed to the prompt: the most one turn files. Default `2`. How often a turn runs is the governor's cadence, not this. |
+| `HIVE_PRODUCER_REPOS` | Comma-separated repositories of the FALLBACK list, used only when the hive cannot be reached. The list a run rotates across comes from the hive (`GET /api/contribute/role-repos`, [#28769](https://github.com/hivecommons/hive/issues/28769)): every managed repository of the role, minus those a pause holds back entirely. Nothing needs to be set for a producer to cover every managed repository. Whichever list the run resolved — the hive's, or this fallback — is sent with the `producer-allowed` question as `repos`; while `governor.producer_repo_weighting` is on, the hive answers with `repo_weighting` and the focus and the prompt's list follow it, never outside the resolved list ([#28991](https://github.com/hivecommons/hive/issues/28991)). |
+| `HIVE_PRODUCER_MAX_ISSUES` | Issue cap passed to the prompt: the most one turn files. Default `2`. The turn files under the LOWER of this and the hive's `governor.producer_max_issues` for the role (carried on the `producer-allowed` answer as `producer_max_issues`, [#28748](https://github.com/hivecommons/hive/issues/28748)); when the hive states no number this one stays the only cap. How often a turn runs is the governor's cadence, not this. |
 | `HIVE_PRODUCER_TURN_TIMEOUT_S` | Turn deadline in seconds. Default `2400`. |
-| `HIVE_PRODUCER_TURN_REPORT_TIMEOUT_S` | Bound in seconds on one turn report to the hive (`POST /api/contribute/role-turn`), so a slow hive cannot hold the job. Default `15`. |
+| `HIVE_PRODUCER_TURN_REPORT_TIMEOUT_S` | Bound in seconds on the entry point's asks of the hive — the `role-repos` question and one turn report (`POST /api/contribute/role-turn`) — so a slow hive cannot hold the job. Default `15`. |
 | `HIVE_PRODUCER_PROMPTS_DIR` | Directory holding `<role>.md`. Default `/opt/clanker-prompts`. |
 | `HIVE_PRODUCER_SECRETS_DIR` | Directory holding `contributor.env`, `litellm.env` and `reviewer-token`. Default `/opt/clanker-secrets`. |
 | `HIVE_PRODUCER_WORK_DIR` | Working directory. Default `/work`. |
@@ -3153,12 +3185,17 @@ report never fails the run, and the role is paced the same without it: the
 dashboard then shows the turn as allowed by the hive and not reported by the
 worker.
 
-`HIVE_PRODUCER_MAX_ISSUES` stays the cap on issues per turn. The governor has
-no per-mode issue cap; it decides how often a turn runs, not how much one
-turn files. An external autoscaler that changes this cap from its own backlog
-thresholds is a second opinion about the same question and is not needed once
-producers follow the governor: slow producers down by setting the cadence of
-the mode (`policies: {produces: 2h}`, or `pause`), not by shrinking the cap.
+The cap on issues per turn is the LOWER of the hive's
+`governor.producer_max_issues` for the role and the job's own
+`HIVE_PRODUCER_MAX_ISSUES` ([#28748](https://github.com/hivecommons/hive/issues/28748)):
+the hive states the number, the `producer-allowed` answer every turn already
+asks carries it, and whoever runs the machine keeps the final say. The
+governor has no per-mode issue cap; it decides how often a turn runs, not how
+much one turn files. An external autoscaler that changes this cap from its own
+backlog thresholds is a second opinion about the same question: while the
+hive states a number the autoscaler leaves `HIVE_PRODUCER_MAX_ISSUES` alone,
+and slowing producers down is better done by setting the cadence of the mode
+(`policies: {produces: 2h}`, or `pause`) than by shrinking the cap.
 
 ### The cadence lane: a producer turn as one lane item
 
@@ -3229,9 +3266,14 @@ The lane worker's produce adapter renders the role's producer prompt
 `@@MAX_ISSUES@@`/`@@USERNAME@@`/`@@HIVE_URL@@` substitutions
 `bin/producer-entrypoint.sh` defines) and asks the agent to end the turn with
 one outcome line (`filed <owner/repo#n> ...` or `none`); the worker verifies
-the refs and releases the claim with the counts. `HIVE_PRODUCER_REPOS` (the
-rotation) and `HIVE_PRODUCER_MAX_ISSUES` (the per-turn cap) keep their
-meanings. On Kubernetes either form works: the CronJob
+the refs and releases the claim with the counts. `HIVE_PRODUCER_REPOS` is the
+fallback rotation only — the repositories themselves come from the hive
+(`GET /api/contribute/role-repos`, [#28769](https://github.com/hivecommons/hive/issues/28769)),
+in both entry points alike. `HIVE_PRODUCER_MAX_ISSUES` keeps its meaning,
+with one difference from the scheduled entry point: the lane worker does not
+ask `producer-allowed`, so its `HIVE_PRODUCER_MAX_ISSUES` is the per-turn cap
+alone — the hive's `governor.producer_max_issues` does not reach this form
+([#28748](https://github.com/hivecommons/hive/issues/28748)). On Kubernetes either form works: the CronJob
 (`HIVE_CLANKER_WORKER_KIND=producer`, see [Deploying and
 scaling](/docs/hive/clanker-deploy-and-scale)) or a lane-worker Deployment whose
 replica count the autoscaler owns through the lane's `offerable_total`; mount
@@ -3279,6 +3321,37 @@ so asking against an empty queue never spends a turn. A task the relay already
 holds is not revoked. The turn is closed when the relay reports the task
 complete or failed.
 
+### The turn's repository list
+
+Before it renders the prompt, the entry point asks the hive which
+repositories the role's turn covers
+(`GET /api/contribute/role-repos?role=<role>`,
+[#28769](https://github.com/hivecommons/hive/issues/28769)): every
+repository the hive manages for the role — the role's own scope when it
+declares one, `project.repos` otherwise — minus those a pause holds back
+entirely. Each restricted repository is named in the run's log with its
+setting; a repository whose pull-request or auto-merge setting restricts it
+stays in the list, because `open_prs` "off" (per repo, or
+`project.open_prs: false` hive-wide) still allows the
+analyse-comment-file-issues work a producer turn is for. The answer fills
+the prompt's `@@REPOS@@`/`@@REPO_OF_RUN@@`
+placeholders, so a worker-side `HIVE_PRODUCER_REPOS` is only the fallback
+while the hive cannot be reached, and the fallback is reported in the log,
+not silently honoured.
+
+| Answer | What the entry point does |
+| --- | --- |
+| `repos` naming repositories | Runs the turn across that list; the worker-side list is not consulted. |
+| `repos: []` | Authoritative, not an outage: the hive may have paused every repository, so the fallback must not override it. Runs nothing, logs `PRODUCER_RESULT role=<role> status=no_repos reason=hive-serves-no-repository-for-<role>` and exits `0`, like a drained run. |
+| A refusal (`identity_unknown`, `agent_role_not_permitted`, `config_unavailable`) | Runs nothing, logs `status=refused` with the hive's reason and exits `2`. |
+| `404` or any other failure, and `HIVE_PRODUCER_REPOS` is set | Runs the turn across the worker-side fallback list, with a log line saying the hive's list is unavailable. |
+| `404` or any other failure, and no fallback is set | Runs nothing: a turn with no repository list cannot run. Logs `status=setup_failed reason=no-repositories-http-<code>` and exits `4`. |
+
+The lane worker's produce adapter asks the same route and follows the same
+rules: an authoritative empty answer or a refusal releases the turn as
+failed without launching the agent, and so does an unreachable hive when no
+worker-side fallback is set either.
+
 ### Upgrading
 
 | Running | Behaviour |
@@ -3286,7 +3359,7 @@ complete or failed.
 | This hive, this entry point | Paced by the governor; turns reported. |
 | This hive, the entry point from before turn reports | Paced by the governor from the moment each turn is allowed. The dashboard shows the turn as not reported, with no finish time or issue count. Its log says `status=refused` and it exits `2` on a cadence refusal, because it does not know the new refusal codes; replace it to get a clean `cadence_wait`. |
 | This hive, an entry point that never asks `producer-allowed` | Not paced: the hive is never asked. Replace the copy with `bin/producer-entrypoint.sh`. |
-| An older hive, this entry point | The answer has no `turn_id` and no governor refusal, so every run that is not drained runs a turn, as before. |
+| An older hive, this entry point | The answer has no `turn_id` and no governor refusal, so every run that is not drained runs a turn, as before — except that the role-repos route is missing too, so a job with no worker-side `HIVE_PRODUCER_REPOS` fallback ends `status=setup_failed` (`reason=no-repositories-http-404`) instead of running a turn: set the fallback or upgrade the hive. |
 
 The hive does not infer a turn from the issues a role files on GitHub: that
 would cost a search per role per ask, and the allowed answer already marks

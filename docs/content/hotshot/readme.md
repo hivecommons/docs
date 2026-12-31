@@ -72,7 +72,7 @@ No dragging files around. No copy-pasting paths. No "here let me find where that
 
 ## Install
 
-Requires macOS 13+ and Swift (comes with Xcode or Xcode Command Line Tools).
+Requires macOS 13+. The download needs nothing else; building from source (or the Homebrew formula, which builds from source) also needs Swift (comes with Xcode or Xcode Command Line Tools).
 
 ### Homebrew (recommended)
 
@@ -80,7 +80,22 @@ Requires macOS 13+ and Swift (comes with Xcode or Xcode Command Line Tools).
 brew install hivecommons/hive/hotshot
 ```
 
-The formula lives in the [`hivecommons/homebrew-hive`](https://github.com/hivecommons/homebrew-hive) tap and builds the tagged release from source on your machine. It installs the `hotshot` command only; for a double-clickable app see [Build as an app bundle](#build-as-an-app-bundle-optional). Upgrade later with `brew upgrade hotshot`.
+The formula lives in the [`hivecommons/homebrew-hive`](https://github.com/hivecommons/homebrew-hive) tap and builds the tagged release from source on your machine. It installs the `hotshot` command only; for a double-clickable app see [Download the app](#download-the-app) or [Build as an app bundle](#build-as-an-app-bundle-optional). Upgrade later from the menu (see [Updating](#updating)) or with `brew upgrade hotshot`.
+
+### Download the app
+
+From v0.4.0 each [release](https://github.com/hivecommons/hotshot/releases/latest) carries a ready-made `Hotshot.app` — one universal build that runs on both Apple silicon and Intel Macs — so installing or updating it is a download instead of a build (releases before v0.4.0 carry no app; build those from source):
+
+1. Download `hotshot-X.Y.Z-macos.zip` from the release page and unzip it (double-click, or `unzip hotshot-X.Y.Z-macos.zip`).
+2. Verify the download against the checksum published beside it:
+
+   ```bash
+   shasum -a 256 -c hotshot-X.Y.Z-macos.zip.sha256
+   ```
+
+3. Drag `Hotshot.app` to `/Applications` (or wherever you want it) and open it.
+
+The download is **not signed**: hotshot has no Apple Developer signing identity yet, so the first time you open it macOS blocks it with a message that it "cannot verify the developer". To open it anyway, go to System Settings > Privacy & Security, scroll down, and click **Open Anyway** (on older macOS, control-click `Hotshot.app` and choose **Open**). Grant Accessibility as in [First-time setup](#first-time-setup) afterwards. The release notes carry the same note on every release that ships an unsigned app.
 
 ### From source
 
@@ -113,13 +128,32 @@ A small camera icon appears in your menu bar — that's hotshot running. It stay
 To get a double-clickable `Hotshot.app` (menu-bar only, no Dock icon) instead of a bare binary, run the bundle script from the repository root on macOS:
 
 ```bash
-scripts/bundle.sh            # builds a release binary and creates ./Hotshot.app
-scripts/bundle.sh --install  # also stops any running hotshot, copies the app to /Applications and launches it
+scripts/bundle.sh              # builds a release binary and creates ./Hotshot.app
+scripts/bundle.sh --install    # also stops any running hotshot, copies the app to /Applications and launches it
+scripts/bundle.sh --universal  # builds one binary for both Apple silicon and Intel (what the release download uses)
 ```
 
 The script runs a release build via `scripts/build.sh`, so the same requirements as above apply.
 
 To go back to an earlier build after a bad update, see [runbooks/release-rollback.md](https://github.com/hivecommons/hotshot/blob/main/runbooks/release-rollback.md).
+
+### Updating
+
+The bottom of the menu shows the version you are running, for example **Hotshot v0.3.1**. When a newer release is out, **Update to vX.Y.Z…** appears above it. Click it, read what will happen, and confirm. Nothing is downloaded or installed before that.
+
+What happens next depends on how you installed hotshot:
+
+| Installed as | What the update does |
+|---|---|
+| Homebrew | Runs `brew update`, then `brew upgrade` for hotshot only, and restarts it. A new release can take a while to reach Homebrew; until then hotshot says so and changes nothing. |
+| `Hotshot.app` in an Applications folder | Downloads the release's ready-made app ([#544](https://github.com/hivecommons/hotshot/issues/544)), checks its SHA-256 checksum (and its signature, once releases carry one), replaces the app and restarts it — no build needed. A release without a ready-made app, or one whose download does not check out, falls back to downloading the source and building it on your Mac, which takes a few minutes and needs Apple's command line developer tools (`xcode-select --install`). |
+| Anything else, such as a copy in `/usr/local/bin` | Shows the steps and offers to open the release page. hotshot never asks for administrator rights. |
+
+The version you have stays in place until the new one has started, and comes back if the new one does not start. The menu shows progress. If an update fails, hotshot says why, and the full output is in `~/Library/Logs/Hotshot/update.log`.
+
+After an app update, macOS may treat hotshot as a new app. If screenshots stop reaching your terminal, open System Settings > Privacy & Security > Accessibility, remove Hotshot from the list and add it again.
+
+hotshot looks for a new release when it starts and at most once a day. It asks GitHub for the project's latest release and sends nothing about you or your screenshots. Turn off **Check for updates** in the menu to stop it. A development build (`Hotshot dev`) never checks.
 
 ### First-time setup
 
@@ -162,10 +196,12 @@ Click the camera icon in your menu bar. Everything is configurable:
 | **Show notifications** | Off | Desktop notification after each capture |
 | **Auto-inject new screenshots (file)** | On | Watches your screenshot folder for new files and auto-injects the path |
 | **Auto-inject from clipboard (⌃⌘⇧3/4)** | On | Watches clipboard for new images and sends Ctrl-V to your terminal |
+| **Check for updates** | On | Looks for a newer release at most once a day; see [Updating](#updating) |
 | **Inject last screenshot** | — | Menu action: injects the most recent screenshot file path |
 | **Inject clipboard image** | — | Menu action: sends Ctrl-V to paste current clipboard image |
 | **Change screenshot folder** | Your macOS default | Pick any folder — opens a standard folder picker |
 | **Use macOS default folder** | — | Menu action, shown only while a custom folder is set: reverts to the macOS screenshot location |
+| **Update to vX.Y.Z** | — | Menu action, shown only while a newer release is available: updates and restarts hotshot |
 
 Overriding the folder only changes where hotshot saves and watches; ⌘⇧3/4 files still go to the macOS location unless you change that too (System Settings › Screenshot app › Options › Save to, or `defaults write com.apple.screencapture location`).
 
@@ -218,6 +254,9 @@ Not yet — VS Code's terminal isn't a standalone app. For VS Code, try [vscode-
 **What does hotshot log, and where does it go?**
 Diagnostics stay local (Console.app on macOS; `stderr` plus a size-capped local `capture.log` on Linux and Windows, never sent anywhere) and normally omit screenshot directory paths, filenames, generated AppleScript, clipboard contents, and terminal names/bundle ids — just stable event names (the closed `DiagnosticEvent` set in `Sources/HotshotCore/Diagnostics.swift`) and severities, e.g. `Hotshot [WARN] injection.control_chars_refused`. The Linux/Windows log mirror exists because a hotkey-launched capture has no terminal to read `stderr` from; see the platform READMEs for its location. Set `HOTSHOT_VERBOSE_LOGGING=1` before launching hotshot (or the Linux/Windows capture scripts) to include the redacted values for local debugging.
 
+**Does hotshot connect to the internet?**
+The macOS app makes one kind of request by itself: at most once a day it asks GitHub which hotshot release is the latest. Turn off **Check for updates** to stop that. An update you start from the menu also downloads from GitHub (and, for a Homebrew install, from wherever Homebrew does). Your screenshots are never sent anywhere. The Linux and Windows scripts make no requests on their own either; their `--check-update`/`--update` (Linux) and `-CheckUpdate`/`-Update` (Windows) commands ask GitHub which release is the latest, and download it, only when you run them — the capture hotkey contacts nothing.
+
 ## Technical details
 
 A small Swift package (`HotshotCore` for pure logic, `HotshotApp` for the watchers and terminal injection, and the `hotshot` executable target), compiled to a native macOS binary. Zero dependencies — no frameworks, no packages, no runtime requirements. Just Apple's built-in APIs:
@@ -227,6 +266,7 @@ A small Swift package (`HotshotCore` for pure logic, `HotshotApp` for the watche
 - `NSWorkspace` notifications to track terminal focus
 - `NSAppleScript` to inject paths and keystrokes into terminal sessions
 - `UserDefaults` to persist your preferences
+- `URLSession` to look for a newer release
 
 ## Contributing & community
 

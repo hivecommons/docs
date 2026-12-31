@@ -11,7 +11,7 @@ Part of the [Dashboard REST API reference](https://github.com/hivecommons/hive/b
 | `GET` | `/api/nous/ledger` | Dashboard auth/session | Nous Ledger | `pkg/dashboard/api.go:567` |
 | `GET` | `/api/nous/principles` | Dashboard auth/session | Nous Principles | `pkg/dashboard/api.go:568` |
 | `POST` | `/api/nous/approve` | Owner only | Nous Approve | `pkg/dashboard/api.go:569` |
-| `POST` | `/api/nous/abort` | Owner only | Nous Abort | `pkg/dashboard/api.go:570` |
+| `POST` | `/api/nous/abort` | Owner only | Nous Abort: stops the experiment — pauses the active campaign (the lab stops observing it, its scope is released until it is resumed) and answers a pending gate with `abort`; the response says which of the two happened (`paused`, `gateAborted`). It does not withdraw a repo change the experiment agent already opened (#28844). | `pkg/dashboard/api.go:570` |
 | `PUT` | `/api/nous/mode` | Owner only | Nous Mode | `pkg/dashboard/api.go:572` |
 | `PUT` | `/api/nous/scope` | Owner only | Nous Scope | `pkg/dashboard/api.go:573` |
 | `GET` | `/api/nous/phase` | Dashboard auth/session | Nous Phase | `pkg/dashboard/api.go:574` |
