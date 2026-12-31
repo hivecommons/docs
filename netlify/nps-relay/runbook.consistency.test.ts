@@ -92,6 +92,15 @@ describe("runbooks/nps-relay.md matches the relay", () => {
     }
   });
 
+  it("documents how to match an eviction to its submission", () => {
+    expect(relaySource).toMatch(
+      /logger\.error\(EVICTED_LOG_MESSAGE, \{[^}]*requestId: logCtx\.requestId/
+    );
+    expect(runbook.replace(/\s+/g, " ")).toContain(
+      "Match each eviction line by `requestId` to its `nps relay request` line"
+    );
+  });
+
   it("documents the install id log fields the relay emits", () => {
     for (const field of ["installId", "installIds"]) {
       expect(runbook).toContain(`\`${field}\``);

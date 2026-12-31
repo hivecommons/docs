@@ -216,8 +216,9 @@ const BASE64_PATTERN = /^[A-Za-z0-9+/]+={0,2}$/;
 /** Most install ids one eviction log line lists; overflow is normally 1. */
 const MAX_EVICTED_LOG_INSTALL_IDS = 10;
 
-/** Filled by a handler once the request is authenticated, for the request log. */
+/** Shared by the request logs. The handler sets installId after authentication. */
 interface RequestLogContext {
+  requestId: string;
   installId?: string;
 }
 
@@ -919,8 +920,7 @@ async function handleSubmit(
   req: Request,
   deps: RelayDeps,
   now: number,
-  logCtx: RequestLogContext,
-  requestId: string
+  logCtx: RequestLogContext
 ): Promise<Response> {
   const { store } = deps;
   const bytes = await readBody(req, MAX_SUBMIT_BODY_BYTES);
@@ -987,7 +987,10 @@ async function handleSubmit(
     // The defensive 500: no internal-error line is logged for this path, so
     // the response itself must carry the id to cite.
     if (!created.modified)
-      return json(500, { error: "internal server error", requestId });
+      return json(500, {
+        error: "internal server error",
+        requestId: logCtx.requestId,
+      });
     releases.length = 0;
 
     // Rolling window: drop the oldest entries beyond the cap.
@@ -1001,6 +1004,7 @@ async function handleSubmit(
       // still answers 201, so this line is the only trace of the loss.
       logger.error(EVICTED_LOG_MESSAGE, {
         route: "nps",
+        requestId: logCtx.requestId,
         count: overflow,
         ...(installIds.length > 0 ? { installIds } : {}),
       });
@@ -1088,20 +1092,19 @@ export async function handleRelayRequest(
   deps: RelayDeps
 ): Promise<Response> {
   const started = performance.now();
-  const logCtx: RequestLogContext = {};
-  // Short per-request id shared by the request line and any internal-error
-  // line, so a 500 can be joined to its request under interleaved logs.
-  const requestId = randomUUID().slice(0, 8);
-  const res = await routeRelayRequest(req, deps, logCtx, requestId);
+  // Short per-request id shared by the request line, any internal-error line
+  // and the eviction line, so they can be joined under interleaved logs.
+  const logCtx: RequestLogContext = { requestId: randomUUID().slice(0, 8) };
+  const res = await routeRelayRequest(req, deps, logCtx);
   // The id is random and carries no request data, so echoing it does not
   // touch the redaction posture of the error paths below.
-  res.headers.set(REQUEST_ID_HEADER, requestId);
+  res.headers.set(REQUEST_ID_HEADER, logCtx.requestId);
   const path = new URL(req.url).pathname.replace(/\/+$/, "");
   logger.info("nps relay request", {
     route: LOG_ROUTES[path] ?? "unknown",
     method: logMethod(req),
     status: res.status,
-    requestId,
+    requestId: logCtx.requestId,
     durationMs: Math.round(performance.now() - started),
     ...(logCtx.installId ? { installId: logCtx.installId } : {}),
   });
@@ -1111,8 +1114,7 @@ export async function handleRelayRequest(
 async function routeRelayRequest(
   req: Request,
   deps: RelayDeps,
-  logCtx: RequestLogContext,
-  requestId: string
+  logCtx: RequestLogContext
 ): Promise<Response> {
   const now = (deps.now ?? Date.now)();
   const path = new URL(req.url).pathname.replace(/\/+$/, "");
@@ -1120,7 +1122,7 @@ async function routeRelayRequest(
     if (path === RELAY_BASE_PATH) {
       if (req.method !== "POST")
         return json(405, { error: "method not allowed" });
-      return await handleSubmit(req, deps, now, logCtx, requestId);
+      return await handleSubmit(req, deps, now, logCtx);
     }
     if (path === REGISTER_PATH) {
       if (req.method !== "POST")
@@ -1152,10 +1154,13 @@ async function routeRelayRequest(
       route: LOG_ROUTES[path] ?? "unknown",
       method: logMethod(req),
       status: 500,
-      requestId,
+      requestId: logCtx.requestId,
       error: names.join(","),
     });
     // The requestId is random and non-secret, so echoing it back is safe.
-    return json(500, { error: "internal server error", requestId });
+    return json(500, {
+      error: "internal server error",
+      requestId: logCtx.requestId,
+    });
   }
 }

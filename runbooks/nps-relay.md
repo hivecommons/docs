@@ -17,13 +17,14 @@ function log: one `nps relay request` line per request with
 lines whose signature verified: the public install UUID, never a secret), plus
 a single-line JSON error record (`nps relay: internal error:`) with the same
 `requestId` and the error class names for every 500, and an error-level
-`nps relay evicted unpulled entries` line with `count` (and `installIds`, the
-distinct install ids of up to 10 evicted entries) whenever a submission pushes
-unpulled responses out of the window. Read them in the Netlify UI under the
-site's Functions logs for `nps`. Every relay response also echoes that
-request's `requestId` on the `x-hive-request-id` response header (and a 500
-body carries it as a `requestId` field), so a caller reporting a failure has
-the exact value to cite and on-call can search the function log for it.
+`nps relay evicted unpulled entries` line with `requestId`, `count` and
+`installIds` (when available, the distinct install ids of up to 10 evicted
+entries) whenever a submission pushes unpulled responses out of the window.
+Read them in the Netlify UI under the site's Functions logs for `nps`. Every
+relay response also echoes that request's `requestId` on the
+`x-hive-request-id` response header (and a 500 body carries it as a
+`requestId` field), so a caller reporting a failure has the exact value to
+cite and on-call can search the function log for it.
 
 ## Hub pull failing (503 or 401 on `nps-pending`)
 
@@ -57,7 +58,9 @@ between deploys; only the function log (or the hub's pull errors) shows that.
    first and last such line, the sum of their `count` fields and the union of
    their `installIds` in the postmortem
    ([postmortem-template.md](postmortem-template.md)): those
-   responses are gone and cannot be recovered.
+   responses are gone and cannot be recovered. Match each eviction line by
+   `requestId` to its `nps relay request` line to identify the triggering
+   submission and read its `installId` and `durationMs`.
 
 ## Rotating the hub pull secret
 

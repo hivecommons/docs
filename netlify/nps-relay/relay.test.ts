@@ -933,18 +933,30 @@ describe("POST /api/nps (submit)", () => {
 
   it("logs how many unpulled entries a submission evicted", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {
       for (let i = 0; i < MAX_ENTRIES + 2; i++) {
         const id = `${String(i).padStart(13, "0")}-00000000-0000-0000-0000-000000000000`;
         store.data.set(`${ENTRY_PREFIX}${id}`, { id });
       }
       expect((await handleRelayRequest(submit(GOOD), deps())).status).toBe(201);
+      const request = warn.mock.calls
+        .map(([line]) => JSON.parse(String(line)))
+        .find(record => record.message === "nps relay request");
+      expect(request).toMatchObject({
+        status: 201,
+        requestId: expect.any(String),
+      });
       const evicted = error.mock.calls
         .map(([line]) => JSON.parse(String(line)))
         .filter(record => record.message === EVICTED_LOG_MESSAGE);
       expect(evicted).toEqual([
-        expect.objectContaining({ level: "error", route: "nps", count: 3 }),
+        expect.objectContaining({
+          level: "error",
+          route: "nps",
+          count: 3,
+          requestId: request.requestId,
+        }),
       ]);
       expect(evicted[0]).not.toHaveProperty("installIds");
     } finally {
@@ -954,7 +966,7 @@ describe("POST /api/nps (submit)", () => {
 
   it("names the install ids of the entries it evicted", async () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
-    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     try {
       const lost = "11111111-1111-4111-8111-111111111111";
       for (let i = 0; i < MAX_ENTRIES + 1; i++) {
@@ -965,11 +977,22 @@ describe("POST /api/nps (submit)", () => {
         });
       }
       expect((await handleRelayRequest(submit(GOOD), deps())).status).toBe(201);
+      const request = warn.mock.calls
+        .map(([line]) => JSON.parse(String(line)))
+        .find(record => record.message === "nps relay request");
+      expect(request).toMatchObject({
+        status: 201,
+        requestId: expect.any(String),
+      });
       const evicted = error.mock.calls
         .map(([line]) => JSON.parse(String(line)))
         .filter(record => record.message === EVICTED_LOG_MESSAGE);
       expect(evicted).toHaveLength(1);
-      expect(evicted[0]).toMatchObject({ count: 2, installIds: [lost] });
+      expect(evicted[0]).toMatchObject({
+        count: 2,
+        installIds: [lost],
+        requestId: request.requestId,
+      });
     } finally {
       vi.restoreAllMocks();
     }
