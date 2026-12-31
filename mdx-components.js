@@ -9,12 +9,11 @@ export function useMDXComponents(components) {
       children,
       toc,
       metadata,
-      sourceCode,
+      sourceCode: _sourceCode,
       pageMap: _pageMap,
       filePath,
       projectId,
       sourceUrl,
-      ...props
     }) => {
       return (
         <DocsLayout

@@ -107,6 +107,110 @@ export function insertSection(existing: string, section: string): string {
   return `${head}\n\n${section}\n\n${tail}`;
 }
 
+// Splits a ### subsection body (or a fragment body) into individual "- "
+// bullet blocks, preserving two-space continuation lines and trimming trailing
+// blank lines so exact-match deduplication is independent of spacing.
+function parseBullets(lines: string[]): string[] {
+  const bullets: string[] = [];
+  let current: string[] = [];
+  for (const line of lines) {
+    if (/^- /.test(line)) {
+      if (current.length > 0) {
+        bullets.push(current.join("\n").replace(/\n+$/, ""));
+      }
+      current = [line];
+    } else if (current.length > 0) {
+      current.push(line);
+    }
+  }
+  if (current.length > 0) {
+    bullets.push(current.join("\n").replace(/\n+$/, ""));
+  }
+  return bullets;
+}
+
+export function hasSection(existing: string, title: string): boolean {
+  const header = `## [${title}]`;
+  return existing.split("\n").some(line => line === header);
+}
+
+// Merges fragments into an existing `## [<title>]` section so rerunning after
+// an interruption between writing CHANGELOG.md and deleting fragments is
+// idempotent: existing bullets are kept without duplication, and missing
+// categories/bullets are appended in CATEGORIES order.
+export function mergeSection(
+  existing: string,
+  fragments: Fragment[],
+  title: string
+): string {
+  const header = `## [${title}]`;
+  const lines = existing.split("\n");
+  const start = lines.findIndex(line => line === header);
+  if (start === -1) {
+    return insertSection(existing, buildSection(fragments, title));
+  }
+  const end = lines.findIndex((line, i) => i > start && /^## \[/.test(line));
+  const sectionLines = lines.slice(start + 1, end === -1 ? lines.length : end);
+
+  const knownHeadings = new Set<string>(CATEGORIES.map(c => HEADINGS[c]));
+  const subsections = new Map<string, string[]>();
+  const extraHeadings: string[] = [];
+  let currentHeading: string | undefined;
+  let currentLines: string[] = [];
+  const flush = () => {
+    if (currentHeading === undefined) return;
+    subsections.set(currentHeading, parseBullets(currentLines));
+    if (
+      !knownHeadings.has(currentHeading) &&
+      !extraHeadings.includes(currentHeading)
+    ) {
+      extraHeadings.push(currentHeading);
+    }
+  };
+  for (const line of sectionLines) {
+    const match = line.match(/^### (.+)$/);
+    if (match) {
+      flush();
+      currentHeading = match[1];
+      currentLines = [];
+    } else if (currentHeading !== undefined) {
+      currentLines.push(line);
+    }
+  }
+  flush();
+
+  for (const fragment of fragments) {
+    const heading = HEADINGS[fragmentCategory(fragment.name)];
+    const bucket = subsections.get(heading) ?? [];
+    for (const bullet of parseBullets(fragment.body.split("\n"))) {
+      if (!bucket.includes(bullet)) bucket.push(bullet);
+    }
+    subsections.set(heading, bucket);
+  }
+
+  const parts: string[] = [header];
+  for (const category of CATEGORIES) {
+    const heading = HEADINGS[category];
+    const bullets = subsections.get(heading);
+    if (!bullets || bullets.length === 0) continue;
+    parts.push("", `### ${heading}`, "", bullets.join("\n"));
+  }
+  for (const heading of extraHeadings) {
+    const bullets = subsections.get(heading);
+    if (!bullets || bullets.length === 0) continue;
+    parts.push("", `### ${heading}`, "", bullets.join("\n"));
+  }
+
+  const headText = lines.slice(0, start).join("\n").replace(/\n+$/, "");
+  const tailText = (end === -1 ? [] : lines.slice(end))
+    .join("\n")
+    .replace(/\n+$/, "");
+  const merged = parts.join("\n");
+  return tailText === ""
+    ? `${headText}\n\n${merged}\n`
+    : `${headText}\n\n${merged}\n\n${tailText}\n`;
+}
+
 export function rollupChangelog(options: {
   fragmentDir?: string;
   changelogPath?: string;
@@ -156,10 +260,14 @@ export function rollupChangelog(options: {
   const updated =
     existing === undefined
       ? `${PREAMBLE}\n${section}\n`
-      : insertSection(existing, section);
-  writeFileSync(changelogPath, updated);
+      : hasSection(existing, title)
+        ? mergeSection(existing, fragments, title)
+        : insertSection(existing, section);
+  if (updated !== existing) {
+    writeFileSync(changelogPath, updated);
+    result.wroteChangelog = true;
+  }
   for (const name of names) rmSync(join(fragmentDir, name));
-  result.wroteChangelog = true;
   return result;
 }
 

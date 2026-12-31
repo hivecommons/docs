@@ -80,4 +80,10 @@ describe("runbooks/changelog-rollup.md", () => {
     );
     expect(read("CONTRIBUTING.md")).toContain("npm run rollup-changelog");
   });
+
+  it("documents recovery for an interrupted roll-up matching mergeSection", () => {
+    expect(runbook).toContain("## Interrupted roll-up");
+    expect(runbook).toContain("restartable");
+    expect(rollupScript).toContain("export function mergeSection");
+  });
 });

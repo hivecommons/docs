@@ -121,9 +121,14 @@ export default [
     },
   },
   {
-    // Build/sync scripts and the Netlify function are CLI and serverless
-    // entry points: console.log is their output channel, not a leftover.
-    files: ["scripts/**/*.{js,ts}", "netlify/**/*.{js,ts,mts}"],
+    // Build/sync scripts, the Netlify function and the CI fuzz harness are
+    // CLI and serverless entry points: console.log is their output channel,
+    // not a leftover.
+    files: [
+      "scripts/**/*.{js,ts}",
+      "netlify/**/*.{js,ts,mts}",
+      ".github/fuzzing/**/*.{js,ts}",
+    ],
     rules: {
       "no-console": "off",
     },

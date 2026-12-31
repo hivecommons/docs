@@ -10,8 +10,10 @@ import {
   DEFAULT_CHANGELOG_PATH,
   buildSection,
   fragmentCategory,
+  hasSection,
   insertSection,
   main,
+  mergeSection,
   rollupChangelog,
 } from "./rollup-changelog";
 import { listFragments } from "./changelog-fragments";
@@ -158,6 +160,99 @@ describe("insertSection", () => {
   });
 });
 
+describe("hasSection and mergeSection", () => {
+  it("detects an exact section title match", () => {
+    const existing = lines("# Changelog", "", "## [2026-12-31]", "", "- A.");
+    expect(hasSection(existing, "2026-12-31")).toBe(true);
+    expect(hasSection(existing, "2026-12-30")).toBe(false);
+  });
+
+  it("falls back to insertSection when the target section is absent", () => {
+    const existing = lines("# Changelog", "", "## [2026-12-30]", "", "- Old.");
+    const merged = mergeSection(
+      existing,
+      [{ name: "added-1.md", body: "- New.\n" }],
+      "2026-12-31"
+    );
+    expect(merged).toBe(
+      lines(
+        "# Changelog",
+        "",
+        "## [2026-12-31]",
+        "",
+        "### Added",
+        "",
+        "- New.",
+        "",
+        "## [2026-12-30]",
+        "",
+        "- Old."
+      )
+    );
+  });
+
+  it("deduplicates existing bullets, inserts missing categories in order, and preserves custom headings and following sections", () => {
+    const existing = lines(
+      "# Changelog",
+      "",
+      "## [2026-12-31]",
+      "",
+      "### Added",
+      "",
+      "- First bullet.",
+      "  continuation.",
+      "",
+      "### Notes",
+      "",
+      "- Custom note.",
+      "",
+      "## [2026-12-30]",
+      "",
+      "### Fixed",
+      "",
+      "- Old fix."
+    );
+    const merged = mergeSection(
+      existing,
+      [
+        {
+          name: "added-1.md",
+          body: "- First bullet.\n  continuation.\n\n- Second added.\n",
+        },
+        { name: "fixed-2.md", body: "- New fix.\n" },
+      ],
+      "2026-12-31"
+    );
+    expect(merged).toBe(
+      lines(
+        "# Changelog",
+        "",
+        "## [2026-12-31]",
+        "",
+        "### Added",
+        "",
+        "- First bullet.",
+        "  continuation.",
+        "- Second added.",
+        "",
+        "### Fixed",
+        "",
+        "- New fix.",
+        "",
+        "### Notes",
+        "",
+        "- Custom note.",
+        "",
+        "## [2026-12-30]",
+        "",
+        "### Fixed",
+        "",
+        "- Old fix."
+      )
+    );
+  });
+});
+
 describe("rollupChangelog", () => {
   it("creates CHANGELOG.md with a preamble and consumes the fragments", () => {
     addFragment("added-1.md", "- One (#1).\n");
@@ -207,6 +302,40 @@ describe("rollupChangelog", () => {
     );
     expect(result.consumed).toEqual(["fixed-3.md"]);
     expect(listFragments(dir)).toEqual([]);
+  });
+
+  it("is idempotent when rerun after an interruption between writing CHANGELOG.md and deleting fragments", () => {
+    addFragment("added-1.md", "- Added the frobnicator.\n");
+    addFragment("added-2.md", "- Added more.\n");
+    const first = rollupChangelog({ ...paths(), date: "2026-12-31" });
+    expect(first.wroteChangelog).toBe(true);
+    const afterFirst = readFileSync(changelogPath, "utf8");
+
+    // Simulate interruption before added-2.md was deleted.
+    addFragment("added-2.md", "- Added more.\n");
+    const rerun = rollupChangelog({ ...paths(), date: "2026-12-31" });
+
+    expect(rerun.wroteChangelog).toBe(false);
+    expect(rerun.consumed).toEqual(["added-2.md"]);
+    expect(listFragments(dir)).toEqual([]);
+    expect(readFileSync(changelogPath, "utf8")).toBe(afterFirst);
+  });
+
+  it("merges new fragments into an existing same-dated section without duplicating surviving ones", () => {
+    addFragment("added-1.md", "- Added the frobnicator.\n");
+    rollupChangelog({ ...paths(), date: "2026-12-31" });
+
+    // Simulate surviving fragment plus a newly landed fragment.
+    addFragment("added-1.md", "- Added the frobnicator.\n");
+    addFragment("fixed-2.md", "- Fixed a crash.\n");
+    const rerun = rollupChangelog({ ...paths(), date: "2026-12-31" });
+
+    expect(rerun.wroteChangelog).toBe(true);
+    expect(listFragments(dir)).toEqual([]);
+    const changelog = readFileSync(changelogPath, "utf8");
+    expect(changelog.match(/## \[2026-12-31\]/g)).toHaveLength(1);
+    expect(changelog.match(/- Added the frobnicator\./g)).toHaveLength(1);
+    expect(changelog).toContain("### Fixed\n\n- Fixed a crash.");
   });
 
   it("titles the section from --title over the date", () => {

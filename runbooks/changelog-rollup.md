@@ -51,6 +51,22 @@ body would be dropped or mis-sectioned. Those same names fail `npm test`'s
 format check; fix the fragment files (see `changelog.d/README.md`) rather
 than editing `CHANGELOG.md` by hand.
 
+## Interrupted roll-up
+
+If `npm run rollup-changelog` is interrupted after writing `CHANGELOG.md`
+and before deleting every consumed `changelog.d/` fragment (for example,
+because a fragment file was locked or read-only so `rmSync` failed):
+
+1. Fix whatever prevented the deletion (for example, close the editor lock
+   or restore write permissions on the surviving `changelog.d/` file).
+2. Run `npm run rollup-changelog` again with the same `--date` or `--title`
+   (or no flags if it is still the same UTC date).
+
+The roll-up is restartable: when `CHANGELOG.md` already has a `## [<title>]`
+section matching the target title, it merges any missing categories and
+bullets into that section instead of inserting a duplicate section, then
+deletes the surviving fragments.
+
 ## The gate keeps failing
 
 - Do not hand-edit `CHANGELOG.md` to work around the gate: it counts
