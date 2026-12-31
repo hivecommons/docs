@@ -96,6 +96,13 @@ export const REGISTER_PATH = `${RELAY_BASE_PATH}/register`;
 export const PENDING_PATH = `${RELAY_BASE_PATH}/pending`;
 export const ACK_PATH = `${RELAY_BASE_PATH}/ack`;
 
+/**
+ * Response header carrying the per-request id on every relay response, so a
+ * caller (or any HTTP trace between hive and relay) can cite the one value
+ * that joins the relay's log lines for that request.
+ */
+export const REQUEST_ID_HEADER = "x-hive-request-id";
+
 /** Netlify Blobs store holding entries, installs and rate-limit counters. */
 export const STORE_NAME = "hive-nps-relay";
 /** Key prefix of stored entries. Keys sort oldest first. */
@@ -912,7 +919,8 @@ async function handleSubmit(
   req: Request,
   deps: RelayDeps,
   now: number,
-  logCtx: RequestLogContext
+  logCtx: RequestLogContext,
+  requestId: string
 ): Promise<Response> {
   const { store } = deps;
   const bytes = await readBody(req, MAX_SUBMIT_BODY_BYTES);
@@ -976,7 +984,10 @@ async function handleSubmit(
       timestamp: new Date(now).toISOString(),
     };
     const created = await store.setJSON(`${ENTRY_PREFIX}${entry.id}`, entry);
-    if (!created.modified) return json(500, { error: "internal server error" });
+    // The defensive 500: no internal-error line is logged for this path, so
+    // the response itself must carry the id to cite.
+    if (!created.modified)
+      return json(500, { error: "internal server error", requestId });
     releases.length = 0;
 
     // Rolling window: drop the oldest entries beyond the cap.
@@ -1067,7 +1078,9 @@ function logMethod(req: Request): string {
  * Routes one request and emits one bounded structured log line (route from a
  * fixed set, method, status, requestId, duration, and for the signed `nps` and
  * `nps-register` routes the install id once its signature has verified; no
- * paths, other headers, IPs or bodies).
+ * paths, other headers, IPs or bodies). Every response carries the same
+ * `requestId` on the `x-hive-request-id` header, so a caller reporting a
+ * failure can cite the value that joins these log lines.
  * The Netlify function is a thin wrapper around this.
  */
 export async function handleRelayRequest(
@@ -1080,6 +1093,9 @@ export async function handleRelayRequest(
   // line, so a 500 can be joined to its request under interleaved logs.
   const requestId = randomUUID().slice(0, 8);
   const res = await routeRelayRequest(req, deps, logCtx, requestId);
+  // The id is random and carries no request data, so echoing it does not
+  // touch the redaction posture of the error paths below.
+  res.headers.set(REQUEST_ID_HEADER, requestId);
   const path = new URL(req.url).pathname.replace(/\/+$/, "");
   logger.info("nps relay request", {
     route: LOG_ROUTES[path] ?? "unknown",
@@ -1104,7 +1120,7 @@ async function routeRelayRequest(
     if (path === RELAY_BASE_PATH) {
       if (req.method !== "POST")
         return json(405, { error: "method not allowed" });
-      return await handleSubmit(req, deps, now, logCtx);
+      return await handleSubmit(req, deps, now, logCtx, requestId);
     }
     if (path === REGISTER_PATH) {
       if (req.method !== "POST")
@@ -1139,6 +1155,7 @@ async function routeRelayRequest(
       requestId,
       error: names.join(","),
     });
-    return json(500, { error: "internal server error" });
+    // The requestId is random and non-secret, so echoing it back is safe.
+    return json(500, { error: "internal server error", requestId });
   }
 }

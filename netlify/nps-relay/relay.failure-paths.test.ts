@@ -24,6 +24,7 @@ import {
   REGISTER_IP_RATE_PREFIX,
   REGISTER_PATH,
   RELAY_BASE_PATH,
+  REQUEST_ID_HEADER,
   BodyTooLargeError,
   handleRelayRequest,
   readCappedBytes,
@@ -308,7 +309,13 @@ describe("internal errors", () => {
     warn.mockRestore();
 
     expect(res.status).toBe(500);
-    expect(await res.json()).toEqual({ error: "internal server error" });
+    // The id crosses back to the caller on both channels, matching the id
+    // the log lines carry, so a reporting hive has a value to cite.
+    expect(res.headers.get(REQUEST_ID_HEADER)).toBe(errorLog.requestId);
+    expect(await res.json()).toEqual({
+      error: "internal server error",
+      requestId: errorLog.requestId,
+    });
     expect(logged).toContain("nps relay: internal error:");
     expect(logged).toContain("BlobsUnavailable");
     expect(logged).not.toContain(HUB_SECRET);
@@ -324,6 +331,39 @@ describe("internal errors", () => {
     });
     expect(errorLog.requestId).toMatch(/^[0-9a-f]{8}$/);
     expect(errorLog.requestId).toBe(requestLog.requestId);
+  });
+
+  it("echoes the requestId on the defensive commit-failure 500", async () => {
+    // The submission commit-failure path returns 500 without throwing, so it
+    // emits no internal-error line; the request line is its only trace and
+    // the response must carry the id that joins it.
+    const hive = newHive();
+    await store.setJSON(`${INSTALL_PREFIX}${hive.installId}`, {
+      public_key: hive.publicKey,
+    });
+    const write = store.setJSON.bind(store);
+    vi.spyOn(store, "setJSON").mockImplementation(
+      async (key, value, options) => {
+        if (key.startsWith(ENTRY_PREFIX)) return { modified: false };
+        return write(key, value, options);
+      }
+    );
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = await handleRelayRequest(
+      signedRequest(hive, PURPOSE_SUBMIT),
+      deps()
+    );
+    const requestLog = JSON.parse(String(warn.mock.calls[0][0]));
+    expect(error).not.toHaveBeenCalled();
+    warn.mockRestore();
+    error.mockRestore();
+    expect(res.status).toBe(500);
+    expect(res.headers.get(REQUEST_ID_HEADER)).toBe(requestLog.requestId);
+    expect(await res.json()).toEqual({
+      error: "internal server error",
+      requestId: requestLog.requestId,
+    });
   });
 
   it("labels a thrown non-Error as unknown", async () => {

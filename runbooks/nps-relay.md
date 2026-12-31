@@ -20,7 +20,10 @@ a single-line JSON error record (`nps relay: internal error:`) with the same
 `nps relay evicted unpulled entries` line with `count` (and `installIds`, the
 distinct install ids of up to 10 evicted entries) whenever a submission pushes
 unpulled responses out of the window. Read them in the Netlify UI under the
-site's Functions logs for `nps`.
+site's Functions logs for `nps`. Every relay response also echoes that
+request's `requestId` on the `x-hive-request-id` response header (and a 500
+body carries it as a `requestId` field), so a caller reporting a failure has
+the exact value to cite and on-call can search the function log for it.
 
 ## Hub pull failing (503 or 401 on `nps-pending`)
 
@@ -78,7 +81,11 @@ the window keeps filling, so do this in one sitting.
 ## A hive reports its responses never arrive
 
 Ask the hive operator for the status code their hive logs for the relay, or
-match it on `route=nps` / `route=nps-register` lines. The hive operator can
+match it on `route=nps` / `route=nps-register` lines. If the hive saw a 500,
+also ask for the `requestId` its error response carried (in the response body,
+and on the `x-hive-request-id` header): searching the `nps` function log for
+that value finds the request line it names, which pairs with any
+internal-error record (see [500 responses](#500-responses)). The hive operator can
 read their install id from `nps_relay_identity.json`; search the `nps` logs for
 that `installId` to confirm this hive's submission was accepted (a 201 line),
 and search `nps relay evicted unpulled entries` lines for it in `installIds` to
@@ -103,8 +110,12 @@ single-line JSON records for the failed request: `nps relay: internal error:`
 `nps relay request` line; both carry the same `requestId`, so search the
 function log for that value to pair them under concurrent invocations. (A
 defensive path that fails to commit a submission answers 500 with only the
-request line and no internal-error record.) Several 500s in a row usually mean
-Netlify Blobs is failing or a deploy broke the function.
+request line and no internal-error record.) Every 500 response carries that
+`requestId` back to the caller — as a `requestId` field in the JSON body and
+on the `x-hive-request-id` header, like every relay response — so a hive
+reporting the failure can cite the id that pairs the lines for you. Several
+500s in a row usually mean Netlify Blobs is failing or a deploy broke the
+function.
 
 1. Check the Netlify status page and the site's Blobs usage.
 2. If the 500s started with a deploy, restore the previous deploy with

@@ -42,6 +42,7 @@ import {
   REGISTER_IP_RATE_PREFIX,
   REGISTER_PATH,
   RELAY_BASE_PATH,
+  REQUEST_ID_HEADER,
   SIGNATURE_MAX_SKEW_MS,
   UNKNOWN_INSTALL_CODE,
   handleRelayRequest,
@@ -540,6 +541,8 @@ describe("POST /api/nps (submit)", () => {
   it("stores a signed submission with its install id, with no operator configuration", async () => {
     const res = await handleRelayRequest(submit(GOOD), deps({ env: {} }));
     expect(res.status).toBe(201);
+    // Every response carries the per-request id, not only error responses.
+    expect(res.headers.get(REQUEST_ID_HEADER)).toMatch(/^[0-9a-f]{8}$/);
     const [entry] = store.entries();
     expect(entry).toMatchObject({
       install_id: hive.installId,

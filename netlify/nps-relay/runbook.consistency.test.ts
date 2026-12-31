@@ -18,6 +18,7 @@ import {
   MAX_REGISTRATIONS_PER_IP_PER_WINDOW,
   PENDING_PATH,
   RATE_WINDOW_MS,
+  REQUEST_ID_HEADER,
   SCORE_MAX,
   SCORE_MIN,
   SIGNATURE_MAX_SKEW_MS,
@@ -75,6 +76,10 @@ describe("runbooks/nps-relay.md matches the relay", () => {
     expect(runbook).toContain(`\`${EVICTED_LOG_MESSAGE}\``);
     expect(runbook).toContain("`requestId`");
     expect(relaySource).toContain("requestId");
+    // The id must cross back to the caller: every response echoes it on the
+    // header and both 500 bodies carry it, so a reporting hive can cite it.
+    expect(runbook).toContain(`\`${REQUEST_ID_HEADER}\``);
+    expect(relaySource).toContain(REQUEST_ID_HEADER);
     for (const quoted of [
       "relay pull is not configured",
       "replayed request",
