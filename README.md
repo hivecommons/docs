@@ -69,8 +69,20 @@ fails. `DOCS_SYNC_OPTIONAL=1` keeps the committed copies instead and prints a wa
 build (`.github/workflows/build.yml`) uses the strict behavior. Netlify sets
 `DOCS_SYNC_OPTIONAL=1` in `netlify.toml`, so a deploy does not depend on build-time
 network: when a fetch fails on the build worker, the deploy succeeds and serves the
-committed copies. Use the flag yourself for offline local work. Only the
-meeting-recordings refresh always falls back to its committed data.
+committed copies. Use the flag yourself for offline local work.
+
+Two steps fall back on their own, flag or not: `sync-skin-schema.ts` and
+`sync-builtin-skins.ts` catch their own fetch failure, keep their committed
+artifacts and exit 0 whenever those exist — and both are committed
+(`src/lib/skins/schema.json`, `src/lib/skins/builtin.generated.json`), so an
+unreachable pinned hive ref does not fail the build for them and
+`DOCS_SYNC_OPTIONAL=1` changes nothing there. The trace of that fallback is
+the script's own warning (`keeping the committed schema` / `keeping the
+committed manifest`), not the `DOCS_SYNC_OPTIONAL=1 so using committed
+content` message above; `runbooks/site-rollback.md` covers the remaining
+partial fallbacks (thrown network errors in the widget and golden syncs) and
+how to read a deploy log for them. The meeting-recordings refresh likewise
+always falls back to its committed data.
 
 Every sync fetch is bounded by a deadline, so a remote that stalls mid-fetch
 fails the step quickly instead of hanging the build until the job timeout:
