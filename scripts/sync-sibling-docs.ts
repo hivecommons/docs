@@ -218,8 +218,50 @@ export const PROJECTS: ProjectSync[] = [
 // ---------------------------------------------------------------------------
 // Spek naming style
 // ---------------------------------------------------------------------------
-// Keep canonical command names, paths, and stage identifiers unchanged while the
-// docs site introduces the Spek nickname in rendered prose.
+const SPEK_STYLE_EXCEPTIONS: Record<string, string[]> = {
+  "readme.md": [
+    "Spec, plan, and implement each run",
+    "the central `spec`, `plan`, and `changelog` stores",
+    "written by Spektacular",
+    "new Spektacular",
+    "older than the running Spektacular",
+    "Settings written by a *newer* Spektacular",
+  ],
+  "getting-started.md": [
+    "# scaffold a new specification",
+    "call the Spektacular CLI",
+    "using the Spec Driven Development workflow",
+  ],
+};
+
+function protectSpekStyleSyntax(content: string): {
+  content: string;
+  protectedValues: string[];
+} {
+  const protectedValues: string[] = [];
+  const protect = (match: string) => {
+    const sentinel = `\u0000SPEK_STYLE_${protectedValues.length}\u0000`;
+    protectedValues.push(match);
+    return sentinel;
+  };
+
+  return {
+    content: content
+      .replace(/`{3,}[\s\S]*?`{3,}/g, protect)
+      .replace(/~{3,}[\s\S]*?~{3,}/g, protect)
+      .replace(/(`+)(?!`)[\s\S]*?\1/g, protect)
+      .replace(/\]\((?:\\.|[^)])*\)/g, match =>
+        match.startsWith("](#") ? match : protect(match)
+      )
+      .replace(/^\s*\[[^\]]+\]:\s+\S+/gm, match =>
+        /^\s*\[[^\]]+\]:\s+#/.test(match) ? match : protect(match)
+      ),
+    protectedValues,
+  };
+}
+
+// Keep canonical command names, paths, and stage identifiers unchanged while
+// the docs site introduces the Spek nickname in all rendered prose.
 export function introduceSpekStyle(
   project: string,
   target: string,
@@ -227,110 +269,49 @@ export function introduceSpekStyle(
 ): string {
   if (project !== "spektacular") return content;
 
-  const replacementsByTarget: Record<string, Array<[string, string]>> = {
-    "readme.md": [
-      [
-        "Spec, plan, and implement each run",
-        "Spec, plan, and implement each run",
-      ],
-      ["scaffolds one from a template", "scaffolds one from a template"],
-      [
-        "Spektacular always runs against a project",
-        "Spek always runs against a project",
-      ],
-      ["Spektacular's files go inside", "Spek's files go inside"],
-      [
-        "git repository that Spektacular clones",
-        "git repository that Spek clones",
-      ],
-      [
-        "location of each repo's Spektacular files",
-        "location of each repo's Spek files",
-      ],
-      [
-        "the central `spec`, `plan`, and `changelog` stores",
-        "the central `spec`, `plan`, and `changelog` stores",
-      ],
-      ["written by Spektacular", "written by Spektacular"],
-      ["new Spektacular", "new Spektacular"],
-      [
-        "until the project is brought up to date",
-        "until the project is brought up to date",
-      ],
-      [
-        "older than the running Spektacular",
-        "older than the running Spektacular",
-      ],
-      [
-        "Settings written by a *newer* Spektacular",
-        "Settings written by a *newer* Spektacular",
-      ],
-      ["Spektacular's own listing", "Spek's own listing"],
-      ["Spektacular has two layers", "Spek has two layers"],
-      ["none of Spektacular's internal", "none of Spek's internal"],
-    ],
-    "getting-started.md": [
-      ["# scaffold a new specification", "# scaffold a new specification"],
-      [
-        "The content in these sections guides",
-        "The content in these sections guides",
-      ],
-      ["the specification pays off", "the spek pays off"],
-      ["call the Spektacular CLI", "call the Spektacular CLI"],
-      ["final specification or plan", "final spek or plan"],
-      ["current specification and the answers", "current spek and the answers"],
-      ["final section of the specification", "final section of the spek"],
-      ["pass over the specification", "pass over the spek"],
-      ["the specification is well formed", "the spek is well formed"],
-      ["generate your full specification", "generate your full spek"],
-      ["review the final specification", "review the final spek"],
-      ["When reviewing the specification", "When reviewing the spek"],
-      ["As with the specification", "As with the spek"],
-      ["name of the specification", "name of the spek"],
-      ["from the specification or the context", "from the spek or the context"],
-      [
-        "retrieved from the specification and the context",
-        "retrieved from the spek and the context",
-      ],
-      [
-        "using the Spec Driven Development workflow",
-        "using the Spec Driven Development workflow",
-      ],
-      ["The specification and plan", "The spek and plan"],
-    ],
-    "unknown-criteria.md": [
-      ["full specification for\nthis work", "full spek for\nthis work"],
-      ["Writing the specifications", "Writing the speks"],
-      ["creates a specification", "creates a spek"],
-      ["this\nspecification", "this\nspek"],
-      ["write a\nspecification for", "write a\nspek for"],
-      ["two new specifications", "two new speks"],
-      ["share these specifications", "share these speks"],
-      ["write a specification for the work", "write a spek for the work"],
-      ["a specification and a plan", "a spek and a plan"],
-      [
-        "turns the activity of writing the specification",
-        "turns the activity of writing the spek",
-      ],
-      ["write a specification", "write a spek"],
-      ["specification and plan", "spek and plan"],
-    ],
-  };
-
   let result = content;
-  for (const [from, to] of replacementsByTarget[target] ?? []) {
-    // Each `from` mirrors the exact current upstream prose. One that no
-    // longer occurs means upstream reworded that passage and the pair now
-    // silently no-ops: report it instead of letting the table rot piecemeal
-    // (hivecommons/docs#1017). The check runs against the running result,
-    // not the original content, because an earlier pair can rewrite the
-    // text a later `from` mirrors — a pair chained onto an earlier rewrite
-    // must not be reported as rotted when the pass itself creates its match.
-    if (!result.includes(from)) {
-      warnStyleReplacementUnused(project, target, from);
+  const exceptions = SPEK_STYLE_EXCEPTIONS[target] ?? [];
+  const exceptionValues: string[] = [];
+
+  // Longest first avoids a broad exception protecting a substring needed by
+  // a more specific one. Presence is checked against the input, not the
+  // running result, because overlapping exceptions can be replaced together.
+  for (const exception of [...exceptions].sort((a, b) => b.length - a.length)) {
+    if (!content.includes(exception)) {
+      warnStyleReplacementUnused(project, target, exception);
       continue;
     }
-    result = result.replaceAll(from, to);
+    const sentinel = `\u0000SPEK_EXCEPTION_${exceptionValues.length}\u0000`;
+    result = result.replaceAll(exception, sentinel);
+    exceptionValues.push(exception);
+  }
+
+  const syntax = protectSpekStyleSyntax(result);
+  result = syntax.content;
+
+  result = result
+    .replace(/\bSpektacular\b/g, "Spek")
+    .replace(/\bSPECIFICATIONS?\b/g, match =>
+      match.endsWith("S") ? "SPEKS" : "SPEK"
+    )
+    .replace(/\bSpecifications?\b/g, match =>
+      match.endsWith("s") ? "Speks" : "Spek"
+    )
+    .replace(/\bspecifications?\b/g, match =>
+      match.endsWith("s") ? "speks" : "spek"
+    );
+
+  for (let index = syntax.protectedValues.length - 1; index >= 0; index -= 1) {
+    result = result.replace(
+      new RegExp(`\u0000SPEK_STYLE_${index}\u0000`, "g"),
+      () => syntax.protectedValues[index]
+    );
+  }
+  for (let index = 0; index < exceptionValues.length; index += 1) {
+    result = result.replace(
+      new RegExp(`\u0000SPEK_EXCEPTION_${index}\u0000`, "g"),
+      () => exceptionValues[index]
+    );
   }
   return result;
 }
@@ -540,9 +521,9 @@ function warnNotRefreshed(message: string): void {
 }
 
 /**
- * A style replacement whose `from` no longer occurs is a no-op, so the table
- * entry has rotted: the upstream prose it mirrored was reworded. Report it at
- * sync time instead of leaving the drift invisible (hivecommons/docs#1017).
+ * A style exception that no longer occurs has rotted: the upstream prose it
+ * protects was reworded. Report it at sync time instead of letting an obsolete
+ * exception outlive its canonical passage (hivecommons/docs#1017).
  */
 function warnStyleReplacementUnused(
   project: string,

@@ -18,6 +18,15 @@ const repoRoot = path.resolve(
 const scriptPath = path.join(repoRoot, "scripts", "sync-sibling-docs.ts");
 const workRoot = path.join(repoRoot, ".test-work", "sync-sibling-docs");
 
+const SPEK_STYLE_TEST_INPUT = [
+  "Spec, plan, and implement each run",
+  "the central `spec`, `plan`, and `changelog` stores",
+  "written by Spektacular",
+  "new Spektacular",
+  "older than the running Spektacular",
+  "Settings written by a *newer* Spektacular",
+].join("\n");
+
 const ENV_KEYS = [
   "GITHUB_ACTIONS",
   "SIBLING_DOCS_OWNER",
@@ -274,11 +283,11 @@ describe("sync-sibling-docs main()", () => {
     expect(out).not.toContain("::warning");
   });
 
-  it("annotates Spek style replacements that no longer match upstream", async () => {
+  it("annotates Spek style exceptions that no longer match upstream", async () => {
     process.env.GITHUB_ACTIONS = "true";
     const responses = allReadmes();
-    // Upstream reworded everything except one passage: the readme's pairs
-    // rot silently unless the sync reports them (hivecommons/docs#1017).
+    // Upstream reworded everything except one prose occurrence. Obsolete
+    // exceptions must remain visible to the sync (hivecommons/docs#1017).
     responses["hivecommons/spektacular/main/README.md"] =
       "# Spektacular\n\nSpektacular always runs against a project.\n";
     stubFetch(responses);
@@ -287,9 +296,9 @@ describe("sync-sibling-docs main()", () => {
     const prefix =
       "::warning title=Spek style replacement no longer matches upstream::";
     expect(out).toContain(
-      `${prefix}sync-sibling-docs: spektacular/readme.md: style replacement no longer matches upstream: "git repository that Spektacular clones"`
+      `${prefix}sync-sibling-docs: spektacular/readme.md: style replacement no longer matches upstream: "written by Spektacular"`
     );
-    // The pair that still matches is applied to the synced page, not reported.
+    // New prose is handled by the rules, not reported as missing table data.
     expect(
       fs.readFileSync(outPath("spektacular", "readme.md"), "utf8")
     ).toContain("Spek always runs against a project.");
@@ -598,59 +607,113 @@ describe("introduceSpekStyle", () => {
     expect(introduceSpekStyle("pluk", "readme.md", src)).toBe(src);
   });
 
-  it("leaves spektacular targets with no replacement table untouched", () => {
-    const src = "Spektacular always runs against a project.";
+  it("applies the rules to every spektacular target", () => {
+    const src =
+      "Spektacular recently gained a specification and new Specifications.";
     expect(introduceSpekStyle("spektacular", "knowledge-base.md", src)).toBe(
-      src
+      "Spek recently gained a spek and new Speks."
     );
   });
 
-  it("rewrites prose on the spektacular readme while keeping command names", () => {
+  it("rewrites previously unseen prose while keeping canonical exceptions", () => {
     const src = [
-      "Spektacular always runs against a project.",
+      "A freshly worded Spektacular explanation uses a Specification.",
       "the central `spec`, `plan`, and `changelog` stores",
       "Spektacular's files go inside. Spektacular's files go inside.",
     ].join("\n");
     const out = introduceSpekStyle("spektacular", "readme.md", src);
-    expect(out).toContain("Spek always runs against a project.");
+    expect(out).toContain("A freshly worded Spek explanation uses a Spek.");
     expect(out).toContain("the central `spec`, `plan`, and `changelog` stores");
-    // replaceAll: every occurrence is rewritten, not just the first.
     expect(out).toBe(
-      "Spek always runs against a project.\nthe central `spec`, `plan`, and `changelog` stores\nSpek's files go inside. Spek's files go inside."
+      "A freshly worded Spek explanation uses a Spek.\nthe central `spec`, `plan`, and `changelog` stores\nSpek's files go inside. Spek's files go inside."
     );
   });
 
-  it("rewrites the getting-started tutorial with its own table", () => {
+  it("preserves case and pluralization with word boundaries", () => {
     const out = introduceSpekStyle(
       "spektacular",
-      "getting-started.md",
-      "review the final specification before the agent starts."
+      "roadmap.md",
+      "specification specifications Specification Specifications SPECIFICATION SPECIFICATIONS specification-like Spektacularity"
     );
-    expect(out).toBe("review the final spek before the agent starts.");
+    expect(out).toBe(
+      "spek speks Spek Speks SPEK SPEKS spek-like Spektacularity"
+    );
   });
 
-  it("warns when a replacement no longer matches the upstream prose", () => {
-    introduceSpekStyle(
+  it("protects markdown syntax for commands, paths, and links", () => {
+    const src = [
+      "`spektacular spec specification --data '$&'`",
+      "[Spektacular specification](https://example.test/Spektacular/specification)",
+      "```text",
+      "Spektacular specification",
+      "```",
+    ].join("\n");
+    expect(introduceSpekStyle("spektacular", "knowledge-base.md", src)).toBe(
+      [
+        "`spektacular spec specification --data '$&'`",
+        "[Spek spek](https://example.test/Spektacular/specification)",
+        "```text",
+        "Spektacular specification",
+        "```",
+      ].join("\n")
+    );
+  });
+
+  it("keeps same-page fragments consistent with rewritten headings", () => {
+    const src = [
+      "[specify](#the-specification)",
+      "[reference-style][specification]",
+      "",
+      "[specification]: #the-specification",
+      "",
+      "## The specification",
+    ].join("\n");
+
+    expect(introduceSpekStyle("spektacular", "getting-started.md", src)).toBe(
+      [
+        "[specify](#the-spek)",
+        "[reference-style][spek]",
+        "",
+        "[spek]: #the-spek",
+        "",
+        "## The spek",
+      ].join("\n")
+    );
+  });
+
+  it("restores nested protected syntax without leaking sentinels", () => {
+    const src = [
+      "` unmatched before the fence",
+      "```text",
+      "Spektacular specification",
+      "```",
+      "unmatched after the fence `",
+    ].join("\n");
+
+    expect(introduceSpekStyle("spektacular", "readme.md", src)).toBe(src);
+  });
+
+  it("warns when a style exception no longer matches upstream prose", () => {
+    const out = introduceSpekStyle(
       "spektacular",
       "readme.md",
       "Spektacular always runs against a project."
     );
-    // A reworded upstream passage leaves its pair as a silent no-op: report
-    // the rotted `from` so the table can be repaired.
-    expect(warnSpy).toHaveBeenCalledWith(
-      'sync-sibling-docs: spektacular/readme.md: style replacement no longer matches upstream: "git repository that Spektacular clones"'
-    );
-    // Identity "pin" entries (from === to) rot the same way: their passage is
-    // gone, so the intentional keep needs reviewing against the new prose.
+    expect(out).toBe("Spek always runs against a project.");
     expect(warnSpy).toHaveBeenCalledWith(
       'sync-sibling-docs: spektacular/readme.md: style replacement no longer matches upstream: "written by Spektacular"'
     );
-    // The pair that still matches is applied, not reported.
-    const warned = joinCalls(warnSpy);
-    expect(warned).not.toContain('"Spektacular always runs against a project"');
+    expect(warnSpy).toHaveBeenCalledWith(
+      'sync-sibling-docs: spektacular/readme.md: style replacement no longer matches upstream: "Spec, plan, and implement each run"'
+    );
   });
 
-  it("does not warn for non-spektacular projects or table-less targets", () => {
+  it("does not warn when canonical exceptions are still present", () => {
+    introduceSpekStyle("spektacular", "readme.md", SPEK_STYLE_TEST_INPUT);
+    expect(warnSpy).not.toHaveBeenCalled();
+  });
+
+  it("does not warn for non-spektacular projects or targets without exceptions", () => {
     introduceSpekStyle(
       "pluk",
       "readme.md",

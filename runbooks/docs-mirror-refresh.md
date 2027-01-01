@@ -51,12 +51,12 @@ keeps going when an optional page cannot be read.
      retired, update `PROJECTS` before that pull request merges, or restore
      the page if it already has.
 2. A `Spek style replacement no longer matches upstream` warning annotation
-   means a `[from, to]` pair in `introduceSpekStyle`
+   means a canonical exception in `introduceSpekStyle`
    (`scripts/sync-sibling-docs.ts`) no longer matches the current upstream
-   Spektacular or spektacular-website prose, so that pair silently no-ops and
-   the synced page keeps a mix of "Spek" and "Spektacular" wording. Compare
-   the quoted `from` snippet with the current upstream wording and update the
-   pair — or drop it if the passage is gone — in a DCO-signed PR.
+   Spektacular or spektacular-website prose. The nickname rules still cover
+   new wording, but the obsolete exception may now protect the wrong passage.
+   Compare the quoted snippet with the current upstream wording and update or
+   remove the exception in a DCO-signed PR.
 3. Check for an open pull request from `bot/hive-docs-refresh`: the committed
    mirrors change only after it merges.
 4. If the content itself is wrong, fix it in the project repo. Hand edits
