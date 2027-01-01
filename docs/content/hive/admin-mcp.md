@@ -808,7 +808,9 @@ with `recent`, which covers 30 minutes.
   - `approved`: `human` or `none`.
 - **Answer:** `entries`, newest first, each with `repo`, `number`, `title`,
   `url`, `merged_at`, `merged_by`, `lane`, `issue`, `author`, `author_kind`
-  (`agent`, `bot` or `human`), `approved_by` and `approvals_known`. `counts`
+  (`agent`, `bot` or `human`), `approved_by`, `approvals_known`, `labels`,
+  `linked_issues` and `folders` (the top folders the PR changed; empty when the
+  forge cannot list a change's files or the entry predates them). `counts`
   (`total`, `by_hive`, `by_human`, `unknown`) cover the window after `repo` and
   `lane`, before the other filters. `matched` counts what all the filters let
   through; `limit` (1-500, default 50) and `offset` page it, with
@@ -2145,7 +2147,9 @@ next pass, without a restart.
 
 `sessions.publish` turns `dashboard.sessions.publish` on or off through the
 same owner-only `PUT /api/config/dashboard` endpoint as Settings → Dashboard →
-Publish specs from sessions.
+Publish specs from sessions. The switch is the owner opt-in for both the
+session **Publish spec…** action and starting an RFC from Hive News (see
+[Starting an RFC from Hive News](/docs/hive/rfc-process#starting-an-rfc-from-hive-news)).
 
 - Pass `{"enabled": true}` or `{"enabled": false}`. Only
   `{"sessions":{"publish":...}}` is sent; every other dashboard setting keeps
@@ -2155,10 +2159,13 @@ Publish specs from sessions.
   (`sessions.publish_effective`, `sessions.publish_source`). When
   `HIVE_SESSIONS_PUBLISH` is set it decides: the preview says the saved change
   does not take effect until the variable is unset.
-- Turning it on is disclosed as widening (the hive files issues and pushes the
-  session's own branch with its own GitHub credential); with the variable
-  deciding, as deferred widening. Publish authorization is unchanged and the
-  session never receives a credential.
+- Turning it on is disclosed as widening (the hive files a session's issues
+  and pushes the session's own branch with its own GitHub credential, and a
+  signed-in owner or read-write user can have it file an RFC started from
+  Hive News in any managed repository that is not paused); with the variable
+  deciding, as deferred widening. Turning it off removes both the
+  **Publish spec…** action and starting an RFC from Hive News. Authorization
+  is unchanged and the session never receives a credential.
 - `write_confirm` refuses if the saved value, effective value or source
   changed after the preview, then reads back all three.
 - The endpoint records a `config_dashboard_settings` audit entry naming you

@@ -117,6 +117,13 @@ folder and a path in the terminal input; press Enter when ready. With
 the installer's missing-helper report and the dependencies for your session;
 if only typing fails, read [focus tracking](#parity-notes) and [Logging](#logging).
 
+When `notify-send` is installed, every capture run also posts a desktop
+notification under the `hotshot` title: `"Screenshot captured (CLI: …)"` on a
+clean run, or `"Screenshot saved, but typing or the clipboard failed (CLI: …);
+see the hotshot log"` when an `injection.*` or `clipboard.*` warning was logged
+(see [Logging](#logging) for the log's location). Fatal failures that stop the
+run early are also shown as a desktop notification.
+
 ## Version and updates
 
 The script has no menu, so showing the version and updating are commands:
@@ -144,7 +151,12 @@ hotshot-capture --update         # updates to the newest release when one is new
 - Nothing touches the installed script until the downloaded one has been
   checked: the staged copy must parse, run, and report exactly the release
   asked for. After it is installed, the installed copy is verified the same
-  way, and the previous copy is put back if that check fails.
+  way, and the previous copy is put back if that check fails. The
+  replacement is a rename within the install directory (the new bytes are
+  written to a temporary file beside the installed script and moved over
+  it), so a kill or power loss during the replacement cannot leave a
+  partial script at the install path. The put-back after a failed
+  verification is still an in-place copy.
 - Pressing the capture hotkey never contacts the network and never waits
   for an update: the capture path makes no request at all.
 

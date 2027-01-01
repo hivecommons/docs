@@ -624,7 +624,7 @@ Flow release; the export-folder path is the fallback.
 - [MCP Registry publishing](/docs/dibs/mcp-registry): listing manifest and operator steps for DNS authentication, publication, and verification.
 - [Runbooks](https://github.com/hivecommons/dibs/blob/main/runbooks/): [incident response](https://github.com/hivecommons/dibs/blob/main/runbooks/incident-response.md), [release rollback](https://github.com/hivecommons/dibs/blob/main/runbooks/release-rollback.md), [data recovery](https://github.com/hivecommons/dibs/blob/main/runbooks/data-recovery.md), [SLOs](https://github.com/hivecommons/dibs/blob/main/runbooks/slo.md), and a [postmortem template](https://github.com/hivecommons/dibs/blob/main/runbooks/postmortem-template.md).
 - [CONTRIBUTING.md](https://github.com/hivecommons/dibs/blob/main/CONTRIBUTING.md): DCO sign-off, CI requirements, and code conventions.
-- [Idea intake trust and abuse controls](https://github.com/hivecommons/dibs/blob/main/docs/idea-intake-trust.md): moderation states and per-ideator rate limits are implemented; the quality hint is still a proposal.
+- [Idea intake trust and abuse controls](https://github.com/hivecommons/dibs/blob/main/docs/idea-intake-trust.md): moderation states, per-ideator rate limits, and the actionable-detail quality hint are implemented.
 
 ## Development
 

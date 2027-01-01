@@ -9,7 +9,16 @@ where it lives in the code, its settings, and what changed for the dashboard
 and the comment commands.
 
 The rule is one package, `pkg/askpolicy`. Nothing else in the hive may conclude
-that a person is asked.
+that a person is asked. One exception is on the way and not in service yet:
+the forge-neutral verdict evaluator `stageengine.Evaluate`
+([hivecommons/hive#28656](https://github.com/hivecommons/hive/issues/28656))
+also concludes asks, and while nothing reads it, its disagreements with this
+rule are listed for the owner in
+`src/pkg/stageengine/testdata/evaluate_differences.txt` — the ask halves
+compared over the PR golden corpus, an issue precedence matrix and scripted
+scenarios, each on the same facts Evaluate read; the report's header names
+what each row compares and which facts only a scripted scenario states. The
+step that wires it in settles each one against this page.
 
 ## The five decisions
 
@@ -98,7 +107,8 @@ A pull request whose current head owes changes asks nobody to decide,
 whatever else stands on it
 ([#28794](https://github.com/hivecommons/hive/issues/28794)). The changes are
 owed when a review perspective of the hive, or a person whose review blocks the
-merge, asked for them on the current commit. The rule is one function,
+merge, asked for them on the current commit. A perspective's request counts even
+when its findings are all rated low, if the row would otherwise ask a person. The rule is one function,
 `askpolicy.Facts.FixOwed`; the row's column, its buttons, its reason, the
 "Your turn" count and the decision endpoint all read it.
 
@@ -122,7 +132,7 @@ that is spent.
 ### Parks lifted at their source
 
 Under `enforce` the stage engine no longer derives `stage/085-needs-decision`
-for the two reasons the rule asks nobody about:
+for two reasons the rule asks nobody about:
 
 - A pull request whose linked issue waits on a decision stays at
   `stage/050-review-pending`, or `stage/060-reviewed` once approved, with the
@@ -134,6 +144,12 @@ for the two reasons the rule asks nobody about:
 
 A linked issue's hold, and every reason the pull request has of its own for a
 person, park it as before. Under `report` and `off` nothing changes.
+
+In every mode, a pull request that has something to fix is not parked over a
+question about what it changes. A reviewer's change request sends it to its
+fixing stage, and so does red CI. Where the base branch requires no check by
+name, every red check counts. The question is asked once a new commit has passed
+review. A person's hold, a trust hold and a linked issue's hold still come first.
 
 ### Still parked
 
@@ -148,14 +164,23 @@ When a trusted author's pull request is stopped by its linked issue and also
 owes a security decision (a sensitive path, the Sentinel flag), the lane
 reports the security decision, so the parked issue does not hide the ask.
 
-Where the rule says nobody is asked and GitHub still parks the item (it wears
-a park label or stands at a decision stage), no lane will move it, so the row does not pretend
-the hive is: it keeps its ask, its outcome reads `parked`, and the hover says
-"Still parked on GitHub (<reason>). Once the park is lifted: <the next step>".
-Such a row counts under "Your turn" when it has a question to answer, and under
-"Waiting on something else" when it has none. Both are counted under the
-consistency rule `ask-outside-the-rule`. A reason the rule does not know lands
-here, so an unknown reason fails towards asking.
+Where the rule says nobody is asked and GitHub still parks the item, the row
+says what is true of it
+([#29211](https://github.com/hivecommons/hive/issues/29211)):
+
+- **A pull request in progress, or one whose review has not passed,** asks
+  nothing, whatever parks it. It says what the hive does next.
+- **A pull request whose review is finished, or an issue at
+  `stage/045-needs-decision`,** keeps the question it was parked with. Its
+  outcome reads `parked`, and the hover says "Still parked on GitHub (<reason>).
+  Once the park is lifted: <the next step>". A reason the rule does not know
+  lands here, so an unknown reason on a finished pull request fails towards
+  asking.
+- **Any other parked issue** is stuck: no lane will move it and there is no
+  question to answer. It is counted under **Stuck**, and its menu still lets the
+  owner act.
+
+These rows are counted under the consistency rule `ask-outside-the-rule`.
 
 ### The hive's own open pull request comes first
 
@@ -188,6 +213,14 @@ decide":
 - a security finding is held for private reporting that the hive cannot file;
 - something only a person can physically do: a secret, a certificate, a real
   call, a submission to an outside service that forbids automation.
+
+Two of these waits hold a pull request that would otherwise read as moving. They
+are also on the list of what waits on a person, with no button to approve:
+
+- the merge gate holds it on a failed or cancelled run of an optional workflow
+  (`ci-failed-run:`, [#29193](https://github.com/hivecommons/hive/issues/29193));
+- a security flag keeps the hive from updating or taking over a fork
+  ([#29176](https://github.com/hivecommons/hive/issues/29176)).
 
 "I will do it" in the dialog of such a step puts the item in this state too:
 the row reads "Waiting for you: you said you will do this" until another
@@ -322,10 +355,14 @@ and audited (`one_rule_park_label_dropped`).
 
 At the top of the activity monitor:
 
-`Moving 74 · Your turn 4 · Waiting on something else 11 · Stuck 2`
+`Moving 74 · Your turn 4 · Waiting on something else 11 · Stuck 2 · 3 PRs failing for over 6 h`
 
-Each count filters the table, and every row is in one count
-([#28903](https://github.com/hivecommons/hive/issues/28903)):
+Each count but the last filters the table, and every row is in one count
+([#28903](https://github.com/hivecommons/hive/issues/28903)). The failing
+count is the exception: it is not a filter, and a pull request workers have
+been failing on for longer than the longest retry pause
+([#28269](https://github.com/hivecommons/hive/issues/28269)) is in another
+count too:
 
 - **Moving**: the hive is taking a step, or the row is in a queue that ends by
   itself. A row whose facts the hive is checking again counts here; the row
@@ -339,6 +376,9 @@ Each count filters the table, and every row is in one count
   nothing. None of these rows has a question to answer. The hover names the last
   two.
 - **Stuck**: the hive ran out of steps.
+- **3 PRs failing for over 6 h**: pull requests workers have been failing on
+  for longer than the longest pause between two rounds of retries. Each is in
+  another count too, and this one does not filter the table.
 
 A row on hold is in no count. Only a non-zero "Stuck" is coloured.
 
@@ -357,7 +397,7 @@ A row that needs nothing from the owner gives him nothing to read.
 | `Review · n/5`, or bare `Review`, with a security icon | A security flag asks for the sign-off once the review has passed on this head — on a hive with no reviewer, once nothing else is owed — and not before ([#28794](https://github.com/hivecommons/hive/issues/28794)); while nothing is counted yet the row reads bare `Review`. No merge is offered. |
 | `· stuck` | The stuck state. A stuck issue stands at `Actionable`, never at `Claimed`. |
 | `Claimed` | The holder commented, committed or opened a pull request inside the no-output window, or a person claimed it. |
-| `Open · blocked` | The `blocked` label keeps it from every worker, whatever a worker reported. The line says until when or for what: the marker's date and reason, or the worker's own report. |
+| `Open · blocked` | It waits on an item it names that is still open, read from GitHub at every listing and before every claim, not remembered ([#29179](https://github.com/hivecommons/hive/issues/29179)); the label alone keeps no worker off, whoever put it on — to keep workers off an issue whatever it waits on, use `hold`. The line says until when or for what: the marker's date and reason, or the worker's own report. |
 | `Open` | Nobody is on it and nobody is asked. The line under the title, and the hover, say what it waits for: the merged pull request that covers it while the hive checks whether to close it, *Waiting: no worker is offered it:* and the reason, or how long it has been on offer and how many workers gave it back. |
 | `Claimed · waiting` | Handed out, and no worker has shown up on it yet. |
 | `Claimed · starting` | Its worker's session is connected and has shown no comment, commit or pull request yet. |

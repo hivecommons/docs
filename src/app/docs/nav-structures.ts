@@ -365,6 +365,8 @@ const NAV_STRUCTURE_HIVE: Array<{ title: string; items: NavItem[] }> = [
       { 'The hive-coverage contract': 'coverage-contract.md' },
       { 'The Flow panel': 'flow-panel.md' },
       { 'Keeping one workflow\'s changes out of the others': 'workflows/isolation.md' },
+      { 'github-shape-admission': 'knowledge/github-shape-admission.md' },
+      { 'secret-env-contract': 'knowledge/secret-env-contract.md' },
     ]
   }
 ]

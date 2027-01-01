@@ -910,5 +910,11 @@
   },
   {
     "source": "workflows/isolation.md"
+  },
+  {
+    "source": "knowledge/github-shape-admission.md"
+  },
+  {
+    "source": "knowledge/secret-env-contract.md"
   }
 ]

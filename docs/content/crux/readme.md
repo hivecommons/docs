@@ -541,6 +541,7 @@ You get one from `agent.AsRuntime(agent.NewManager(...))`. See
 [`docs/MODULE.md`](https://github.com/hivecommons/crux/blob/main/docs/MODULE.md) for a full example. The [session layer research](https://github.com/hivecommons/crux/blob/main/docs/session-layer-research.md) records the tmux
 requirements, measured overhead and candidate alternatives; [tmux history retention](https://github.com/hivecommons/crux/blob/main/docs/tmux-history-retention.md) records what the retained scrollback costs at 50 sessions and why the default is 20000 rows.
 [`docs/crux-tmux.md`](https://github.com/hivecommons/crux/blob/main/docs/crux-tmux.md) describes running the sessions on libghostty instead of tmux (`CRUX_SESSION_BACKEND=libghostty`).
+[`docs/dashboard-user-sessions.md`](https://github.com/hivecommons/crux/blob/main/docs/dashboard-user-sessions.md) lists the uid range, groups and directories a host provisions for dashboard user sessions (`HIVE_SESSION_UID_BASE`, `HIVE_SESSIONS_GID`, `HIVE_SESSIONS_*`).
 
 ### 2. The wire API
 
@@ -780,7 +781,9 @@ consumes this repository directly as a Go module.
 CI here is the gate for this code: build, vet, `go test -short -race`,
 per-package coverage floors
 ([`.github/scripts/coverage-floors.sh`](https://github.com/hivecommons/crux/blob/main/.github/scripts/coverage-floors.sh)),
-golangci-lint, govulncheck, gosec (advisory), action-pin resolution, the Go
+golangci-lint, govulncheck, the gosec ratchet (a finding
+[`.github/gosec-baseline.txt`](https://github.com/hivecommons/crux/blob/main/.github/gosec-baseline.txt) does not carry
+fails the lane), action-pin resolution, the Go
 file-size ratchet, a `crux serve` smoke and a goreleaser snapshot. The test
 run also re-derives this README's factual tables from the code (the role
 table, Commands table, backend list, serve flags and the paths it names),
