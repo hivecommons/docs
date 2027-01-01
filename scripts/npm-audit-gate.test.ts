@@ -397,6 +397,11 @@ describe("main", () => {
   }
 
   beforeEach(() => {
+    // `main` evaluates exceptions against the real clock; pin it to NOW so
+    // the fixture dates above stay meaningful (the default exception expires
+    // 2027-01-01, which the real clock reached on that date).
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
     dir = fs.mkdtempSync(path.join(os.tmpdir(), "npm-audit-gate-main-"));
     cwdSpy = vi.spyOn(process, "cwd").mockReturnValue(dir);
     exitSpy = vi
@@ -406,6 +411,7 @@ describe("main", () => {
     errSpy = vi.spyOn(console, "error").mockImplementation(() => {});
   });
   afterEach(() => {
+    vi.useRealTimers();
     cwdSpy.mockRestore();
     exitSpy.mockRestore();
     logSpy.mockRestore();
