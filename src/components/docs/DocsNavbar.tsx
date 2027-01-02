@@ -58,6 +58,7 @@ export default function DocsNavbar() {
           setIsSearchOpen(false);
           setSearchQuery("");
           setSearchResults([]);
+          setSearchFailed(false);
           setSelectedIndex(0);
         } else {
           closeDropdown();
@@ -90,23 +91,31 @@ export default function DocsNavbar() {
 
   const isDark = resolvedTheme === 'dark';
   const [isSearching, setIsSearching] = useState(false);
+  // A failed /api/search request must read as a failure, not as an empty
+  // result set: falling through to "No results found" tells the reader their
+  // spelling is wrong during an outage (hivecommons/docs#1109). The 404 page
+  // already does this ("Search is temporarily unavailable.",
+  // src/components/NotFoundUI.tsx).
+  const [searchFailed, setSearchFailed] = useState(false);
 
   const performSearchAPI = async (query: string, seq: number) => {
     try {
       // Call the search API
       const response = await fetch(`/api/search?q=${encodeURIComponent(query)}`);
-      
+
       if (!response.ok) {
         throw new Error('Search failed');
       }
-      
+
       const data = await response.json();
       if (seq !== searchSeqRef.current) return;
       setSearchResults(data.results || []);
+      setSearchFailed(false);
     } catch (error) {
       console.error('Search error:', error);
       if (seq !== searchSeqRef.current) return;
       setSearchResults([]);
+      setSearchFailed(true);
     } finally {
       if (seq === searchSeqRef.current) setIsSearching(false);
     }
@@ -115,6 +124,7 @@ export default function DocsNavbar() {
   const performSearch = (query: string) => {
     setSearchQuery(query);
     setSelectedIndex(0);
+    setSearchFailed(false);
     const seq = ++searchSeqRef.current;
     
     // Clear existing debounce timer
@@ -613,6 +623,7 @@ export default function DocsNavbar() {
               setIsSearchOpen(false);
               setSearchQuery("");
               setSearchResults([]);
+              setSearchFailed(false);
             }}
           />
           
@@ -668,6 +679,18 @@ export default function DocsNavbar() {
                     <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-line mb-3"></div>
                     <p className={`text-sm ${isDark ? 'text-ink-2' : 'text-ink-2'}`}>
                       Searching documentation...
+                    </p>
+                  </div>
+                ) : searchFailed ? (
+                  <div className="px-4 py-8 text-center">
+                    <svg className="w-12 h-12 mx-auto mb-3 text-ink-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                    </svg>
+                    <p className={`text-sm ${isDark ? 'text-ink-2' : 'text-ink-2'}`}>
+                      Search is temporarily unavailable.
+                    </p>
+                    <p className={`text-xs mt-2 ${isDark ? 'text-ink-3' : 'text-ink-3'}`}>
+                      The search request failed — try again in a few moments.
                     </p>
                   </div>
                 ) : searchResults.length === 0 ? (

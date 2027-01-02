@@ -40,6 +40,17 @@ More than 5% of requests on one `route` label are returning 5xx.
    [site-rollback.md](site-rollback.md).
 3. Otherwise fix forward in a DCO-signed PR (`git commit -s`).
 
+On route `search`, a failed request answers 500 with
+`{error: "Search failed"}` and logs `search request failed`; the navbar
+search then shows "Search is temporarily unavailable." instead of results,
+the same message the 404 page's search shows (hivecommons/docs#1109). A
+user report of "no results for everything" can still be this failure on a
+deploy from before that fix, which masked it as "No results found … check
+spelling" — check the function logs for `search request failed` before
+treating such a report as a content gap. An index that is merely incomplete
+instead answers 200 and logs `search index skipped unreadable pages`
+([site-rollback.md](site-rollback.md), section 1).
+
 ## DocsApiSlowRequests
 
 p95 latency on a route has exceeded 2.5s for 15 minutes.

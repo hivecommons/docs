@@ -19,6 +19,10 @@ const runbookIndex = read("runbooks", "README.md");
 const rules = read("monitoring", "docs-api-alerts.yml");
 const healthzRoute = read("src", "app", "api", "healthz", "route.ts");
 const pageMap = read("src", "app", "docs", "page-map.ts");
+const searchRoute = read("src", "app", "api", "search", "route.ts");
+const navbar = read("src", "components", "docs", "DocsNavbar.tsx");
+const notFoundUI = read("src", "components", "NotFoundUI.tsx");
+const siteRollback = read("runbooks", "site-rollback.md");
 
 describe("runbooks/api-alerts.md matches the alerts and routes", () => {
   it("is linked from the runbook index with the alert names", () => {
@@ -98,5 +102,22 @@ describe("runbooks/api-alerts.md matches the alerts and routes", () => {
       read(".github", "workflows", file).includes("api/healthz")
     );
     expect(callers).toEqual(["build.yml", "deploy-production.yml"]);
+  });
+
+  it("describes how a failed search route reads to readers", () => {
+    // The runbook triages a masked search outage from user reports, so the
+    // log line it tells on-call to grep for and the message the UI shows
+    // must both still exist (#1109).
+    expect(runbook).toContain("`search request failed`");
+    expect(searchRoute).toContain("search request failed");
+    expect(searchRoute).toContain("status: 500");
+    expect(runbook).toContain('"Search is temporarily unavailable."');
+    expect(navbar).toContain("Search is temporarily unavailable.");
+    expect(notFoundUI).toContain("Search is temporarily unavailable.");
+    expect(runbook).toContain('`{error: "Search failed"}`');
+    expect(searchRoute).toContain('"Search failed"');
+    // The incomplete-index symptom it contrasts the failure with.
+    expect(runbook).toContain("`search index skipped unreadable pages`");
+    expect(siteRollback).toContain("search index skipped unreadable pages");
   });
 });

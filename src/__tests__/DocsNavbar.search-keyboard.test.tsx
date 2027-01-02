@@ -289,7 +289,7 @@ describe("DocsNavbar search request lifecycle", () => {
     expect(searchUrls).toEqual(["/api/search?q=res"]);
   });
 
-  it("logs and empties results when the API responds with an error status", async () => {
+  it("logs and shows the unavailable message when the API responds with an error status", async () => {
     const consoleError = vi
       .spyOn(console, "error")
       .mockImplementation(() => {});
@@ -299,8 +299,11 @@ describe("DocsNavbar search request lifecycle", () => {
     await openPaletteAndSearch("broken");
 
     expect(
-      await screen.findByText(/No results found for "broken"/)
+      await screen.findByText("Search is temporarily unavailable.")
     ).toBeTruthy();
+    // A failed request must not fall through to the empty-result branch,
+    // which would tell the reader their keywords are wrong (#1109).
+    expect(screen.queryByText(/No results found for "broken"/)).toBeNull();
     expect(consoleError).toHaveBeenCalledWith(
       "Search error:",
       expect.any(Error)
@@ -308,7 +311,7 @@ describe("DocsNavbar search request lifecycle", () => {
     expect(screen.queryByText("Searching documentation...")).toBeNull();
   });
 
-  it("recovers when fetch itself rejects", async () => {
+  it("shows the unavailable message when fetch itself rejects", async () => {
     const consoleError = vi
       .spyOn(console, "error")
       .mockImplementation(() => {});
@@ -318,9 +321,33 @@ describe("DocsNavbar search request lifecycle", () => {
     await openPaletteAndSearch("offline");
 
     expect(
-      await screen.findByText(/No results found for "offline"/)
+      await screen.findByText("Search is temporarily unavailable.")
+    ).toBeTruthy();
+    expect(screen.queryByText(/No results found for "offline"/)).toBeNull();
+    expect(consoleError).toHaveBeenCalled();
+  });
+
+  it("clears the unavailable message once a later search succeeds", async () => {
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    searchResponse = () => jsonResponse({ error: "boom" }, 500);
+
+    render(<DocsNavbar />);
+    const input = await openPaletteAndSearch("broken");
+    expect(
+      await screen.findByText("Search is temporarily unavailable.")
     ).toBeTruthy();
     expect(consoleError).toHaveBeenCalled();
+
+    searchResponse = () => jsonResponse({ results: RESULTS });
+    fireEvent.change(input, { target: { value: "result" } });
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, DEBOUNCE_MS + 50));
+    });
+
+    expect(screen.queryByText("Search is temporarily unavailable.")).toBeNull();
+    expect(await screen.findByText("First Result")).toBeTruthy();
   });
 
   it("treats a payload without a results array as zero results", async () => {
