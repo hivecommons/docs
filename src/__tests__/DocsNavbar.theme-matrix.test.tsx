@@ -67,6 +67,7 @@ const PLACEHOLDER = "Search documentation...";
 const DEBOUNCE_MS = 300;
 
 let searchResults: Array<{ title: string; url: string }> = [];
+let searchStatus = 200;
 
 async function openPaletteAndSearch(query: string) {
   fireEvent.click(screen.getAllByLabelText("Search documentation")[0]);
@@ -122,15 +123,18 @@ beforeEach(() => {
   global.fetch = vi.fn(async (input: RequestInfo | URL) => {
     const url = String(input);
     if (url.startsWith("/api/search")) {
-      return jsonResponse({
-        results: searchResults.map(r => ({
-          ...r,
-          category: "Docs",
-          snippet: r.title,
-          highlightedSnippet: r.title,
-          matchType: "title",
-        })),
-      });
+      return jsonResponse(
+        {
+          results: searchResults.map(r => ({
+            ...r,
+            category: "Docs",
+            snippet: r.title,
+            highlightedSnippet: r.title,
+            matchType: "title",
+          })),
+        },
+        searchStatus
+      );
     }
     return jsonResponse({ value: "42" });
   }) as unknown as typeof fetch;
@@ -140,6 +144,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   themeState.resolvedTheme = "dark";
   searchResults = [];
+  searchStatus = 200;
 });
 
 describe("DocsNavbar GitHub dropdown across themes", () => {
@@ -228,7 +233,7 @@ describe("DocsNavbar palette results in the light theme", () => {
   });
 });
 
-describe("DocsNavbar palette no-results state in the light theme", () => {
+describe("DocsNavbar palette no-results and failure states in the light theme", () => {
   it("shows the empty-state copy after a search with zero hits", async () => {
     themeState.resolvedTheme = "light";
     await renderNavbar();
@@ -240,6 +245,27 @@ describe("DocsNavbar palette no-results state in the light theme", () => {
     expect(
       screen.getByText("Try different keywords or check spelling").className
     ).toContain("text-ink-3");
+  });
+
+  it("shows the unavailable copy when the search API fails", async () => {
+    themeState.resolvedTheme = "light";
+    searchStatus = 500;
+    const consoleError = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+    await renderNavbar();
+
+    await openPaletteAndSearch("anything");
+
+    const unavailable = await screen.findByText(
+      "Search is temporarily unavailable."
+    );
+    expect(unavailable.className).toContain("text-ink-2");
+    const hint = screen.getByText(
+      "The search request failed — try again in a few moments."
+    );
+    expect(hint.className).toContain("text-ink-3");
+    expect(consoleError).toHaveBeenCalled();
   });
 });
 
