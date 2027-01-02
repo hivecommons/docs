@@ -41,23 +41,48 @@ comes from the forge that hosts the repository, so a Tekton deployment on
 Forgejo or Gitea (`--pr-source forgejo|gitea`) reports merged PRs and
 changed files without a GitHub token, and `serve` takes the same backend
 flags, so the HTTP endpoints serve a Tekton source. Run and job numbers,
-merged PRs and the panel all work off Tekton now; what is still GitHub only
-on a Tekton source is `unstick` and `loop` (see Later).
+merged PRs and the panel all work off Tekton now; `unstick` and `loop` on a
+Tekton source run against a Forgejo host since
+[#607](https://github.com/hivecommons/buzzsaw/issues/607) (`--forge
+forgejo`, reading the commit statuses the CI reports back through the status
+contract in `docs/ci-triggers.md`); on Gitea and GitLab they follow (see
+Later).
+
+## Next: the forge path to the 5M tier
+
+The 5M tier's peak (1,712 merges per hour) is limited by the forge host,
+not by queue logic. The chosen path is to fix the cause in Forgejo: its pull
+request creation holds the per-repository issue index lock across git work.
+The drafted patch is rebased onto the current `forgejo` branch
+([`docs/forgejo-issue-index-lock.patch`](https://github.com/hivecommons/buzzsaw/blob/main/docs/forgejo-issue-index-lock.patch)).
+The remaining steps (finish the unit-test run on the fixed patch, post it
+upstream, re-run the paired testbed on a patched forge) are in
+[`docs/forgejo-tuning.md`](https://github.com/hivecommons/buzzsaw/blob/main/docs/forgejo-tuning.md#upstream-issue-draft-decided-not-yet-posted)
+and tracked in [#604](https://github.com/hivecommons/buzzsaw/issues/604).
+Posting needs a Codeberg account, so a maintainer does that step.
+`-list-cache` and `-git-merge` stay off by default as interim mitigations.
 
 ## Later
 
 No order between these, and none has a release target.
 
-- `buzzsaw file` and `buzzsaw verify`: file recommendations as issues, then
-  re-measure the saving after merge. Both are described in
-  [`docs/design-adapter-boundary.md`](https://github.com/hivecommons/buzzsaw/blob/main/docs/design-adapter-boundary.md).
-- `unstick` and `loop` on Forgejo, Gitea and GitLab, which have the queue only.
+- `unstick` and `loop` on Gitea and GitLab. Forgejo ships both
+  ([#607](https://github.com/hivecommons/buzzsaw/issues/607): Forgejo is the
+  first non-GitHub forge for them, and what its v1 API cannot serve,
+  `update-branch` and `rerun-failed`, is scoped there rather than
+  approximated). Gitea shares the v1 API and follows the same adapter
+  pattern once the forge-neutral interface has proved out on Forgejo; GitLab
+  needs a PR source first. Serve's `/v1/unstick` and `/v1/loop` endpoints,
+  which still read the GitHub forge, take a forge parameter in the same
+  step.
 - A PR source on GitLab (Forgejo and Gitea ship one; GitLab's merge request
   API is a separate shape).
 - A queue adapter for a plain git remote, see
   [`docs/design-merge-queue.md`](https://github.com/hivecommons/buzzsaw/blob/main/docs/design-merge-queue.md).
 - Evidence for the 1M and 5M tiers with real CI. Today they rest on testbed runs
-  with emulated CI, which did not sustain either rate, and on simulation.
+  with emulated CI, which did not sustain either rate, and on simulation. For
+  the 5M tier the patched-forge rerun above is the next piece of that
+  evidence.
 
 ## Changing this page
 

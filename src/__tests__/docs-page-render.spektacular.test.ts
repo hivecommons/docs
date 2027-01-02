@@ -69,10 +69,12 @@ const RENDER_TIMEOUT_MS = 60_000;
 
 // Route -> the H1 the synced page must render with.
 const SPEKTACULAR_PAGES: Array<{ slug: string[]; h1: string }> = [
-  { slug: ["spektacular", "overview", "introduction"], h1: "Spektacular" },
+  // Upstream renamed the product "Spektacular" → "Spek"; the sync's
+  // introduceSpekStyle pass rewrites the headings to match.
+  { slug: ["spektacular", "overview", "introduction"], h1: "Spek" },
   {
     slug: ["spektacular", "tutorials", "getting-started"],
-    h1: "How to use Spektacular",
+    h1: "How to use Spek",
   },
   {
     slug: ["spektacular", "tutorials", "unknown-criteria"],

@@ -2,15 +2,15 @@
 >
 > Also published at [spektacular.dev](https://spektacular.dev), which is the canonical copy of this documentation.
 
-# Spektacular
+# Spek
 
-Spektacular — **Spek** for short. The specs it produces are called **speks**.
+Spek — **Spek** for short. The specs it produces are called **speks**.
 
 Agent-agnostic CLI tool for spec-driven development, providing skills and integrations for coding agents (Claude, Bob, Codex, GitHub Copilot CLI, oh-my-pi, Cursor) to plan and implement work from a written spek.
 
 > **Status:** early development — see the [releases page](https://github.com/hivecommons/spektacular/releases) for the latest version.
 
-## What is Spektacular (Spek)?
+## What is Spek (Spek)?
 
 Spek is a self-contained Go binary that brings spec-driven development to AI coding agents. You write a markdown spek; Spek turns it into a reviewed implementation plan and then drives a coding agent to implement it — keeping your intent reviewable at every stage.
 
@@ -45,7 +45,7 @@ spektacular status [name] --watch         # keep the readable tree on screen, sc
 
 When `plan.strict_spec_changes` is true, `status` reports a plan's `document_status: "stale"` and `current_step: "stale"`, and its spec's state as `stale`, once the linked spek is modified after a final plan; `implement new` and subsequent implement steps refuse that plan until it is replanned and re-approved. With the default non-strict setting, a later spek edit does not invalidate an existing plan. A spek change recorded with `spektacular spec amend` during an implement run does not make the plan stale in either mode; any other edit to the spek's body still does under the strict setting.
 
-**Spans.** Every run's log shows where its time went. Spektacular records each command, each workflow step and, during implement, each plan task as a timed span by itself, with every command nested under its step. Agents mark the helper agents they launch and the questions they ask the user, as the workflow instructions tell them:
+**Spans.** Every run's log shows where its time went. Spek records each command, each workflow step and, during implement, each plan task as a timed span by itself, with every command nested under its step. Agents mark the helper agents they launch and the questions they ask the user, as the workflow instructions tell them:
 
 ```bash
 spektacular trace start <name> --type sub-agent|user-wait|work [--parent <id>]   # prints a span id
@@ -158,7 +158,7 @@ Spek ships with six coding-agent integrations. `spektacular init <agent>` runs t
   sets it to `0` (no limit) in `~/.bob/settings/settings.json`. The epic skills resume a cut-off child either way.
 - **codex** — installs skills under `.agents/skills/`.
 - **copilot** — GitHub Copilot CLI; installs the eight workflow skills under `.github/skills/` and the same standing rules in root `AGENTS.md`, with no command wrappers or extra instruction files.
-- **omp** — installs the same six skills under `.omp/skills/`, Markdown wrappers and native input-preserving handlers under `.omp/commands/`, and eight always-applied `spek-*.md` rules under `.omp/rules/`. The rules mirror only Spektacular's sections of root `AGENTS.md`, keeping them visible even when omp selects another instruction file. Other project instructions, rules, skills and settings are left alone.
+- **omp** — installs the same six skills under `.omp/skills/`, Markdown wrappers and native input-preserving handlers under `.omp/commands/`, and eight always-applied `spek-*.md` rules under `.omp/rules/`. The rules mirror only Spek's sections of root `AGENTS.md`, keeping them visible even when omp selects another instruction file. Other project instructions, rules, skills and settings are left alone.
 - **cursor** — installs skills under `.cursor/skills/`. Cursor reads root `AGENTS.md` itself, so no `.cursor/rules/` files or command wrappers are written.
 
 ### Goal reviewer
@@ -199,7 +199,7 @@ Inside the interactive session, start a workflow with `/spek-new add user auth`,
 `/spek-plan`, `/spek-implement`, `/spek-knowledge`, `/spek-manage-repos`, or
 `/spek-design`. Epic workflows are available through `/spek-plan-epic` and
 `/spek-implement-epic`. Text after a command is passed to its skill. Start Copilot in the
-project's top folder: Spektacular commands do not search parent directories.
+project's top folder: Spek commands do not search parent directories.
 Command names in non-interactive prompts such as `copilot -p "/spek-new add user auth"`
 are **not expanded**; start workflows inside a session instead. This integration
 covers the CLI, not editor Copilot or the cloud agent.
@@ -233,7 +233,7 @@ omp
 
 In omp, start a workflow with `/spek-new add user auth to the admin pages`, or use `/skill:spek-new`. The same forms work for `spek-plan`, `spek-implement`, `spek-knowledge`, `spek-manage-repos`, and `spek-design`. Text after each plain command is forwarded unchanged, including quotes and whitespace. Skills remain available with foreign providers disabled.
 
-**Start omp in the project's top folder.** Spektacular's commands only work there, and omp only discovers the plain commands there. Once root `AGENTS.md` exists, omp does not read root `CLAUDE.md`; put instructions omp should see in `AGENTS.md` instead. Spektacular does not create or overwrite `.omp/AGENTS.md` or `.omp/RULES.md`.
+**Start omp in the project's top folder.** Spek's commands only work there, and omp only discovers the plain commands there. Once root `AGENTS.md` exists, omp does not read root `CLAUDE.md`; put instructions omp should see in `AGENTS.md` instead. Spek does not create or overwrite `.omp/AGENTS.md` or `.omp/RULES.md`.
 
 **Shared projects:** `spektacular init omp` records omp as the project's agent without removing another agent's files. Migration refreshes only the recorded agent's files; the other agent's copies fall behind and omp may list both current and stale skills. After upgrading, run `spektacular init` once for **each** agent to refresh every copy. Identical skill copies are listed once by omp.
 
@@ -463,7 +463,7 @@ spektacular migrate --dry-run   # list every change without touching disk
 spektacular migrate             # apply them
 ```
 
-An upgrade brings `config.yaml` and every registered repo's `repo.yaml` present on disk to the current format, keeps a `<file>.v<N>.old` copy of each file it rewrites, names any repo it skipped because it is not checked out, and reinstalls the agent skills when they are older than the running Spektacular. Re-running `spektacular init <agent>` applies the same upgrades. Settings written by a *newer* Spektacular are refused rather than converted, with a message to update Spektacular; such a file is never rewritten.
+An upgrade brings `config.yaml` and every registered repo's `repo.yaml` present on disk to the current format, keeps a `<file>.v<N>.old` copy of each file it rewrites, names any repo it skipped because it is not checked out, and reinstalls the agent skills when they are older than the running Spektacular. Re-running `spektacular init <agent>` applies the same upgrades. Settings written by a *newer* Spektacular are refused rather than converted, with a message to update Spek; such a file is never rewritten.
 
 ### Excluding paths (`.spektacular_ignore`)
 
@@ -593,10 +593,10 @@ tests/harbor/jobs/<timestamp>/
 | `tests/harbor/spec-workflow` | Full spec creation workflow, end to end |
 | `tests/harbor/plan-workflow` | Full plan generation workflow, end to end |
 | `tests/harbor/repo-workflow` | Guided repo add, checked against the agent's own transcript |
-| `tests/harbor/epic-workflow` | Plans a seeded three-spec epic with `spek-plan-epic`, checked against CLI state and Spektacular's logs, so the same verifier serves every agent |
-| `tests/harbor/implement-epic-workflow` | Implements a seeded, planned four-spec epic with `spek-implement-epic`: storage and format in parallel, commands after both are merged, export after commands. Checked against CLI state, git, the finished app's behaviour and Spektacular's logs |
+| `tests/harbor/epic-workflow` | Plans a seeded three-spec epic with `spek-plan-epic`, checked against CLI state and Spek's logs, so the same verifier serves every agent |
+| `tests/harbor/implement-epic-workflow` | Implements a seeded, planned four-spec epic with `spek-implement-epic`: storage and format in parallel, commands after both are merged, export after commands. Checked against CLI state, git, the finished app's behaviour and Spek's logs |
 
-Every suite records the agent's run at Spektacular's default log level, with no special setting
+Every suite records the agent's run at Spek's default log level, with no special setting
 (the pre-built projects' seed scripts run with logging off and switch it back to the default as
 their last step, and the verifiers switch logging off before their own calls). The project's
 `.spektacular/logs/`, collected as each run's `artifacts/spektacular/logs/`, holds one file per
@@ -633,15 +633,15 @@ reason. It is never written as zero.
 
 | Field | Meaning |
 |---|---|
-| `schema_version` | The record's shape, currently `3`. Version 3 takes every step, helper, wait and gap from Spektacular's logs, in place of version 2's transcript-based step output, child placement and idle time; the report still reads version-1 and version-2 records |
+| `schema_version` | The record's shape, currently `3`. Version 3 takes every step, helper, wait and gap from Spek's logs, in place of version 2's transcript-based step output, child placement and idle time; the report still reads version-1 and version-2 records |
 | `run` | `suite`, `scenario`, `agent`, `model`, `spektacular_version` (`git describe`), `commit`, and `dirty` (the tree had uncommitted changes when the suite was built) |
 | `result` | `reward` as written to `reward.txt`. `checks` holds `passed`, `total` and `score` (passed over total, skipped tests excluded). `groups` gives the same per group, under its `name`: the test class, or the test module for suites written as plain functions |
-| `totals` | From the agent's log: `wall_time_s`, `model_time_s` (time spent in model calls, summed across sub-agents, so it can exceed the wall time), `turns`, `cost_usd`, `input_tokens` (uncached), `output_tokens`, `cache_read_tokens` and `cache_write_tokens`. From Spektacular's logs: `trace_calls` and `trace_calls_per_task` (the run's `spektacular trace` calls, and their average per plan task), and, summed over every workflow run, `user_wait_s` (time waiting on the user), `helper_wait_s` (time a helper agent was running), `gap_s` and `gaps` (the time in, and the number of, stretches with no recorded event longer than `gap_threshold_s`, 300 by default) |
-| `steps` | One entry in `workflows` per workflow run in Spektacular's logs, in start order: its `run_id`, `kind`, `name`, `status`, `wall_s`, `user_wait_s`, `helper_wait_s`, `gap_s` and `gaps`, and in `steps` each step it entered, in order of first entry, with its `step` name, `started_at`, `entries`, `duration_s` (over every entry), its split into `working_s`, `helper_wait_s` and `user_wait_s` (which add up to its duration), `commands`, `helpers` (how many helper agents were started in it) and `incomplete` (entries that did not finish). `workflows` is `null` when the logs are missing or hold no workflow run |
-| `subagents` | From Spektacular's logs: `started`, `completed`, `failed`, `unfinished` (not stopped, or cut off), `durations_s` for each helper that finished, and `helpers`, every `sub-agent` span: `span_id`, `parent`, `name`, `spec`, `kind`, `step`, `task_id`, `outside_run` (an epic orchestrator's helper, started outside any run, whose `spec` is the lane of the child launched under it and whose `step` is `null`), `started_at`, `ended_at`, `duration_s`, `end_reason`, `status` and `complete`. From the agent's log: `briefs`, every child agent the run started, nested ones included, with its `id` (its launching call), `parent`, `kind`, `description`, `models`, `prompt` (the full context it was given) and `prompt_chars` |
+| `totals` | From the agent's log: `wall_time_s`, `model_time_s` (time spent in model calls, summed across sub-agents, so it can exceed the wall time), `turns`, `cost_usd`, `input_tokens` (uncached), `output_tokens`, `cache_read_tokens` and `cache_write_tokens`. From Spek's logs: `trace_calls` and `trace_calls_per_task` (the run's `spektacular trace` calls, and their average per plan task), and, summed over every workflow run, `user_wait_s` (time waiting on the user), `helper_wait_s` (time a helper agent was running), `gap_s` and `gaps` (the time in, and the number of, stretches with no recorded event longer than `gap_threshold_s`, 300 by default) |
+| `steps` | One entry in `workflows` per workflow run in Spek's logs, in start order: its `run_id`, `kind`, `name`, `status`, `wall_s`, `user_wait_s`, `helper_wait_s`, `gap_s` and `gaps`, and in `steps` each step it entered, in order of first entry, with its `step` name, `started_at`, `entries`, `duration_s` (over every entry), its split into `working_s`, `helper_wait_s` and `user_wait_s` (which add up to its duration), `commands`, `helpers` (how many helper agents were started in it) and `incomplete` (entries that did not finish). `workflows` is `null` when the logs are missing or hold no workflow run |
+| `subagents` | From Spek's logs: `started`, `completed`, `failed`, `unfinished` (not stopped, or cut off), `durations_s` for each helper that finished, and `helpers`, every `sub-agent` span: `span_id`, `parent`, `name`, `spec`, `kind`, `step`, `task_id`, `outside_run` (an epic orchestrator's helper, started outside any run, whose `spec` is the lane of the child launched under it and whose `step` is `null`), `started_at`, `ended_at`, `duration_s`, `end_reason`, `status` and `complete`. From the agent's log: `briefs`, every child agent the run started, nested ones included, with its `id` (its launching call), `parent`, `kind`, `description`, `models`, `prompt` (the full context it was given) and `prompt_chars` |
 | `unknown` | One `{field, reason}` per measure the record could not fill |
 
-Everything but tokens, models, cost and briefs comes from the logs Spektacular keeps under
+Everything but tokens, models, cost and briefs comes from the logs Spek keeps under
 `.spektacular/logs/`, recorded at the default log level, which reach the trial's artifacts with
 the project's `.spektacular`. The recorder reads them only through `spektacular stats` (`list`,
 `run`, `commands` and `spans`), never by parsing them, so every step, helper and wait figure means
@@ -661,7 +661,7 @@ fields: steps, helpers and waits are the same for every agent.
 |---|---|
 | Bob | Tokens, cost, model time and model. Each brief carries only its `kind`, `description` and `prompt` (and so `prompt_chars`); its `models` are unknown. Its wall time comes from Bob's own shell logs |
 | Codex | `briefs` (`null`: Codex's log shows no helpers), model time and cache writes. Cost too, unless Harbor can price the model |
-| Oracle (no agent) | Every agent total, the model and `briefs`. Wall time comes from Spektacular's logs |
+| Oracle (no agent) | Every agent total, the model and `briefs`. Wall time comes from Spek's logs |
 
 #### Comparing runs
 

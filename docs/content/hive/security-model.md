@@ -412,9 +412,11 @@ tunnelled without inspection. See
 only, so plain HTTP reaches the proxy through its explicit proxy port. The
 proxy identifies the agent and checks the resolved address at dial time for
 plain-HTTP forwards, uninspected CONNECT tunnels and transparent-TLS
-passthrough. The same rules apply to hostnames, literal IPs and IPv4-mapped
-IPv6 addresses. For example, the guard refuses `CONNECT 169.254.169.254:80`
-and an SNI hostname that resolves to a cluster address.
+passthrough. The same rules apply to hostnames, literal IPs, IPv4-mapped IPv6
+addresses, and NAT64 (`64:ff9b::/96`) and 6to4 (`2002::/16`) addresses, which
+are judged by the IPv4 address they carry. For example, the guard refuses
+`CONNECT 169.254.169.254:80` and an SNI hostname that resolves to a cluster
+address.
 
 By default, the guard refuses loopback, link-local (including cloud metadata),
 private (RFC 1918 and IPv6 unique local), carrier-grade NAT (`100.64.0.0/10`)
@@ -1197,8 +1199,11 @@ agent uid and keep `/data` and `/data/home` closed to "other".
 headers are always set. The metrics endpoint is off unless
 `HIVE_METRICS_ENABLED` is set.
 
-**Supply chain.** Global npm installs run with `--ignore-scripts`. Base
-images are pinned by digest. Tools such as tmux, ttyd, `gh`, goose and
+**Supply chain.** Image builds use `npm ci --ignore-scripts` with committed
+lockfiles. The Dockerfile sweep checks install flags, lockfile integrity pins,
+and version agreement with Dockerfile ARGs where applicable. Bob’s vendor
+tarball is SHA-256-verified before npm reads it, and its registry dependencies
+are pinned in the lockfile. Base images are pinned by digest. Tools such as tmux, ttyd, `gh`, goose and
 `su-exec` are checksum-verified at build. Third-party Actions are pinned to
 commit SHAs. CI runs `govulncheck`, `gosec` and `golangci-lint` as separate
 jobs; the agent image ships the same pinned `govulncheck` and `gosec` so the

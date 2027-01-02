@@ -29,9 +29,9 @@ the following three categories:
    solution.
 3. Something is wrong and I don't know what the problem is or what the solution is.
 
-In the first case, I can use the Spektacular (Spek) workflow to write a spek
+In the first case, I can use the Spek (Spek) workflow to write a spek
 and then implement it. In the second case, vibe coding is probably appropriate,
-and way quicker than writing a specification. In the third case, the temptation
+and way quicker than writing a spek. In the third case, the temptation
 is to start working with the agent to investigate and fix the problem. However,
 all of the detail around this work is not captured in a spek and plan
 and so it may not adhere to the team's coding standards and practices, and the
@@ -41,7 +41,7 @@ coding my way to another problem.
 ## A bug in Spek
 
 Let's look at a concrete example. I was recently working on what I believed to be
-a bug in Spek when starting a new specification with
+a bug in Spek when starting a new spek with
 the Bob agent. The way that Spek works is that internally the skills are
 deliberately very simple: they only instruct the agent to do a single task.
 Further instructions are provided to the agent once it has completed the task.
@@ -126,7 +126,7 @@ How many more places are there errors surfaced to the agent like this?
 ```
 
 It responded that there were three other places in the codebase where this
-was happening: the new specification, plan, and implementation phases. But I
+was happening: the new spek, plan, and implementation phases. But I
 know there are other places that probably surface poor error messages to the
 agent, for example, the knowledge base. So let me ask another question:
 
@@ -141,7 +141,7 @@ just a quick fix. So, let's get the agent to write a full spek for
 this work; we can then review it and implement it.
 
 ```markdown
-We should write a spek using the spek-new skill that ensures all error
+We should write a specification using the spek-new skill that ensures all error
 messages emitted from the system are meaningful to an AI agent and which provide
 enough diagnostic information to allow it to find a solution.
 ```

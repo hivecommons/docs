@@ -4,9 +4,9 @@
 
 <!-- canonical-upstream: https://spektacular.dev/tutorials/getting-started/ -->
 
-# How to use Spektacular
+# How to use Spek
 
-_Take a feature from a rough idea to working code using a Spektacular spek, the project knowledge base, and a plan-and-implement loop driven by your coding agent of choice._
+_Take a feature from a rough idea to working code using a Spek spek, the project knowledge base, and a plan-and-implement loop driven by your coding agent of choice._
 
 AI coding agents are very good at producing code that looks right. The problem
 is that *looks right* and *is right for your codebase* are rarely the same
@@ -19,7 +19,7 @@ The common response is to iterate: prompt, review, correct, prompt again. This
 works, but it is slow, and it tends to surface the same mistakes repeatedly. The
 agent does not learn what your team already knows.
 
-In this tutorial you will see how Spektacular (Spek)'s Spec Driven Development workflow
+In this tutorial you will see how Spek (Spek)'s Spec Driven Development workflow
 improves this iterative process by taking a measured, planned approach to
 feature development.
 
@@ -36,8 +36,8 @@ to match.
 
 This tutorial is for developers comfortable editing Go and working in a
 terminal. You need Git, the Go toolchain required by the example repository,
-Spektacular, and a supported coding agent with its account or model-provider
-credentials configured. A binary download of Spektacular does not include that
+Spek, and a supported coding agent with its account or model-provider
+credentials configured. A binary download of Spek does not include that
 agent. You should understand HTTP APIs and SQLite (an embedded database stored
 in a file); the walkthrough focuses on the workflow, not teaching Go or SQL.
 
@@ -46,12 +46,12 @@ Work in a checkout you can change and review the agent's proposed commands.
 `/spek-new` are typed inside your coding agent, launched in that same checkout.
 Plain text or Markdown examples are document content, not shell commands.
 
-The route is [setup](#setting-up-your-project) → [specify](#the-specification)
+The route is [setup](#setting-up-your-project) → [specify](#the-spek)
 → [add context](#context) → [review a plan](#the-plan) →
 [implement and verify](#implementation). Agent-integration and multi-store
 details are optional detours; finish each stage's check before continuing.
 
-## What is Spektacular (Spek)
+## What is Spek (Spek)
 
 Spek is a CLI and a collection of skills that integrates with your coding
 agent and drives Spec Driven Development end to end. It is agent-agnostic,
@@ -87,7 +87,7 @@ implement the change.
 
 There are three pillars:
 
-- **Specification**: written by a human, focused on behaviour and constraints,
+- **Spek**: written by a human, focused on behaviour and constraints,
   never on implementation.
 - **Context**: the team's collective memory written down, plus live
   documentation for anything that changes faster than the model.
@@ -120,7 +120,7 @@ cd tutorial-spektacular-how-to
 git checkout tutorial
 ```
 
-### Step 2: Install Spektacular (Spek)
+### Step 2: Install Spek (Spek)
 
 Spek is a Go binary. Install it from GitHub releases, Homebrew, or your
 distribution's package manager. Pick whichever method fits your workflow from
@@ -240,7 +240,7 @@ standing-rule files in `.omp/rules/`, which carry the same short rules as
 root `AGENTS.md` and link to the full guidance in `.spektacular/guidance/`.
 It does not overwrite your own omp instruction or settings files.
 
-**Start omp in the project's top folder.** Spektacular commands only work
+**Start omp in the project's top folder.** Spek commands only work
 there, and omp's plain commands only appear there. Once root `AGENTS.md`
 exists, omp does not read root `CLAUDE.md`; put instructions omp should see
 in `AGENTS.md` instead.
@@ -261,9 +261,9 @@ register other repositories too, such as a companion docs repo, so that
 planning and implementation work can span all of them together. See
 [Multi-Repo Projects](https://spektacular.dev/projects/) to learn how.
 
-Let's now look a little deeper at the specification.
+Let's now look a little deeper at the spek.
 
-## The specification
+## The spek
 
 **Stage goal:** capture requirements and acceptance criteria for SQLite
 persistence, then review the saved spek before planning. The document examples
@@ -271,11 +271,11 @@ below show what to enter during the agent's interview.
 
 If you have worked with Product Requirement Documents (PRDs), you will be
 familiar with the process of translating business requirements into a technical
-specification that you can turn into code. The spek in Spek
+spek that you can turn into code. The spek in Spek
 serves the same purpose: it is a hint to the agent about what you want to
 build.
 
-The key thing about a specification is that it captures *what* you want to
+The key thing about a spek is that it captures *what* you want to
 build, not *how* you want to build it. The *how* is the agent's job. The Spec
 Driven Development process guides the agent to produce code that satisfies your
 requirements and fits the way your system is already built.
@@ -297,7 +297,7 @@ features you actually want. The spek also serves as living documentation, and it
 lets you collaborate with your team on the requirements before any code is
 written.
 
-Let's use the `spek-new` skill to scaffold a new specification for our SQLite
+Let's use the `spek-new` skill to scaffold a new spek for our SQLite
 feature.
 
 ### Using the skill
@@ -597,7 +597,7 @@ agent to verify the spek before writing it to the specs directory.
 [Watch this section on YouTube (from 8:22)](https://youtu.be/ZRVa9gml_Bg?t=502)
 
 In the final step, the agent runs a pass over the spek to verify that it
-is complete and meets the requirements for a good specification.
+is complete and meets the requirements for a good spek.
 
 It does this in two ways. First, it checks that the spek is well formed.
 Second, a subagent is launched with only the finished document (not the
@@ -915,7 +915,7 @@ write three files to the plans directory:
 | File | Consumer | Description |
 | ---- | -------- | ----------- |
 | `context.md` | Agent | Context that is relevant to the implementation of this feature, having a distilled context file allows the implementing agent to load only the most relevant context for the implementation phase. |
-| `research.md` | Agent | Any research that the agent did to fill in gaps in the specification or to make decisions during the planning process. |
+| `research.md` | Agent | Any research that the agent did to fill in gaps in the spek or to make decisions during the planning process. |
 | `plan.md` | Agent / User | The actual plan, this is the technical blueprint for the implementation. |
 
 Before proceeding to the implementation phase, you should review the plan and
@@ -991,7 +991,7 @@ you want and *what your system already does* into a place the agent can actually
 use, so that the implementation step becomes the boring one. The three pillars
 stay the same regardless of which tool you use:
 
-- **Specification**: written by a human, focused on behaviour and constraints,
+- **Spek**: written by a human, focused on behaviour and constraints,
   never on implementation.
 - **Context**: the team's collective memory written down, plus live
   documentation for anything that changes faster than the model.

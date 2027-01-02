@@ -137,6 +137,10 @@ agent's claims expire early and the task becomes takeover-eligible.
   negotiated per call. The count is in the hive's memory, so a restart starts
   it again; the claims themselves stay on the issues.
 - `needs-human` issues are never offered, to any tier.
+- `blocked` issues are never offered either: the label parks the item on a
+  wait no agent can move (an outside event, another item, a person's lift),
+  and the hive's blocked sweep lifts it when the wait settles
+  (hivecommons/hive#29523).
 
 [Trust tiers, caps and anti-abuse controls](/docs/hive/contributor-mcp-trust) has the
 tiers, the rate limits and the audit log that enforce the above.
@@ -151,6 +155,38 @@ every admin MCP write. A fresh Muse walks the whole loop once against a real
 hive, sees what each step would have done, and only then drops the flag —
 without maintainer hand-holding, and without risking a real claim or filing
 while still learning the protocol.
+
+## Stopping an agent
+
+An owner can stop external agents without revoking their enrollment
+([#29363](https://github.com/hivecommons/hive/issues/29363)):
+
+```sh
+# one agent, everywhere
+curl -X POST .../api/contributors/mcp/kill/stop -d '{"agent":"sponsor/muse","reason":"spamming claims"}'
+# one agent in one repository
+curl -X POST .../api/contributors/mcp/kill/stop -d '{"agent":"sponsor/muse","repo":"myorg/repo1","reason":"..."}'
+# every agent in one repository, or ({} with a reason) the whole endpoint
+curl -X POST .../api/contributors/mcp/kill/stop -d '{"repo":"myorg/repo1","reason":"..."}'
+# lift exactly that scope again
+curl -X POST .../api/contributors/mcp/kill/resume -d '{"agent":"sponsor/muse"}'
+# what stands
+curl .../api/contributors/mcp/kill
+```
+
+A stopped agent is refused every mutating tool except `release_task` and
+`report_blocked`, with the switch's reason and scope. `list_tasks`, `whoami`
+and `usage_status` keep working, so the agent can see the stop and hand its
+claims back instead of having them reaped. Resuming lifts only the scope
+named: lifting a repository switch does not lift an agent stopped inside it.
+
+Both routes need the owner role, and stop and resume are audited as
+`external_agent_stop` and `external_agent_resume` under the acting owner.
+The switches are saved in `contributor-kill-switch.json` beside the audit log
+and restored at start-up, so a restart does not lift them. If that file
+cannot be read, the hive starts with the whole endpoint stopped rather than
+none of it; an owner lifts that with `resume` and `{}` once the file is
+checked.
 
 ## Status and tracking
 
@@ -171,5 +207,3 @@ merged layers into the endpoint above. Not built yet:
 
 - Every enrolled agent is a `newcomer`. Nothing stores an agent's record, so
   none is promoted.
-- The kill switch has no operator control. To stop one agent, revoke its
-  enrollment; to stop all of them, turn the setting off.

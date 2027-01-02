@@ -89,6 +89,13 @@ A model can declare:
 - **Transitions and guards.** Moves between states, each fired by an event (a fact such as
   `pr.checks is green` or `labels has triage/accepted`) and optionally held by a guard such as
   required checks or an environment approval.
+- **Follow-up actions.** Bookkeeping a transition runs when it fires: one of four
+  compile-checked actions (`add-label`, `remove-label`, `comment`, `assign`) bound to the
+  event, limited to labels the model owns and never a stage label. Each run is journalled
+  before the write — once per state visit, retried when a write fails or was interrupted by
+  a restart, held rather than run below the repository's
+  write-back level — and `workflow.follow_up_actions: false` rolls the writes back without
+  losing the journal.
 - **Roles and human gates.** Named roles (maintainer, approver, reviewer, author) and gates a
   role must release before a transition happens. The compiler refuses a model in which an
   agent can reach a terminal outcome without crossing a gate owned by a human role.
@@ -98,6 +105,11 @@ A model can declare:
 - **Derivation rules.** How hive works out an item's current state from facts it already
   observes. `hive-default` and ingested models use the built-in derivation; custom models use
   ordered rules.
+- **Release candidates.** A third kind of work next to issues and pull requests
+  ([#28730](https://github.com/hivecommons/hive/issues/28730)): one record per image digest or
+  tag, with the change requests it contains, its own states, gates and row. Test results belong
+  to the digest — a new digest starts again — and the hive promotes nothing by itself: a
+  promotion waits for a person at every ACMM level.
 
 You bind a model to a repository on Settings → **Repos** (the per-repository **Workflow**
 select). With **Derive stages from bound models** off (Settings → Workflows → Library), a
