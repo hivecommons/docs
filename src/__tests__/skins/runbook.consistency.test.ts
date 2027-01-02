@@ -16,6 +16,7 @@ const read = (...parts: string[]) =>
 const runbook = read("runbooks", "skins-storefront.md");
 const runbookIndex = read("runbooks", "README.md");
 const sessionSource = read("src", "lib", "skins", "session.ts");
+const submitFlowSource = read("src", "components", "skins", "SubmitFlow.tsx");
 const apiSource = read("src", "lib", "skins", "api.ts");
 const noticeSource = read(
   "src",
@@ -68,6 +69,17 @@ describe("runbooks/skins-storefront.md matches the storefront", () => {
       expect(runbook).toContain(quoted);
       expect(sessionSource).toContain(quoted);
     }
+    // The publish step re-checks the hub session before publishing and has
+    // its own storefront-authored error when that re-fetch returns no answer
+    // (#1108); pin it, and the component the runbook names for it, the same
+    // way so a wording change fails here instead of drifting.
+    expect(runbook).toContain("The hub did not answer. Try again.");
+    expect(submitFlowSource).toContain(
+      'setPublishError("The hub did not answer. Try again.")'
+    );
+    expect(runbook).toContain("`src/components/skins/SubmitFlow.tsx`");
+    expect(submitFlowSource).toContain("fetchHubSession");
+    expect(runbook).toContain("`fetchHubSession()`");
   });
 
   it("names the adapter it tells on-call to compare against", () => {
