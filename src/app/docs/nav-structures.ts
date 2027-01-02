@@ -367,6 +367,9 @@ const NAV_STRUCTURE_HIVE: Array<{ title: string; items: NavItem[] }> = [
       { 'Keeping one workflow\'s changes out of the others': 'workflows/isolation.md' },
       { 'github-shape-admission': 'knowledge/github-shape-admission.md' },
       { 'secret-env-contract': 'knowledge/secret-env-contract.md' },
+      { 'package-shape-admission': 'knowledge/package-shape-admission.md' },
+      { 'root-files-allowlist': 'knowledge/root-files-allowlist.md' },
+      { 'OSV lockfile scan gate': 'osv-lockfile-scan-gate.md' },
     ]
   }
 ]

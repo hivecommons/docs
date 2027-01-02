@@ -9,16 +9,21 @@ where it lives in the code, its settings, and what changed for the dashboard
 and the comment commands.
 
 The rule is one package, `pkg/askpolicy`. Nothing else in the hive may conclude
-that a person is asked. One exception is on the way and not in service yet:
-the forge-neutral verdict evaluator `stageengine.Evaluate`
+that a person is asked. One exception is wired in behind a setting: the
+forge-neutral verdict evaluator `stageengine.Evaluate`
 ([hivecommons/hive#28656](https://github.com/hivecommons/hive/issues/28656))
-also concludes asks, and while nothing reads it, its disagreements with this
-rule are listed for the owner in
+also concludes asks, and with `decisions.board_verdict: evaluate`
+([hivecommons/hive#28657](https://github.com/hivecommons/hive/issues/28657))
+the board and the decision endpoint read its verdict — the ask, the buttons,
+the hold, readiness and the row's words — instead of the answers this page's
+rule gives the row pipeline. Its disagreements with this rule were listed for
+the owner in
 `src/pkg/stageengine/testdata/evaluate_differences.txt` — the ask halves
 compared over the PR golden corpus, an issue precedence matrix and scripted
-scenarios, each on the same facts Evaluate read; the report's header names
-what each row compares and which facts only a scripted scenario states. The
-step that wires it in settles each one against this page.
+scenarios, each on the same facts Evaluate read — and the owner settled each
+one before the wiring; the row words the verdict gives are pinned by their
+own goldens
+(`src/pkg/workflowmodel/conformance/testdata/rows/row-verdicts.golden`).
 
 ## The five decisions
 
@@ -170,8 +175,13 @@ says what is true of it
 
 - **A pull request in progress, or one whose review has not passed,** asks
   nothing, whatever parks it. It says what the hive does next.
-- **A pull request whose review is finished, or an issue at
-  `stage/045-needs-decision`,** keeps the question it was parked with. Its
+- **A pull request whose review is finished, an issue at
+  `stage/045-needs-decision`, or a parked issue a worker left an open question
+  on,** keeps the question it was parked with. An approval can leave a parked
+  issue at an earlier stage, so the worker's report counts there too — unless
+  the note names its next step ("…; recommended: …"), which is no choice for a
+  person: that park is the hive's to clear
+  ([#26111](https://github.com/hivecommons/hive/issues/26111)). Its
   outcome reads `parked`, and the hover says "Still parked on GitHub (<reason>).
   Once the park is lifted: <the next step>". A reason the rule does not know
   lands here, so an unknown reason on a finished pull request fails towards
@@ -396,12 +406,12 @@ A row that needs nothing from the owner gives him nothing to read.
 | `Review · changes requested` | One of the review's perspectives asked for changes on this head. While the hive has not taken the verdicts together yet the row keeps the words; once they are taken and the verdict asks for changes, the row moves to `PR in progress · fix owed` and asks nobody ([#28794](https://github.com/hivecommons/hive/issues/28794)). Any other reads their count, `Review · 5/5`. |
 | `Review · n/5`, or bare `Review`, with a security icon | A security flag asks for the sign-off once the review has passed on this head — on a hive with no reviewer, once nothing else is owed — and not before ([#28794](https://github.com/hivecommons/hive/issues/28794)); while nothing is counted yet the row reads bare `Review`. No merge is offered. |
 | `· stuck` | The stuck state. A stuck issue stands at `Actionable`, never at `Claimed`. |
-| `Claimed` | The holder commented, committed or opened a pull request inside the no-output window, or a person claimed it. |
+| `Claimed` | The holder commented, committed or opened a pull request inside the no-output window, the holder's relay session is writing output while its heartbeat stays fresh, or a person claimed it. |
 | `Open · blocked` | It waits on an item it names that is still open, read from GitHub at every listing and before every claim, not remembered ([#29179](https://github.com/hivecommons/hive/issues/29179)); the label alone keeps no worker off, whoever put it on — to keep workers off an issue whatever it waits on, use `hold`. The line says until when or for what: the marker's date and reason, or the worker's own report. |
 | `Open` | Nobody is on it and nobody is asked. The line under the title, and the hover, say what it waits for: the merged pull request that covers it while the hive checks whether to close it, *Waiting: no worker is offered it:* and the reason, or how long it has been on offer and how many workers gave it back. |
 | `Claimed · waiting` | Handed out, and no worker has shown up on it yet. |
-| `Claimed · starting` | Its worker's session is connected and has shown no comment, commit or pull request yet. |
-| `Claimed · quiet` | The same, for longer than `governor.claims.quiet_after_fraction` (default one third) of the no-output window `governor.claims.no_evidence_release_s`. |
+| `Claimed · starting` | Its worker's session is connected and has shown no comment, commit or pull request yet, and its output is not changing; a heads-down session that is writing reads plain `Claimed`. |
+| `Claimed · quiet` | The same, for longer than `governor.claims.quiet_after_fraction` (default one third) of the item's no-output window (`governor.claims.no_evidence_release_s`, or `governor.claims.no_evidence_release_large_s` where its assigned task wears a large size label). |
 | `Actionable · releasing` | A claim that showed no work inside its window; the hive is taking it back. |
 | `PR in progress · fixing` | A worker is on it. |
 | `PR in progress · conflicts`, `· draft`, `· fix owed`, `· waiting` | Nobody is on it: it conflicts with its base; its author has not marked it ready; a red check or requested changes need a fix; nothing is known to be owed. The first that applies is shown. A draft whose checks are counted shows the count in place of `draft`. |
@@ -553,6 +563,49 @@ All under `decisions.one_rule` in `hive.yaml`. Unset, each has its default.
 | `limits.shared_ci_failure_min_prs` | `3` | Minimum open pull requests in one repository that must fail the same check with the same error signature for the hive to wait on a shared fix. Unread errors count with the check's largest group. |
 | `limits.blocker_wait` | `336h` | How long an item waits on a blocker before the dependency is re-checked. |
 | `limits.outside_event_wait` | `1440h` | The same for an event outside the tracker. |
+
+## The board and the decision endpoint read the one verdict
+
+`decisions.board_verdict` in `hive.yaml` (not under `one_rule`) picks the
+answer the activity monitor's board and the decision endpoint show
+([#28657](https://github.com/hivecommons/hive/issues/28657)):
+
+| setting | default | meaning |
+|---|---|---|
+| `decisions.board_verdict` | `legacy` | `legacy`: the answers the row pipeline works out today. `evaluate`: the ask, the buttons, the hold, readiness and the row's words come from the one forge-neutral verdict (`stageengine.Evaluate`, [#28656](https://github.com/hivecommons/hive/issues/28656)); the row carries it (`simple.verdict`), the "Let hive decide" dialog and the approval gates read the same answer, and the page renders it and works nothing out: each of the verdict's buttons runs the action the row menu already runs for its verb (Merge the merge, Request changes the direction, Close the close, Hold the hold or its release). A verdict in which the evaluator abstains is no answer: the row, its pill and the approval gate keep the legacy answer. The setting is the roll back: set it to `legacy` and the board is the old answer again. |
+
+With `evaluate` on, a row whose verdict the ACMM cap changed names the level
+in force for the repository ("a person merges it because this repository is
+at L5", [#28678](https://github.com/hivecommons/hive/issues/28678)), and the
+verdict's forge-neutral words ("change request") are shown with the
+repository's forge's own noun. The evaluator's own words never name a forge.
+
+A row the verdict does not ask about and does not hold keeps the presentation
+the row pipeline settled — the review track's progress above all: its
+perspective counts, its reviewing and passed states, its merge-admission
+captions — because that presentation is the row's own telemetry, read from
+the activities, and nothing else may move. The verdict still rides on the row
+(`simple.verdict`) for the "Let hive decide" dialog and the approval gates,
+and answers readiness. Only where the pipeline asked and the verdict does not
+(one of the disagreements the owner settled before the wiring) do the
+verdict's answer words replace the ask.
+
+The same line covers a row that speaks for another item: an issue's row
+carrying its pull request's ask and track is that pull request's
+presentation, and stands as built — the verdict for the issue is not the
+verdict for the row it shows. Such a row carries no verdict of its own
+(`simple.verdict` stays unset), so the "Let hive decide" dialog and the
+approval gates on it keep the legacy answer, as an abstaining verdict
+keeps; the pull request's own row carries the verdict when it is on the
+board. A row the verdict asks keeps the column the
+pipeline's ask grammar settled when the pipeline asked too (triage asks at
+Open, a held CI run at CI), and carries neither a park nor an answer the
+pipeline left on it. And a wait the hive itself chose — a freeze window, a
+shared CI incident — renders as motion with its reason, never as a blocked
+marker: the deriver and the deferral lane word both as waits.
+
+The old answer's code stays until the new answer has run on the owner's
+hive; the copies in the page follow it out then.
 
 ## The upgrade sweep
 

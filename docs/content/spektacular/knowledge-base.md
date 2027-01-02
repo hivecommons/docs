@@ -42,7 +42,7 @@ a `gotcha`.
 
 ### A single source of truth
 
-The category model is declared **once**, in Spektacular (Spek), in a registry in the code
+The category model is declared **once**, in Spek (Spek), in a registry in the code
 (`internal/knowledge/category.go`). That one declaration drives everything
 downstream:
 
@@ -461,7 +461,7 @@ in a git work tree, and otherwise from the file's modification time. Records for
 deleted entries are dropped. Parallel workflow runs update the index under a lock,
 so no use is lost.
 
-The index is Spektacular's own bookkeeping, not an entry: it never appears in a
+The index is Spek's own bookkeeping, not an entry: it never appears in a
 listing or a search, and `knowledge read`, `knowledge write` and
 `knowledge delete` refuse its path. Read it with
 `spektacular knowledge usage [--tier T] [--filter N]`.

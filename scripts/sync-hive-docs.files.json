@@ -916,5 +916,14 @@
   },
   {
     "source": "knowledge/secret-env-contract.md"
+  },
+  {
+    "source": "knowledge/package-shape-admission.md"
+  },
+  {
+    "source": "knowledge/root-files-allowlist.md"
+  },
+  {
+    "source": "osv-lockfile-scan-gate.md"
   }
 ]

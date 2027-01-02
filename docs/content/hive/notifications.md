@@ -720,6 +720,7 @@ without a class. Review submissions and review requests are always counted as
 | `github.(*Client).CloseIssueForConfiguredLinePR` | `status` |  |
 | `github.codeScanningForge.CloseIssue` | `status` | closing note on a code scanning issue whose alerts are all fixed or dismissed ([code-scanning.md](/docs/hive/code-scanning)) |
 | `github.(*Client).ApproveIssueRelease` | `status` | solicited authenticated release approval response |
+| `github.(*Client).ApplyWorkflowFollowUp` | `status` | a bound workflow model's compiled bookkeeping action (label, comment or assignment) on state entry, journalled before it runs and admitted by the write-back gate (#28727) |
 | `github.(*Client).ReleaseFiledForHelpByOperator` | `status` | solicited maintainer release of a filed-for-help issue |
 | `github.(*Client).WithdrawPersonClaimNoting` | `status` | one notice that a person's claim with no activity, or only an idle draft, was released, posted once per released claim |
 | `github.(*Client).DropAlreadyDoneForFailingCheck` | `status` | explains why `hive/already-done` was dropped or withheld after a later run of the issue's check still failed |
@@ -841,7 +842,7 @@ without a class. Review submissions and review requests are always counted as
 | `github.(*Client).PostClaimNote` | `protocol_command` |  |
 | `github.(*Client).reportOperatorPullRequestApproval` | `protocol_command` |  |
 | `main.githubClaimHooksOn` | `protocol_command` |  |
-| `github.(*Client).postBlockedOnMarkerComment` | `protocol_command` | carries the machine-consumed blocked-on marker, pull request or issue form; shared by a relay's blocked verdict (its blocked-on-own-parent report takes the issue form) and a PR's `Depends-on:` placement |
+| `github.(*Client).postBlockedOnMarkerComment` | `protocol_command` | carries the machine-consumed pull-request blocked-on marker; shared by a relay's blocked-on-PR verdict and a PR's `Depends-on:` placement |
 | `github.(*Client).markBlockedPRSuccessor` | `protocol_command` | moves a PR's `Depends-on:` hold to the open pull request that replaced a target closed without merging; carries the blocked-on marker and the `hive:depends-on-successor` link the sweep reads back |
 | `github.blockedSuccessorRetargetIssue` | `protocol_command` | moves an issue's block to the open issue that replaced its closed blocker (a duplicate closure or a trusted "Superseded by", "Replaced by" or "Closing in favour of"); carries the issue-form blocked-on marker |
 | `github.retargetBlockedOnAll` | `protocol_command` | moves one or more of an issue's several blockers to their open replacements; carries the blocked-on marker of every blocker still open, so the newest marker-bearing comment names all of them |
