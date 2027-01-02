@@ -89,8 +89,8 @@ with empty names, zero stats or a missing grid rather than the notice.
 ## 3. Browser-side failures
 
 The submit flow shows the hub's own error text when the hub refuses a
-publish (for example a validation or id-prefix refusal). Two messages come from
-the storefront itself:
+publish (for example a validation or id-prefix refusal). Three messages come
+from the storefront itself:
 
 - `the hub could not be reached`: the request never got an answer. Check the
   hub is up (triage step 2) and look for a CSP violation in the browser
@@ -99,6 +99,15 @@ the storefront itself:
   403 may mean the reader's hub session expired or the CSRF token from
   `/api/marketplace/skins/session` was rejected; ask them to sign in again
   before treating it as an outage.
+- `The hub did not answer. Try again.`: the publish button re-checks the hub
+  session first (`fetchHubSession()` in `src/components/skins/SubmitFlow.tsx`)
+  and shows this when that re-fetch returns no answer — the hub is
+  unreachable ([Hub down](#2a-hub-down)) or the session endpoint refused the
+  reader's now-expired hub session with a 401/403. Retrying cannot fix an
+  expired session: ask them to sign in again as in the
+  `the hub answered <status>` case — the sign-in link from the step they
+  already passed is not shown in the publish step, so have them sign in at
+  `https://hive.hivecommons.dev` and reload the submit page.
 
 Votes, ratings and reports only report success or failure, so ask the reader
 for the browser console output.
